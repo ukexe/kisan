@@ -1,0 +1,25 @@
+{
+  "name": "@ks/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ks/domain": "workspace:*",
+    "@ks/api-contract": "workspace:*",
+    "@ks/db-schema": "workspace:*",
+    "@ks/rules-engine": "workspace:*",
+    "@ks/adapter-ports": "workspace:*",
+    "@ks/mock-adapters": "workspace:*",
+    "@ks/synthetic-fixtures": "workspace:*",
+    "@ks/safety": "workspace:*",
+    "@ks/sms": "workspace:*",
+    "@ks/packet-builder": "workspace:*",
+    "@ks/ai-orchestration": "workspace:*",
+    "@ks/observability": "workspace:*",
+    "@ks/test-support": "workspace:*",
+    "drizzle-orm": "^0.45.2",
+    "hono": "^4.13.3",
+    "postgres": "^3.4.9",
+    "zod": "^4.4.3"
+  }
+}

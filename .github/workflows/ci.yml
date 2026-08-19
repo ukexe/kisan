@@ -1,0 +1,53 @@
+name: Kisan Sahayak CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: kisan_sahayak
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/kisan_sahayak
+      DATABASE_URL_DIRECT: postgresql://postgres:postgres@127.0.0.1:5432/kisan_sahayak
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/kisan_sahayak
+      KS_MODE: prototype
+      KS_ALLOW_LIVE_GOVERNMENT_ADAPTERS: "false"
+      KS_ALLOW_REAL_PII: "false"
+      KS_SMS_MODE: simulator
+      KS_PACKET_FILING_ENABLED: "false"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm db:seed
+      - run: pnpm check
+
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e

@@ -1,0 +1,157 @@
+# Security Model
+
+## Scope
+
+Kisan Sahayak is an independent synthetic prototype. Its strongest control is
+data minimization: it has no reason to receive or retain real beneficiary data.
+
+## Hard boundaries
+
+The prototype does not:
+
+- query, scrape, automate or authenticate to government systems;
+- perform Aadhaar authentication or eKYC;
+- inspect bank, NPCI or PFMS state;
+- collect OTP, password or government credentials;
+- decide eligibility;
+- authorize or initiate payment;
+- submit or track a grievance;
+- send messages to real farmers.
+
+## Data policy
+
+Allowed:
+
+- `SYNTH-PMK-*`, `SYNTH-CASE-*`, `KS-*` aliases;
+- non-numeric synthetic identity tokens;
+- hashed demo contact alias;
+- watermarked synthetic evidence;
+- redacted or structured safe payloads.
+
+Blocked:
+
+- Aadhaar-like sequences;
+- PAN-like tokens;
+- phone-like numbers;
+- account/IFSC-like combinations;
+- OTP/password phrases;
+- real-looking PM-KISAN, land or grievance identifiers;
+- raw real screenshots;
+- live status, filing or automation requests.
+
+Blocked content is not sent to the model. Audit stores the category and safe event,
+not the original value.
+
+## Request controls
+
+- Zod runtime validation.
+- 64 KiB default JSON body limit.
+- explicit request labels;
+- idempotency key on mutations;
+- deterministic error codes and safe messages;
+- same-origin deployment and bounded development CORS;
+- run-scoped anonymous cases and fixture-specific synthetic SMS contacts;
+- server-secret protection for global seed/reset administration;
+- provider-message deduplication;
+- monotonic delivery status.
+
+The public demo is anonymous because every record is synthetic. A production
+operator dashboard would require authentication and role-based access before any
+real-data program could exist.
+
+## Model controls
+
+- server-side API key only;
+- synthetic/redacted inputs;
+- strict JSON Schema;
+- timeout and one retry;
+- Zod output validation;
+- canonical failure-ID allowlist;
+- claim-ref allowlist;
+- authoritative phrase scan;
+- deterministic fallback;
+- no direct database or workflow mutation tool.
+
+No hidden chain-of-thought is stored or displayed.
+
+## Storage controls
+
+- PostgreSQL constraints require synthetic labels.
+- No prohibited raw identifier columns.
+- Packet filing status is fixed to `NOT_FILED_IN_PROTOTYPE`.
+- Workflow events are insert-only in repository behavior.
+- SMS relational rows retain hashes and metadata; a safe synthetic projection
+  supports the simulator UI.
+- Secrets and local database URLs are ignored by version control.
+
+## Worker controls
+
+Responses set:
+
+- Content Security Policy for HTML;
+- `X-Content-Type-Options: nosniff`;
+- `X-Frame-Options: DENY`;
+- strict referrer policy;
+- camera, microphone and geolocation disabled;
+- same-origin opener/resource policies;
+- immutable cache for fingerprinted assets.
+
+Cloudflare Hyperdrive stores the database connection configuration. The direct
+database URL is not client-side code or committed config.
+
+## Webhook security
+
+The simulator endpoint accepts only a synthetic request label and normalized
+provider message ID.
+
+`ProductionSmsProviderPlaceholder` includes an HMAC verification contract but is
+disabled. A real provider requires:
+
+- provider-specific canonical signature validation;
+- replay window and timestamp;
+- allowlisted route;
+- secret rotation;
+- sender/DLT/template compliance;
+- abuse and rate limits;
+- delivery and retry runbook.
+
+The generic `/webhooks/sms/inbound` production path always returns
+`KS_ERR_LIVE_INTEGRATION_FORBIDDEN` in prototype mode.
+
+## Threat coverage
+
+Automated tests and release checks cover:
+
+- duplicate SMS and idempotency;
+- forged/unconfigured production webhook refusal;
+- sensitive identifier blocking;
+- live-integration requests;
+- model schema failure;
+- forbidden generated claims;
+- mock adapter transition guards;
+- packet draft-only invariant;
+- no-live URL/credential source scan;
+- delivery callback downgrade prevention;
+- future endpoint refusal.
+
+## Reporting
+
+This repository is a hackathon prototype and has no production security contact.
+Do not submit real personal information in a report. Describe the synthetic
+fixture, route, expected result and observed result.
+
+## Production no-go gate
+
+Real-data production remains no-go until there is:
+
+- written department/platform authorization;
+- explicit purpose-bound consent and revocation;
+- privacy impact and security review;
+- strong user/operator authentication;
+- field-level data protection;
+- managed secrets and key rotation;
+- retention/deletion/export policy;
+- human review and escalation;
+- incident response;
+- formal telecom and integration onboarding.
+

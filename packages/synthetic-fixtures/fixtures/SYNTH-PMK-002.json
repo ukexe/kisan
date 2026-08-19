@@ -1,0 +1,63 @@
+{
+  "recordLabel": "SYNTHETIC",
+  "fixtureId": "SYNTH-PMK-002",
+  "pmkRecordId": "SYNTH-PMK-002",
+  "caseId": "SYNTH-CASE-002",
+  "caseAlias": "KS-77",
+  "title": "Maharashtra pilot land seeding",
+  "summary": "A state-specific synthetic pilot where land seeding remains pending while eKYC and bank mapper prerequisites are clear.",
+  "fixtureVersion": "2026-08-18.v1",
+  "currentPmkState": "PMK_LIFECYCLE_LAND_SEEDING_PENDING",
+  "installmentPeriod": "APR_JUL",
+  "installmentAmountInr": 2000,
+  "persona": {
+    "personaId": "SYNTH-PERSONA-002",
+    "dataLabel": "SYNTHETIC",
+    "displayRole": "assisted farmer",
+    "languageCode": "hi-Latn",
+    "accessConstraint": "needs local-office and family-helper support",
+    "syntheticLocationScope": "SYNTH-MH-PILOT",
+    "scenarioGoal": "Understand a synthetic land-seeding hold"
+  },
+  "stateScope": {
+    "stateCode": "SYNTH-MH",
+    "statePilot": "MH",
+    "pilotWarning": "Maharashtra pilot only - do not generalize nationally."
+  },
+  "flags": {
+    "registrationStatus": "BENEFICIARY_UPLOADED",
+    "stateVerificationStatus": "PENDING",
+    "landSeedingStatus": "PENDING",
+    "eKycStatus": "DONE",
+    "aadhaarBankStatus": "MAPPER_ACTIVE",
+    "physicalVerificationStatus": "NOT_REQUIRED",
+    "paymentStatus": "NOT_STARTED",
+    "bankAccountStatus": "VALID",
+    "aadhaarStatus": "ACTIVE",
+    "exclusionStatus": "NONE",
+    "userVisibleCredit": "UNKNOWN"
+  },
+  "activeFailureIds": ["PMK-F002"],
+  "claimRefs": [
+    "03:C-PMK-006",
+    "03:C-PMK-007",
+    "03:C-PMK-017",
+    "_work:agent04:C-PMK-407",
+    "_work:agent04:C-PMK-410"
+  ],
+  "unresolvedIssueIds": ["U-CANON-005"],
+  "evidence": [
+    {
+      "evidenceId": "SYNTH-EVID-MH-LAND-001",
+      "evidenceType": "LAND_7_12_SUMMARY_SYNTHETIC",
+      "title": "Synthetic Maharashtra land summary",
+      "summary": "A bundled non-legal demo summary representing 7/12, 8A and mutation evidence categories.",
+      "watermark": "SYNTHETIC DEMO DOCUMENT",
+      "extractedFields": {
+        "record_scope": "SYNTH-MH-PILOT",
+        "land_token": "LAND-SYNTH-MH-LOT-A",
+        "verification": "PENDING"
+      }
+    }
+  ]
+}

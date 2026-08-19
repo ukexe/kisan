@@ -1,0 +1,11 @@
+{
+  "name": "@ks/synthetic-fixtures",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@ks/api-contract": "workspace:*",
+    "@ks/domain": "workspace:*"
+  }
+}

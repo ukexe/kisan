@@ -1,0 +1,3089 @@
+{
+  "id": "5bdb2389-aec8-4edf-a364-f0c263d960e9",
+  "prevId": "fcd494fb-57e7-42e7-9dae-241740c9b198",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.ai_explanations": {
+      "name": "ai_explanations",
+      "schema": "",
+      "columns": {
+        "ai_explanation_id": {
+          "name": "ai_explanation_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prompt_type": {
+          "name": "prompt_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_hash": {
+          "name": "input_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "output_redacted": {
+          "name": "output_redacted",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model_label": {
+          "name": "model_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cited_claim_refs": {
+          "name": "cited_claim_refs",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "review_required": {
+          "name": "review_required",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "latency_ms": {
+          "name": "latency_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_explanations_case_time_idx": {
+          "name": "ai_explanations_case_time_idx",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_explanations_claims_idx": {
+          "name": "ai_explanations_claims_idx",
+          "columns": [
+            {
+              "expression": "cited_claim_refs",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_explanations_case_id_kisan_sahayak_cases_case_id_fk": {
+          "name": "ai_explanations_case_id_kisan_sahayak_cases_case_id_fk",
+          "tableFrom": "ai_explanations",
+          "tableTo": "kisan_sahayak_cases",
+          "columnsFrom": ["case_id"],
+          "columnsTo": ["case_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.api_idempotency_keys": {
+      "name": "api_idempotency_keys",
+      "schema": "",
+      "columns": {
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "response_hash": {
+          "name": "response_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response_payload": {
+          "name": "response_payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "api_idempotency_case_operation_idx": {
+          "name": "api_idempotency_case_operation_idx",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "operation",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "api_idempotency_expiry_idx": {
+          "name": "api_idempotency_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "api_idempotency_keys_case_id_kisan_sahayak_cases_case_id_fk": {
+          "name": "api_idempotency_keys_case_id_kisan_sahayak_cases_case_id_fk",
+          "tableFrom": "api_idempotency_keys",
+          "tableTo": "kisan_sahayak_cases",
+          "columnsFrom": ["case_id"],
+          "columnsTo": ["case_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.case_failures": {
+      "name": "case_failures",
+      "schema": "",
+      "columns": {
+        "case_failure_id": {
+          "name": "case_failure_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failure_id": {
+          "name": "failure_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_snapshot_id": {
+          "name": "source_snapshot_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rule_id": {
+          "name": "rule_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "case_failures_active_unique": {
+          "name": "case_failures_active_unique",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "failure_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"case_failures\".\"status\" = 'ACTIVE'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_failures_status_idx": {
+          "name": "case_failures_status_idx",
+          "columns": [
+            {
+              "expression": "failure_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "case_failures_case_id_kisan_sahayak_cases_case_id_fk": {
+          "name": "case_failures_case_id_kisan_sahayak_cases_case_id_fk",
+          "tableFrom": "case_failures",
+          "tableTo": "kisan_sahayak_cases",
+          "columnsFrom": ["case_id"],
+          "columnsTo": ["case_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "case_failures_failure_id_failure_catalog_failure_id_fk": {
+          "name": "case_failures_failure_id_failure_catalog_failure_id_fk",
+          "tableFrom": "case_failures",
+          "tableTo": "failure_catalog",
+          "columnsFrom": ["failure_id"],
+          "columnsTo": ["failure_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "case_failures_source_snapshot_id_pmk_status_snapshots_snapshot_id_fk": {
+          "name": "case_failures_source_snapshot_id_pmk_status_snapshots_snapshot_id_fk",
+          "tableFrom": "case_failures",
+          "tableTo": "pmk_status_snapshots",
+          "columnsFrom": ["source_snapshot_id"],
+          "columnsTo": ["snapshot_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.case_tasks": {
+      "name": "case_tasks",
+      "schema": "",
+      "columns": {
+        "task_id": {
+          "name": "task_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failure_id": {
+          "name": "failure_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_type": {
+          "name": "task_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "instruction": {
+          "name": "instruction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "why": {
+          "name": "why",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "what_to_carry": {
+          "name": "what_to_carry",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "what_to_ask": {
+          "name": "what_to_ask",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_next": {
+          "name": "expected_next",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_basis": {
+          "name": "evidence_basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claim_refs": {
+          "name": "claim_refs",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "not_allowed_copy": {
+          "name": "not_allowed_copy",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule_version": {
+          "name": "rule_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_revision": {
+          "name": "task_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_marked_at": {
+          "name": "user_marked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adapter_applied_at": {
+          "name": "adapter_applied_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "case_tasks_semantic_unique": {
+          "name": "case_tasks_semantic_unique",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "failure_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "actor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "rule_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"case_tasks\".\"status\" IN ('OPEN', 'IN_PROGRESS', 'MARKED_DONE_BY_USER', 'WAITING_OFFICIAL_PROCESSING')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_tasks_case_status_idx": {
+          "name": "case_tasks_case_status_idx",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_tasks_actor_status_idx": {
+          "name": "case_tasks_actor_status_idx",
+          "columns": [
+            {
+              "expression": "actor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "case_tasks_case_id_kisan_sahayak_cases_case_id_fk": {
+          "name": "case_tasks_case_id_kisan_sahayak_cases_case_id_fk",
+          "tableFrom": "case_tasks",
+          "tableTo": "kisan_sahayak_cases",
+          "columnsFrom": ["case_id"],
+          "columnsTo": ["case_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "case_tasks_failure_id_failure_catalog_failure_id_fk": {
+          "name": "case_tasks_failure_id_failure_catalog_failure_id_fk",
+          "tableFrom": "case_tasks",
+          "tableTo": "failure_catalog",
+          "columnsFrom": ["failure_id"],
+          "columnsTo": ["failure_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "case_tasks_rule_version_rule_versions_rule_version_fk": {
+          "name": "case_tasks_rule_version_rule_versions_rule_version_fk",
+          "tableFrom": "case_tasks",
+          "tableTo": "rule_versions",
+          "columnsFrom": ["rule_version"],
+          "columnsTo": ["rule_version"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "case_tasks_idempotency_key_unique": {
+          "name": "case_tasks_idempotency_key_unique",
+          "nullsNotDistinct": false,
+          "columns": ["idempotency_key"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.evidence_items": {
+      "name": "evidence_items",
+      "schema": "",
+      "columns": {
+        "evidence_id": {
+          "name": "evidence_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data_label": {
+          "name": "data_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'SYNTHETIC'"
+        },
+        "evidence_type": {
+          "name": "evidence_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_uri": {
+          "name": "storage_uri",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "redaction_status": {
+          "name": "redaction_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extraction_mode": {
+          "name": "extraction_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ai_readability_score": {
+          "name": "ai_readability_score",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extracted_fields": {
+          "name": "extracted_fields",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary_redacted": {
+          "name": "summary_redacted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "useful_for_failure_ids": {
+          "name": "useful_for_failure_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usefulness": {
+          "name": "usefulness",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "watermark": {
+          "name": "watermark",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "evidence_case_hash_unique": {
+          "name": "evidence_case_hash_unique",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "content_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "evidence_case_type_idx": {
+          "name": "evidence_case_type_idx",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "evidence_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "evidence_items_case_id_kisan_sahayak_cases_case_id_fk": {
+          "name": "evidence_items_case_id_kisan_sahayak_cases_case_id_fk",
+          "tableFrom": "evidence_items",
+          "tableTo": "kisan_sahayak_cases",
+          "columnsFrom": ["case_id"],
+          "columnsTo": ["case_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "evidence_data_label_check": {
+          "name": "evidence_data_label_check",
+          "value": "\"evidence_items\".\"data_label\" = 'SYNTHETIC'"
+        },
+        "evidence_not_blocked_check": {
+          "name": "evidence_not_blocked_check",
+          "value": "\"evidence_items\".\"redaction_status\" <> 'BLOCKED'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.failure_catalog": {
+      "name": "failure_catalog",
+      "schema": "",
+      "columns": {
+        "failure_id": {
+          "name": "failure_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "failure_name": {
+          "name": "failure_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "default_actor_id": {
+          "name": "default_actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_confidence": {
+          "name": "evidence_confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "canonical_source_file": {
+          "name": "canonical_source_file",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claim_refs": {
+          "name": "claim_refs",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "allowed_for_deterministic_rule": {
+          "name": "allowed_for_deterministic_rule",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.kisan_sahayak_cases": {
+      "name": "kisan_sahayak_cases",
+      "schema": "",
+      "columns": {
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "case_alias": {
+          "name": "case_alias",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data_label": {
+          "name": "data_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'SYNTHETIC'"
+        },
+        "fixture_id": {
+          "name": "fixture_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_case_state": {
+          "name": "current_case_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "linked_pmk_record_id": {
+          "name": "linked_pmk_record_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "language_code": {
+          "name": "language_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disclosure_version": {
+          "name": "disclosure_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disclosure_accepted_at": {
+          "name": "disclosure_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active_failure_ids": {
+          "name": "active_failure_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resolved_failure_ids": {
+          "name": "resolved_failure_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "unresolved_issue_ids": {
+          "name": "unresolved_issue_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_rule_version": {
+          "name": "current_rule_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "case_projection": {
+          "name": "case_projection",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ks_cases_state_updated_idx": {
+          "name": "ks_cases_state_updated_idx",
+          "columns": [
+            {
+              "expression": "current_case_state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ks_cases_active_failures_idx": {
+          "name": "ks_cases_active_failures_idx",
+          "columns": [
+            {
+              "expression": "active_failure_ids",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "kisan_sahayak_cases_linked_pmk_record_id_synthetic_pmk_records_pmk_record_id_fk": {
+          "name": "kisan_sahayak_cases_linked_pmk_record_id_synthetic_pmk_records_pmk_record_id_fk",
+          "tableFrom": "kisan_sahayak_cases",
+          "tableTo": "synthetic_pmk_records",
+          "columnsFrom": ["linked_pmk_record_id"],
+          "columnsTo": ["pmk_record_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "kisan_sahayak_cases_current_rule_version_rule_versions_rule_version_fk": {
+          "name": "kisan_sahayak_cases_current_rule_version_rule_versions_rule_version_fk",
+          "tableFrom": "kisan_sahayak_cases",
+          "tableTo": "rule_versions",
+          "columnsFrom": ["current_rule_version"],
+          "columnsTo": ["rule_version"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "kisan_sahayak_cases_case_alias_unique": {
+          "name": "kisan_sahayak_cases_case_alias_unique",
+          "nullsNotDistinct": false,
+          "columns": ["case_alias"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ks_cases_data_label_check": {
+          "name": "ks_cases_data_label_check",
+          "value": "\"kisan_sahayak_cases\".\"data_label\" = 'SYNTHETIC'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mock_adapter_calls": {
+      "name": "mock_adapter_calls",
+      "schema": "",
+      "columns": {
+        "adapter_call_id": {
+          "name": "adapter_call_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adapter_id": {
+          "name": "adapter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "adapter_label": {
+          "name": "adapter_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "response_hash": {
+          "name": "response_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result_status": {
+          "name": "result_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "adapter_calls_adapter_time_idx": {
+          "name": "adapter_calls_adapter_time_idx",
+          "columns": [
+            {
+              "expression": "adapter_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "adapter_calls_result_time_idx": {
+          "name": "adapter_calls_result_time_idx",
+          "columns": [
+            {
+              "expression": "result_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mock_adapter_calls_case_id_kisan_sahayak_cases_case_id_fk": {
+          "name": "mock_adapter_calls_case_id_kisan_sahayak_cases_case_id_fk",
+          "tableFrom": "mock_adapter_calls",
+          "tableTo": "kisan_sahayak_cases",
+          "columnsFrom": ["case_id"],
+          "columnsTo": ["case_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "mock_adapter_calls_idempotency_key_unique": {
+          "name": "mock_adapter_calls_idempotency_key_unique",
+          "nullsNotDistinct": false,
+          "columns": ["idempotency_key"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "adapter_calls_label_check": {
+          "name": "adapter_calls_label_check",
+          "value": "\"mock_adapter_calls\".\"adapter_label\" IN ('MOCKED', 'FUTURE_AUTHORIZED_PLACEHOLDER')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.pmk_installments": {
+      "name": "pmk_installments",
+      "schema": "",
+      "columns": {
+        "installment_id": {
+          "name": "installment_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pmk_record_id": {
+          "name": "pmk_record_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "installment_period": {
+          "name": "installment_period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "benefit_year": {
+          "name": "benefit_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_inr": {
+          "name": "amount_inr",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2000
+        },
+        "payment_status": {
+          "name": "payment_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fto_status": {
+          "name": "fto_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sanction_status": {
+          "name": "sanction_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mock_bank_return_reason": {
+          "name": "mock_bank_return_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credited_at": {
+          "name": "credited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pmk_installment_period_unique": {
+          "name": "pmk_installment_period_unique",
+          "columns": [
+            {
+              "expression": "pmk_record_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "benefit_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "installment_period",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pmk_installments_pmk_record_id_synthetic_pmk_records_pmk_record_id_fk": {
+          "name": "pmk_installments_pmk_record_id_synthetic_pmk_records_pmk_record_id_fk",
+          "tableFrom": "pmk_installments",
+          "tableTo": "synthetic_pmk_records",
+          "columnsFrom": ["pmk_record_id"],
+          "columnsTo": ["pmk_record_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "pmk_installments_amount_check": {
+          "name": "pmk_installments_amount_check",
+          "value": "\"pmk_installments\".\"amount_inr\" = 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.pmk_status_snapshots": {
+      "name": "pmk_status_snapshots",
+      "schema": "",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pmk_record_id": {
+          "name": "pmk_record_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "snapshot_label": {
+          "name": "snapshot_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'SYNTHETIC'"
+        },
+        "status_hash": {
+          "name": "status_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalized_payload": {
+          "name": "normalized_payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "redaction_status": {
+          "name": "redaction_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_adapter_id": {
+          "name": "source_adapter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "captured_at": {
+          "name": "captured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pmk_snapshot_case_hash_unique": {
+          "name": "pmk_snapshot_case_hash_unique",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pmk_snapshot_record_time_idx": {
+          "name": "pmk_snapshot_record_time_idx",
+          "columns": [
+            {
+              "expression": "pmk_record_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "captured_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pmk_status_snapshots_case_id_kisan_sahayak_cases_case_id_fk": {
+          "name": "pmk_status_snapshots_case_id_kisan_sahayak_cases_case_id_fk",
+          "tableFrom": "pmk_status_snapshots",
+          "tableTo": "kisan_sahayak_cases",
+          "columnsFrom": ["case_id"],
+          "columnsTo": ["case_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "pmk_status_snapshots_pmk_record_id_synthetic_pmk_records_pmk_record_id_fk": {
+          "name": "pmk_status_snapshots_pmk_record_id_synthetic_pmk_records_pmk_record_id_fk",
+          "tableFrom": "pmk_status_snapshots",
+          "tableTo": "synthetic_pmk_records",
+          "columnsFrom": ["pmk_record_id"],
+          "columnsTo": ["pmk_record_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "pmk_snapshot_label_check": {
+          "name": "pmk_snapshot_label_check",
+          "value": "\"pmk_status_snapshots\".\"snapshot_label\" = 'SYNTHETIC'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.query_packets": {
+      "name": "query_packets",
+      "schema": "",
+      "columns": {
+        "packet_id": {
+          "name": "packet_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "packet_label": {
+          "name": "packet_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "packet_version": {
+          "name": "packet_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "failure_ids": {
+          "name": "failure_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_hash": {
+          "name": "evidence_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "packet_template_version": {
+          "name": "packet_template_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'v1'"
+        },
+        "rule_version": {
+          "name": "rule_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "packet_payload": {
+          "name": "packet_payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requires_user_review": {
+          "name": "requires_user_review",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "filed_status": {
+          "name": "filed_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'NOT_FILED_IN_PROTOTYPE'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "query_packet_case_version_unique": {
+          "name": "query_packet_case_version_unique",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "packet_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "query_packet_evidence_version_unique": {
+          "name": "query_packet_evidence_version_unique",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "evidence_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "packet_template_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "rule_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "query_packets_case_id_kisan_sahayak_cases_case_id_fk": {
+          "name": "query_packets_case_id_kisan_sahayak_cases_case_id_fk",
+          "tableFrom": "query_packets",
+          "tableTo": "kisan_sahayak_cases",
+          "columnsFrom": ["case_id"],
+          "columnsTo": ["case_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "query_packets_rule_version_rule_versions_rule_version_fk": {
+          "name": "query_packets_rule_version_rule_versions_rule_version_fk",
+          "tableFrom": "query_packets",
+          "tableTo": "rule_versions",
+          "columnsFrom": ["rule_version"],
+          "columnsTo": ["rule_version"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "query_packets_packet_id_packet_version_pk": {
+          "name": "query_packets_packet_id_packet_version_pk",
+          "columns": ["packet_id", "packet_version"]
+        }
+      },
+      "uniqueConstraints": {
+        "query_packets_idempotency_key_unique": {
+          "name": "query_packets_idempotency_key_unique",
+          "nullsNotDistinct": false,
+          "columns": ["idempotency_key"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "query_packet_never_filed_check": {
+          "name": "query_packet_never_filed_check",
+          "value": "\"query_packets\".\"filed_status\" = 'NOT_FILED_IN_PROTOTYPE'"
+        },
+        "query_packet_label_check": {
+          "name": "query_packet_label_check",
+          "value": "\"query_packets\".\"packet_label\" LIKE '%SYNTHETIC%NOT FILED%'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.rule_evaluations": {
+      "name": "rule_evaluations",
+      "schema": "",
+      "columns": {
+        "rule_evaluation_id": {
+          "name": "rule_evaluation_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule_version": {
+          "name": "rule_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule_id": {
+          "name": "rule_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status_hash": {
+          "name": "status_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "emitted_failure_ids": {
+          "name": "emitted_failure_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "emitted_event_types": {
+          "name": "emitted_event_types",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claim_refs": {
+          "name": "claim_refs",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "rule_evaluations_case_version_idx": {
+          "name": "rule_evaluations_case_version_idx",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "rule_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "rule_evaluations_failures_idx": {
+          "name": "rule_evaluations_failures_idx",
+          "columns": [
+            {
+              "expression": "emitted_failure_ids",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "rule_evaluations_case_id_kisan_sahayak_cases_case_id_fk": {
+          "name": "rule_evaluations_case_id_kisan_sahayak_cases_case_id_fk",
+          "tableFrom": "rule_evaluations",
+          "tableTo": "kisan_sahayak_cases",
+          "columnsFrom": ["case_id"],
+          "columnsTo": ["case_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "rule_evaluations_rule_version_rule_versions_rule_version_fk": {
+          "name": "rule_evaluations_rule_version_rule_versions_rule_version_fk",
+          "tableFrom": "rule_evaluations",
+          "tableTo": "rule_versions",
+          "columnsFrom": ["rule_version"],
+          "columnsTo": ["rule_version"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "rule_evaluations_idempotency_key_unique": {
+          "name": "rule_evaluations_idempotency_key_unique",
+          "nullsNotDistinct": false,
+          "columns": ["idempotency_key"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.rule_versions": {
+      "name": "rule_versions",
+      "schema": "",
+      "columns": {
+        "rule_version": {
+          "name": "rule_version",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "source_freeze": {
+          "name": "source_freeze",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "based_on_files": {
+          "name": "based_on_files",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "rule_versions_one_active": {
+          "name": "rule_versions_one_active",
+          "columns": [
+            {
+              "expression": "is_active",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"rule_versions\".\"is_active\" = true",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sms_contacts": {
+      "name": "sms_contacts",
+      "schema": "",
+      "columns": {
+        "phone_hash": {
+          "name": "phone_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "contact_label": {
+          "name": "contact_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'SYNTHETIC_SMS_CONTACT'"
+        },
+        "language_code": {
+          "name": "language_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opt_in_status": {
+          "name": "opt_in_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opt_in_source": {
+          "name": "opt_in_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opt_in_at": {
+          "name": "opt_in_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opt_out_at": {
+          "name": "opt_out_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "suppression_reason": {
+          "name": "suppression_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sms_contacts_opt_in_idx": {
+          "name": "sms_contacts_opt_in_idx",
+          "columns": [
+            {
+              "expression": "opt_in_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sms_contact_label_check": {
+          "name": "sms_contact_label_check",
+          "value": "\"sms_contacts\".\"contact_label\" = 'SYNTHETIC_SMS_CONTACT'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sms_messages": {
+      "name": "sms_messages",
+      "schema": "",
+      "columns": {
+        "sms_message_id": {
+          "name": "sms_message_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "sms_session_id": {
+          "name": "sms_session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_message_id": {
+          "name": "provider_message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "direction": {
+          "name": "direction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "template_id": {
+          "name": "template_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rendered_body_hash": {
+          "name": "rendered_body_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "segment_count": {
+          "name": "segment_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delivery_state": {
+          "name": "delivery_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parsed_intent": {
+          "name": "parsed_intent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "safety_result": {
+          "name": "safety_result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sms_message_provider_unique": {
+          "name": "sms_message_provider_unique",
+          "columns": [
+            {
+              "expression": "provider",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "provider_message_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "direction",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sms_messages_session_time_idx": {
+          "name": "sms_messages_session_time_idx",
+          "columns": [
+            {
+              "expression": "sms_session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sms_messages_delivery_time_idx": {
+          "name": "sms_messages_delivery_time_idx",
+          "columns": [
+            {
+              "expression": "delivery_state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sms_messages_sms_session_id_sms_sessions_sms_session_id_fk": {
+          "name": "sms_messages_sms_session_id_sms_sessions_sms_session_id_fk",
+          "tableFrom": "sms_messages",
+          "tableTo": "sms_sessions",
+          "columnsFrom": ["sms_session_id"],
+          "columnsTo": ["sms_session_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sms_outbound_template_check": {
+          "name": "sms_outbound_template_check",
+          "value": "\"sms_messages\".\"direction\" <> 'OUTBOUND' OR \"sms_messages\".\"template_id\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sms_sessions": {
+      "name": "sms_sessions",
+      "schema": "",
+      "columns": {
+        "sms_session_id": {
+          "name": "sms_session_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "phone_hash": {
+          "name": "phone_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "case_alias": {
+          "name": "case_alias",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "current_sms_state": {
+          "name": "current_sms_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "language_code": {
+          "name": "language_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_inbound_at": {
+          "name": "last_inbound_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_outbound_at": {
+          "name": "last_outbound_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unknown_command_count": {
+          "name": "unknown_command_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "rate_limit_bucket": {
+          "name": "rate_limit_bucket",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pending_task_id": {
+          "name": "pending_task_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "processed_provider_message_ids": {
+          "name": "processed_provider_message_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "session_projection": {
+          "name": "session_projection",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "sms_sessions_contact_state_idx": {
+          "name": "sms_sessions_contact_state_idx",
+          "columns": [
+            {
+              "expression": "phone_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "current_sms_state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sms_sessions_expiry_idx": {
+          "name": "sms_sessions_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sms_sessions_phone_hash_sms_contacts_phone_hash_fk": {
+          "name": "sms_sessions_phone_hash_sms_contacts_phone_hash_fk",
+          "tableFrom": "sms_sessions",
+          "tableTo": "sms_contacts",
+          "columnsFrom": ["phone_hash"],
+          "columnsTo": ["phone_hash"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "sms_sessions_case_id_kisan_sahayak_cases_case_id_fk": {
+          "name": "sms_sessions_case_id_kisan_sahayak_cases_case_id_fk",
+          "tableFrom": "sms_sessions",
+          "tableTo": "kisan_sahayak_cases",
+          "columnsFrom": ["case_id"],
+          "columnsTo": ["case_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sms_webhook_events": {
+      "name": "sms_webhook_events",
+      "schema": "",
+      "columns": {
+        "sms_webhook_event_id": {
+          "name": "sms_webhook_event_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_event_id": {
+          "name": "provider_event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_message_id": {
+          "name": "provider_message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "raw_payload_hash": {
+          "name": "raw_payload_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_status": {
+          "name": "idempotency_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "processed_at": {
+          "name": "processed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "sms_webhook_provider_event_unique": {
+          "name": "sms_webhook_provider_event_unique",
+          "columns": [
+            {
+              "expression": "provider",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "provider_event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sms_webhook_message_time_idx": {
+          "name": "sms_webhook_message_time_idx",
+          "columns": [
+            {
+              "expression": "provider_message_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.source_claim_refs": {
+      "name": "source_claim_refs",
+      "schema": "",
+      "columns": {
+        "claim_ref": {
+          "name": "claim_ref",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "claim_class": {
+          "name": "claim_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_file": {
+          "name": "source_file",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "implementation_consequence": {
+          "name": "implementation_consequence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "source_claim_confidence_idx": {
+          "name": "source_claim_confidence_idx",
+          "columns": [
+            {
+              "expression": "confidence",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "claim_class",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.synthetic_personas": {
+      "name": "synthetic_personas",
+      "schema": "",
+      "columns": {
+        "persona_id": {
+          "name": "persona_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "data_label": {
+          "name": "data_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'SYNTHETIC'"
+        },
+        "display_role": {
+          "name": "display_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "language_code": {
+          "name": "language_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access_constraint": {
+          "name": "access_constraint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "synthetic_location_scope": {
+          "name": "synthetic_location_scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scenario_goal": {
+          "name": "scenario_goal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "synthetic_personas_language_idx": {
+          "name": "synthetic_personas_language_idx",
+          "columns": [
+            {
+              "expression": "language_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "synthetic_personas_data_label_check": {
+          "name": "synthetic_personas_data_label_check",
+          "value": "\"synthetic_personas\".\"data_label\" = 'SYNTHETIC'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.synthetic_pmk_records": {
+      "name": "synthetic_pmk_records",
+      "schema": "",
+      "columns": {
+        "pmk_record_id": {
+          "name": "pmk_record_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "data_label": {
+          "name": "data_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'SYNTHETIC'"
+        },
+        "fixture_id": {
+          "name": "fixture_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fixture_version": {
+          "name": "fixture_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_pmk_state": {
+          "name": "current_pmk_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state_code": {
+          "name": "state_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state_pilot": {
+          "name": "state_pilot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pilot_warning": {
+          "name": "pilot_warning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "registration_status": {
+          "name": "registration_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state_verification_status": {
+          "name": "state_verification_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "land_seeding_status": {
+          "name": "land_seeding_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "e_kyc_status": {
+          "name": "e_kyc_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aadhaar_bank_status": {
+          "name": "aadhaar_bank_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "physical_verification_status": {
+          "name": "physical_verification_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_status": {
+          "name": "payment_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bank_account_status": {
+          "name": "bank_account_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aadhaar_status": {
+          "name": "aadhaar_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "exclusion_status": {
+          "name": "exclusion_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_visible_credit": {
+          "name": "user_visible_credit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "synthetic_persona_id": {
+          "name": "synthetic_persona_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "synthetic_pmk_fixture_version_idx": {
+          "name": "synthetic_pmk_fixture_version_idx",
+          "columns": [
+            {
+              "expression": "fixture_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fixture_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "synthetic_pmk_state_idx": {
+          "name": "synthetic_pmk_state_idx",
+          "columns": [
+            {
+              "expression": "current_pmk_state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "synthetic_pmk_records_synthetic_persona_id_synthetic_personas_persona_id_fk": {
+          "name": "synthetic_pmk_records_synthetic_persona_id_synthetic_personas_persona_id_fk",
+          "tableFrom": "synthetic_pmk_records",
+          "tableTo": "synthetic_personas",
+          "columnsFrom": ["synthetic_persona_id"],
+          "columnsTo": ["persona_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "synthetic_pmk_data_label_check": {
+          "name": "synthetic_pmk_data_label_check",
+          "value": "\"synthetic_pmk_records\".\"data_label\" = 'SYNTHETIC'"
+        },
+        "synthetic_pmk_pilot_warning_check": {
+          "name": "synthetic_pmk_pilot_warning_check",
+          "value": "\"synthetic_pmk_records\".\"state_pilot\" IS DISTINCT FROM 'MH' OR \"synthetic_pmk_records\".\"pilot_warning\" = 'Maharashtra pilot only - do not generalize nationally.'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.task_status_history": {
+      "name": "task_status_history",
+      "schema": "",
+      "columns": {
+        "task_history_id": {
+          "name": "task_history_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_status": {
+          "name": "from_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_status": {
+          "name": "to_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_by_actor_id": {
+          "name": "changed_by_actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "task_history_task_time_idx": {
+          "name": "task_history_task_time_idx",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "task_status_history_task_id_case_tasks_task_id_fk": {
+          "name": "task_status_history_task_id_case_tasks_task_id_fk",
+          "tableFrom": "task_status_history",
+          "tableTo": "case_tasks",
+          "columnsFrom": ["task_id"],
+          "columnsTo": ["task_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "task_status_history_event_id_workflow_events_event_id_fk": {
+          "name": "task_status_history_event_id_workflow_events_event_id_fk",
+          "tableFrom": "task_status_history",
+          "tableTo": "workflow_events",
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["event_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.workflow_events": {
+      "name": "workflow_events",
+      "schema": "",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state_machine": {
+          "name": "state_machine",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_state": {
+          "name": "from_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_state": {
+          "name": "to_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload_hash": {
+          "name": "payload_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload_redacted": {
+          "name": "payload_redacted",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "redaction_status": {
+          "name": "redaction_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_refs": {
+          "name": "evidence_refs",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule_version": {
+          "name": "rule_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "workflow_events_case_time_idx": {
+          "name": "workflow_events_case_time_idx",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "workflow_events_type_time_idx": {
+          "name": "workflow_events_type_time_idx",
+          "columns": [
+            {
+              "expression": "event_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "workflow_events_machine_time_idx": {
+          "name": "workflow_events_machine_time_idx",
+          "columns": [
+            {
+              "expression": "state_machine",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "workflow_events_evidence_idx": {
+          "name": "workflow_events_evidence_idx",
+          "columns": [
+            {
+              "expression": "evidence_refs",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "workflow_events_case_id_kisan_sahayak_cases_case_id_fk": {
+          "name": "workflow_events_case_id_kisan_sahayak_cases_case_id_fk",
+          "tableFrom": "workflow_events",
+          "tableTo": "kisan_sahayak_cases",
+          "columnsFrom": ["case_id"],
+          "columnsTo": ["case_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "workflow_events_rule_version_rule_versions_rule_version_fk": {
+          "name": "workflow_events_rule_version_rule_versions_rule_version_fk",
+          "tableFrom": "workflow_events",
+          "tableTo": "rule_versions",
+          "columnsFrom": ["rule_version"],
+          "columnsTo": ["rule_version"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "workflow_events_idempotency_key_unique": {
+          "name": "workflow_events_idempotency_key_unique",
+          "nullsNotDistinct": false,
+          "columns": ["idempotency_key"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

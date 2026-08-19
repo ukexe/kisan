@@ -1,0 +1,56 @@
+{
+  "recordLabel": "SYNTHETIC",
+  "fixtureId": "SYNTH-PMK-003",
+  "pmkRecordId": "SYNTH-PMK-003",
+  "caseId": "SYNTH-CASE-003",
+  "caseAlias": "KS-18",
+  "title": "Payment returned by bank",
+  "summary": "The synthetic payment entered processing and was returned because the demo account state cannot receive DBT.",
+  "fixtureVersion": "2026-08-18.v1",
+  "currentPmkState": "PMK_LIFECYCLE_PAYMENT_RETURNED_OR_REJECTED",
+  "installmentPeriod": "APR_JUL",
+  "installmentAmountInr": 2000,
+  "persona": {
+    "personaId": "SYNTH-PERSONA-003",
+    "dataLabel": "SYNTHETIC",
+    "displayRole": "feature-phone farmer",
+    "languageCode": "en",
+    "accessConstraint": "bank branch support required",
+    "syntheticLocationScope": "SYNTH-NATIONAL",
+    "scenarioGoal": "Understand a returned synthetic payment"
+  },
+  "stateScope": {
+    "stateCode": "SYNTH-NATIONAL"
+  },
+  "flags": {
+    "registrationStatus": "BENEFICIARY_UPLOADED",
+    "stateVerificationStatus": "APPROVED",
+    "landSeedingStatus": "SEEDED",
+    "eKycStatus": "DONE",
+    "aadhaarBankStatus": "MAPPER_ACTIVE",
+    "physicalVerificationStatus": "NOT_REQUIRED",
+    "paymentStatus": "RETURNED",
+    "bankAccountStatus": "DORMANT",
+    "aadhaarStatus": "ACTIVE",
+    "exclusionStatus": "NONE",
+    "userVisibleCredit": "NOT_FOUND"
+  },
+  "activeFailureIds": ["PMK-F005", "PMK-F010"],
+  "claimRefs": ["06:PMK-F005", "06:PMK-F010", "06:C-DBT-013", "06:C-PMK-004"],
+  "unresolvedIssueIds": ["U-CANON-003", "U-CANON-004"],
+  "mockBankReturnReason": "ACCOUNT_DORMANT",
+  "evidence": [
+    {
+      "evidenceId": "SYNTH-EVID-BANK-RETURN-001",
+      "evidenceType": "MOCK_PAYMENT_RETURN_SYNTHETIC",
+      "title": "Mock payment return",
+      "summary": "A synthetic APB/PFMS-inspired return family; not a real PM-KISAN response.",
+      "watermark": "SYNTHETIC DEMO DOCUMENT",
+      "extractedFields": {
+        "return_family": "ACCOUNT_DORMANT",
+        "payment_state": "RETURNED",
+        "source": "MOCKED"
+      }
+    }
+  ]
+}

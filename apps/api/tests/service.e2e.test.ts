@@ -1,0 +1,288 @@
+import type { SmsMessage } from "@ks/domain";
+import { MockSmsProvider } from "@ks/sms";
+import { InMemoryKisanSahayakRepository } from "../src/repository";
+import { KisanSahayakService } from "../src/service";
+
+class FailingSmsProvider extends MockSmsProvider {
+  override async sendMessage(
+    _message: Omit<SmsMessage, "smsMessageId" | "providerMessageId" | "createdAt">,
+  ): Promise<SmsMessage> {
+    throw new Error("Synthetic provider failure");
+  }
+}
+
+function message(id: string, body: string) {
+  return {
+    provider: "simulator" as const,
+    providerMessageId: id,
+    phoneHash: "PHONE-HASH-DEMO-01",
+    body,
+    fixtureId: "SYNTH-PMK-001",
+    languageCode: "hi-Latn" as const,
+  };
+}
+
+describe("TEST-E2E-001 canonical SMS recovery", () => {
+  it("requires consent before diagnosing an inbound-first message", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+
+    const first = await service.processInboundSms(
+      message("SIM-CONSENT-001", "PM Kisan ka paisa nahi aaya"),
+    );
+    expect(first.session.currentSmsState).toBe("KS_SMS_AWAITING_CONSENT");
+    expect(first.caseState.diagnosis).toEqual([]);
+    expect(first.outbound.body).toContain("YES");
+
+    const consent = await service.processInboundSms(message("SIM-CONSENT-002", "YES"));
+    expect(consent.session.currentSmsState).toBe("KS_SMS_AWAITING_INTENT");
+    expect(consent.caseState.diagnosis).toEqual([]);
+
+    const diagnosed = await service.processInboundSms(
+      message("SIM-CONSENT-003", "PM Kisan ka paisa nahi aaya"),
+    );
+    expect(diagnosed.caseState.activeFailureIds).toEqual(["PMK-F001", "PMK-F003"]);
+    expect(diagnosed.caseState.diagnosis).toHaveLength(2);
+  });
+
+  it("moves two independent blockers to a synthetic credited state", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "hi-Latn");
+
+    const first = await service.processInboundSms(
+      message("SIM-IN-0001", "PM Kisan ka paisa nahi aaya"),
+    );
+    expect(first.parsedIntent).toBe("PAYMENT_NOT_RECEIVED");
+    expect(first.caseState.activeFailureIds).toEqual(["PMK-F001", "PMK-F003"]);
+    expect(first.caseState.tasks).toHaveLength(2);
+    expect(first.outbound.body).toContain("KS demo");
+
+    const doneEkyc = await service.processInboundSms(message("SIM-IN-0002", "DONE"));
+    expect(doneEkyc.session.currentSmsState).toBe("KS_SMS_AWAITING_CONFIRMATION");
+    expect(doneEkyc.outbound.body).toContain("YES");
+
+    const confirmEkyc = await service.processInboundSms(message("SIM-IN-0003", "haan"));
+    expect(confirmEkyc.caseState.status.eKycStatus).toBe("DONE");
+    expect(confirmEkyc.caseState.status.aadhaarBankStatus).toBe("MAPPER_PENDING");
+    expect(confirmEkyc.caseState.activeFailureIds).toEqual(["PMK-F003"]);
+    expect(
+      confirmEkyc.caseState.events.some((event) => event.eventType === "USER_MARKED_TASK_DONE"),
+    ).toBe(true);
+    expect(
+      confirmEkyc.caseState.events.some(
+        (event) => event.eventType === "OFFICIAL_EKYC_MARKED_COMPLETE_SYNTHETIC",
+      ),
+    ).toBe(true);
+
+    await service.processInboundSms(message("SIM-IN-0004", "DONE"));
+    const confirmBank = await service.processInboundSms(message("SIM-IN-0005", "YES"));
+    expect(confirmBank.caseState.status.aadhaarBankStatus).toBe("MAPPER_ACTIVE");
+    expect(confirmBank.caseState.activeFailureIds).toEqual([]);
+    expect(confirmBank.caseState.currentPmkState).toBe("PMK_LIFECYCLE_PREREQUISITES_VERIFIED");
+
+    const completed = await service.advancePayment("SYNTH-CASE-001");
+    expect(completed.currentPmkState).toBe("PMK_LIFECYCLE_PAYMENT_CREDITED");
+    expect(completed.status.paymentStatus).toBe("CREDITED_SYNTHETIC");
+    expect(completed.events.map((event) => event.eventType)).toEqual(
+      expect.arrayContaining(["FTO_SIGNED", "PAYMENT_FILE_SENT", "BANK_RESPONSE_SUCCESS"]),
+    );
+    expect(completed.messages.at(-1)?.body).toContain("synthetic workflow");
+    expect(JSON.stringify(completed)).not.toContain("LIVE_OFFICIAL");
+
+    const reopened = await service.prepareCase("SYNTH-CASE-001", "en");
+    expect(reopened.currentPmkState).toBe("PMK_LIFECYCLE_PAYMENT_CREDITED");
+    expect(reopened.activeFailureIds).toEqual([]);
+  });
+
+  it("does not apply duplicate inbound confirmation twice", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "en");
+    await service.processInboundSms(message("SIM-DUP-001", "DONE"));
+    const first = await service.processInboundSms(message("SIM-DUP-002", "YES"));
+    const replay = await service.processInboundSms(message("SIM-DUP-002", "YES"));
+    const firstTransitions = first.caseState.events.filter(
+      (event) => event.eventType === "USER_MARKED_TASK_DONE",
+    );
+    const replayTransitions = replay.caseState.events.filter(
+      (event) => event.eventType === "USER_MARKED_TASK_DONE",
+    );
+    expect(replay.duplicate).toBe(true);
+    expect(replayTransitions).toHaveLength(firstTransitions.length);
+  });
+
+  it("rate-limits repeated commands while still allowing STOP", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "en");
+    for (let index = 0; index < 5; index += 1) {
+      await service.processInboundSms(message(`SIM-RATE-${index}`, "HELP"));
+    }
+    await expect(service.processInboundSms(message("SIM-RATE-6", "HELP"))).rejects.toMatchObject({
+      code: "KS_ERR_RATE_LIMITED",
+    });
+    const stopped = await service.processInboundSms(message("SIM-RATE-STOP", "STOP"));
+    expect(stopped.session.currentSmsState).toBe("KS_SMS_STOPPED");
+  });
+
+  it("preserves replay history and requires re-consent after STOP", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    const started = await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "en");
+    const stopped = await service.processInboundSms(message("SIM-STOP-001", "STOP"));
+    const processedBefore = [...stopped.session.processedProviderMessageIds];
+    const messagesBefore = stopped.session.messages.length;
+
+    const restarted = await service.restartConversation(started.smsSessionId);
+    expect(restarted.currentSmsState).toBe("KS_SMS_AWAITING_CONSENT");
+    expect(restarted.optInStatus).toBe("PENDING");
+    expect(restarted.processedProviderMessageIds).toEqual(processedBefore);
+    expect(restarted.messages).toHaveLength(messagesBefore + 1);
+    expect(restarted.messages.at(-1)?.templateId).toBe("KS_SMS_START_01");
+  });
+
+  it("expires an inactive command session and offers a safe restart", async () => {
+    let now = new Date("2026-08-18T12:00:00.000Z");
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository, { now: () => now });
+    await service.initialize();
+    await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "en");
+    now = new Date("2026-08-18T12:31:00.000Z");
+
+    const expired = await service.processInboundSms(message("SIM-EXPIRE-001", "HELP"));
+    expect(expired.session.currentSmsState).toBe("KS_SMS_EXPIRED");
+    expect(expired.outbound.templateId).toBe("KS_SMS_EXPIRED_01");
+  });
+});
+
+describe("TEST-E2E-002 draft-only fallback", () => {
+  it("creates a review-required packet and never files it", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    await service.prepareCase("SYNTH-CASE-005", "en");
+    const caseState = await service.generatePacket("SYNTH-CASE-005");
+
+    expect(caseState.packet?.packetLabel).toBe("SYNTHETIC DRAFT ONLY - NOT FILED");
+    expect(caseState.packet?.filedStatus).toBe("NOT_FILED_IN_PROTOTYPE");
+    expect(caseState.packet?.requiresUserReview).toBe(true);
+    expect(caseState.currentCaseState).toBe("KS_CASE_USER_REVIEW_REQUIRED");
+  });
+
+  it("refuses payment finalization while a bank-account blocker remains", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    await service.prepareCase("SYNTH-CASE-003", "en");
+    await expect(service.advancePayment("SYNTH-CASE-003")).rejects.toMatchObject({
+      code: "KS_ERR_INVALID_TRANSITION",
+    });
+    const caseState = await service.getCase("SYNTH-CASE-003");
+    expect(caseState.currentPmkState).toBe("PMK_LIFECYCLE_PAYMENT_RETURNED_OR_REJECTED");
+  });
+
+  it("does not hide PMK-F012 behind a generic credited SMS", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    await service.createSmsSession("SYNTH-CASE-006", "PHONE-HASH-DEMO-06", "en");
+    const status = await service.processInboundSms({
+      provider: "simulator",
+      providerMessageId: "SIM-CREDIT-NOT-FOUND-001",
+      phoneHash: "PHONE-HASH-DEMO-06",
+      body: "STATUS",
+      fixtureId: "SYNTH-PMK-006",
+      languageCode: "en",
+    });
+    expect(status.outbound.body).toContain("1 blocker");
+    expect(status.outbound.body).not.toContain("payment is CREDITED");
+  });
+
+  it("routes PMK-F012 to a draft packet instead of a dead end", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    const prepared = await service.prepareCase("SYNTH-CASE-006", "en");
+    const task = prepared.tasks.find((candidate) => candidate.failureId === "PMK-F012");
+    expect(task).toBeDefined();
+    await service.markTaskDone(task?.taskId ?? "", "web-demo");
+    const packetCase = await service.applyTaskMockUpdate("SYNTH-CASE-006", task?.taskId ?? "");
+    expect(packetCase.packet?.failureIds).toContain("PMK-F012");
+    expect(packetCase.packet?.failureIds).toContain("PMK-F015");
+  });
+});
+
+describe("TEST-SMS-REL provider failure", () => {
+  it("records failed delivery instead of fabricating success", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository, {
+      smsProvider: new FailingSmsProvider(),
+    });
+    await service.initialize();
+    const session = await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "en");
+    expect(session.messages).toHaveLength(2);
+    expect(session.messages.every((item) => item.deliveryState === "FAILED")).toBe(true);
+  });
+});
+
+describe("TEST-DEMO isolated browser runs", () => {
+  it("creates independent case and SMS identities per run and fixture", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+
+    const first = await service.createCase("SYNTH-PMK-001", "en", "RUNAAA010001");
+    const second = await service.createCase("SYNTH-PMK-001", "en", "RUNBBB020002");
+    const alternate = await service.createCase("SYNTH-PMK-005", "en", "RUNAAA010001");
+
+    expect(first.caseId).not.toBe(second.caseId);
+    expect(first.caseAlias).not.toBe(second.caseAlias);
+    expect(first.fixtureId).toBe(second.fixtureId);
+    expect(alternate.caseId).not.toBe(first.caseId);
+
+    const firstSession = await service.createSmsSession(
+      first.caseId,
+      "PHONE-HASH-DEMO-RUNAAA010001-001",
+      "en",
+    );
+    const alternateSession = await service.createSmsSession(
+      alternate.caseId,
+      "PHONE-HASH-DEMO-RUNAAA010001-005",
+      "en",
+    );
+    expect(firstSession.caseId).toBe(first.caseId);
+    expect(alternateSession.caseId).toBe(alternate.caseId);
+  });
+});
+
+describe("TEST-API atomic idempotency", () => {
+  it("executes one concurrent mutation and scopes replays to the resource", async () => {
+    const service = new KisanSahayakService(new InMemoryKisanSahayakRepository());
+    let executions = 0;
+    const action = async () => {
+      executions += 1;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return { ok: true };
+    };
+
+    const results = await Promise.allSettled([
+      service.executeIdempotent("same-key", { value: 1 }, "case:one", action),
+      service.executeIdempotent("same-key", { value: 1 }, "case:one", action),
+    ]);
+    expect(executions).toBe(1);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
+
+    const replay = await service.executeIdempotent("same-key", { value: 1 }, "case:one", action);
+    expect(replay.replayed).toBe(true);
+    await expect(
+      service.executeIdempotent("same-key", { value: 1 }, "case:two", action),
+    ).rejects.toMatchObject({ code: "KS_ERR_DUPLICATE_IDEMPOTENCY_KEY" });
+  });
+});

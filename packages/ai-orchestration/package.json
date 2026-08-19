@@ -1,0 +1,15 @@
+{
+  "name": "@ks/ai-orchestration",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@ks/api-contract": "workspace:*",
+    "@ks/domain": "workspace:*",
+    "@ks/rules-engine": "workspace:*",
+    "@ks/safety": "workspace:*",
+    "@ks/sms": "workspace:*",
+    "zod": "^4.4.3"
+  }
+}

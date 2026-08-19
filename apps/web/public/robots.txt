@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kisan-sahayak.ukexe06.workers.dev/sitemap.xml

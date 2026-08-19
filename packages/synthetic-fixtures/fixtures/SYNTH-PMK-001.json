@@ -1,0 +1,56 @@
+{
+  "recordLabel": "SYNTHETIC",
+  "fixtureId": "SYNTH-PMK-001",
+  "pmkRecordId": "SYNTH-PMK-001",
+  "caseId": "SYNTH-CASE-001",
+  "caseAlias": "KS-42",
+  "title": "eKYC and bank mapper blockers",
+  "summary": "The synthetic installment is stopped by two independent prerequisites: eKYC and Aadhaar-bank/NPCI mapper readiness.",
+  "fixtureVersion": "2026-08-18.v1",
+  "currentPmkState": "PMK_LIFECYCLE_AADHAAR_PAYMENT_PENDING",
+  "installmentPeriod": "APR_JUL",
+  "installmentAmountInr": 2000,
+  "persona": {
+    "personaId": "SYNTH-PERSONA-001",
+    "dataLabel": "SYNTHETIC",
+    "displayRole": "farmer or family helper",
+    "languageCode": "hi-Latn",
+    "accessConstraint": "shared phone and assisted CSC access",
+    "syntheticLocationScope": "SYNTH-NATIONAL",
+    "scenarioGoal": "Understand why the April-July demo installment is stopped"
+  },
+  "stateScope": {
+    "stateCode": "SYNTH-NATIONAL"
+  },
+  "flags": {
+    "registrationStatus": "BENEFICIARY_UPLOADED",
+    "stateVerificationStatus": "APPROVED",
+    "landSeedingStatus": "SEEDED",
+    "eKycStatus": "NOT_DONE",
+    "aadhaarBankStatus": "MAPPER_PENDING",
+    "physicalVerificationStatus": "NOT_REQUIRED",
+    "paymentStatus": "NOT_STARTED",
+    "bankAccountStatus": "VALID",
+    "aadhaarStatus": "ACTIVE",
+    "exclusionStatus": "NONE",
+    "userVisibleCredit": "UNKNOWN"
+  },
+  "activeFailureIds": ["PMK-F001", "PMK-F003"],
+  "claimRefs": ["03:C-PMK-017", "03:C-PMK-018", "06:PMK-F001", "06:PMK-F003"],
+  "unresolvedIssueIds": ["U-CANON-001", "U-CANON-002", "U-CANON-004"],
+  "evidence": [
+    {
+      "evidenceId": "SYNTH-EVID-001-STATUS",
+      "evidenceType": "STATUS_SCREENSHOT_SYNTHETIC",
+      "title": "Synthetic prerequisite status",
+      "summary": "Land seeded; eKYC not done; bank mapper pending; payment not started.",
+      "watermark": "SYNTHETIC DEMO DOCUMENT",
+      "extractedFields": {
+        "land_seeding": "SEEDED",
+        "e_kyc": "NOT_DONE",
+        "bank_mapper": "MAPPER_PENDING",
+        "payment": "NOT_STARTED"
+      }
+    }
+  ]
+}

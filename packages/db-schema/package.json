@@ -1,0 +1,11 @@
+{
+  "name": "@ks/db-schema",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@ks/domain": "workspace:*",
+    "drizzle-orm": "^0.45.2"
+  }
+}

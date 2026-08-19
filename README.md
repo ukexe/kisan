@@ -1,0 +1,314 @@
+# Kisan Sahayak
+
+**PM-KISAN Payment Rescue Desk**
+
+Kisan Sahayak is an independent hackathon prototype that turns a stopped or missing
+**synthetic** PM-KISAN installment into a clear recovery workflow:
+
+```text
+SMS problem
+  → intent and language
+  → synthetic case
+  → deterministic dependency diagnosis
+  → actor-owned tasks
+  → synthetic evidence
+  → mocked status recheck
+  → payment-ready/credited demo state or draft query packet
+```
+
+> **Independent hackathon prototype — not an official government service.**
+> Do not enter Aadhaar, OTP, bank account, real PM-KISAN registration, phone, land,
+> payment or grievance details. Every person, identity, record and payment in this
+> repository is synthetic.
+
+## What problem it solves
+
+A payment status is not a recovery plan. A citizen still needs to know:
+
+- what is blocking the installment;
+- why that dependency matters;
+- who owns the next action;
+- what to ask and what evidence may help;
+- whether to wait or act;
+- what changed after an offline task;
+- how to prepare a factual query if the case remains unresolved.
+
+Kisan Sahayak models that process as a case with separate PM-KISAN-like, advisory
+case, SMS and delivery state machines. Rules decide state. AI understands and
+explains.
+
+## Canonical demo
+
+The primary fixture is `SYNTH-PMK-001` / `SYNTH-CASE-001` / `KS-42`.
+
+1. Open `/app` and accept the synthetic-demo disclosure.
+2. Send `PM Kisan ka paisa nahi aaya`.
+3. See two independent blockers: `PMK-F001` eKYC and `PMK-F003` bank DBT/NPCI
+   mapper readiness.
+4. Send `DONE`, then `YES` for the eKYC task.
+5. Observe a user-attestation event followed by a separate `mockEkyc` update.
+6. Repeat for the bank task and `mockBankMapper`.
+7. Run the explicit synthetic payment cycle.
+8. See FTO → sanction → PFMS → bank response → synthetic credit.
+9. Open `KS-93` to generate a draft-only query packet fallback.
+
+No database editing, terminal command, real credential or government website is
+needed during the demo.
+
+## Architecture
+
+```text
+Citizen / judge
+      │
+      ▼
+SMS simulator ── SmsProvider port
+      │
+      ▼
+Cloudflare Worker / Hono API
+      │
+      ├── Safety gate
+      ├── Conversation engine
+      ├── OpenAI structured-output adapter
+      ├── Deterministic rules engine
+      ├── Case + workflow state machines
+      ├── Mock PM-KISAN/eKYC/land/bank/PFMS adapters
+      └── Draft packet builder
+               │
+               ▼
+        PostgreSQL via Hyperdrive
+```
+
+The React SPA and API are deployed as one Cloudflare Worker with static assets.
+PostgreSQL is the system of record. Local development may use the in-memory
+repository for fast unit tests; managed and deployment paths use the same
+migrations and PostgreSQL repository.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for module and transition details.
+
+## Technology stack
+
+- TypeScript 7
+- React 19 + React Router
+- Vite 8
+- Hono API on Cloudflare Workers
+- PostgreSQL
+- Drizzle schema and migrations
+- Cloudflare Hyperdrive
+- OpenAI Responses API structured outputs with deterministic fallback
+- Vitest + Playwright
+- Biome
+
+All production dependencies use MIT, Apache-2.0, ISC or Unlicense terms. Run
+`pnpm licenses list --prod` for the installed inventory.
+
+## Repository layout
+
+```text
+apps/
+  api/                 Worker API, service and repositories
+  web/                 Public launch site, product UI and dashboard
+packages/
+  domain/              Canonical states, failures, actors and events
+  api-contract/        Zod request/output contracts
+  db-schema/           Drizzle schema and migrations
+  rules-engine/        Deterministic dependency diagnosis
+  adapter-ports/       Mock/future integration interfaces
+  mock-adapters/       Synthetic integration behavior
+  synthetic-fixtures/ Six deterministic personas and cases
+  safety/              PII, live-request and authority boundaries
+  sms/                 Templates, parser, state and provider adapters
+  packet-builder/      Draft-only query packet
+  ai-orchestration/    Bounded OpenAI calls and validators
+  observability/       Logs, hashes, events and metrics
+research/kisan-sahayak/ Source-of-truth research artifacts
+docs/                  Build and AI contribution records
+```
+
+## Local development
+
+### Requirements
+
+- Node.js 22.12 or newer recommended
+- pnpm
+- PostgreSQL 15+ or a managed PostgreSQL connection
+
+### Install
+
+```bash
+pnpm install
+```
+
+### Configure
+
+Copy `.env.example` to `.env`. Keep the safety settings unchanged:
+
+```env
+KS_MODE=prototype
+KS_ALLOW_LIVE_GOVERNMENT_ADAPTERS=false
+KS_ALLOW_REAL_PII=false
+KS_SMS_MODE=simulator
+KS_PACKET_FILING_ENABLED=false
+```
+
+Set `DATABASE_URL` to a pooled PostgreSQL connection. Use a direct connection for
+migrations where your provider recommends it.
+
+### Database
+
+```bash
+pnpm db:migrate
+pnpm db:seed
+```
+
+The seed is deterministic and restores all six synthetic fixtures.
+
+Each browser demo receives a synthetic run suffix and fixture-specific SMS
+contact alias, so public visitors do not mutate one another's case or
+conversation. A global reset is reserved for release operators and requires a
+server-side admin secret.
+
+### Run
+
+```bash
+pnpm --filter @ks/web build
+pnpm dev:api
+```
+
+Open `http://127.0.0.1:8787`.
+
+For local Hyperdrive emulation, set the private local variable documented in
+[DEVELOPMENT.md](DEVELOPMENT.md). Never put a database URL in `wrangler.jsonc`.
+
+## OpenAI configuration
+
+OpenAI is used for:
+
+- ambiguous intent and language understanding after deterministic parsing;
+- plain-language explanation of deterministic `RecoveryOutput`;
+- extraction from visibly watermarked synthetic documents.
+
+Set server-side only:
+
+```env
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-5.6
+OPENAI_TIMEOUT_MS=8000
+```
+
+If the key is absent, times out, returns invalid JSON, introduces a failure ID or
+claim, or crosses an authority boundary, the application uses reviewed
+deterministic copy. Core workflow state never depends on model output.
+
+## SMS
+
+The complete demo uses `MockSmsProvider` through the SMS simulator.
+
+Also included:
+
+- `DevelopmentSimulatorProvider`;
+- normalized inbound message contract;
+- idempotent provider message IDs;
+- monotonic delivery callbacks;
+- webhook signature verification contract;
+- `ProductionSmsProviderPlaceholder`.
+
+No real provider is enabled in this repository. Production messaging in India
+requires a chosen provider, sender/DLT/template review, consent, allowlisting and
+legal/operational approval. See [MOCK_INTEGRATIONS.md](MOCK_INTEGRATIONS.md).
+
+## Tests and validation
+
+```bash
+pnpm release:gate
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+pnpm build
+pnpm audit --prod
+pnpm check:full
+```
+
+The test suite covers:
+
+- all six fixtures and all `PMK-F001`–`PMK-F015` rules;
+- Hinglish, commands, sensitive input and delivery monotonicity;
+- bounded AI structured output and invalid-output fallback;
+- adapter and packet boundaries;
+- canonical SMS recovery;
+- API envelopes and future-endpoint refusals;
+- optional live PostgreSQL persistence;
+- mobile/desktop launch and browser demo flows.
+
+## Deployment
+
+The Worker deployment includes the public explanation website at `/`, the
+prototype at `/app`, dashboard routes, API routes and static assets.
+
+Current Cloudflare deployment:
+
+- [Public project website](https://kisan-sahayak.ukexe06.workers.dev/)
+- [Working prototype](https://kisan-sahayak.ukexe06.workers.dev/app)
+- [Health](https://kisan-sahayak.ukexe06.workers.dev/health)
+
+```bash
+pnpm check
+pnpm deploy:cloudflare
+```
+
+`wrangler.jsonc` contains only non-secret prototype settings and binding IDs.
+Configure secrets with `wrangler secret put`; never add them to source or
+client-side variables.
+
+See [DEVELOPMENT.md](DEVELOPMENT.md) for Hyperdrive setup and
+[DEMO.md](DEMO.md) for the presentation runbook.
+
+## Reality map
+
+**REAL**
+
+- application, API, workflow engine, database schema, AI adapter, SMS abstraction,
+  case management, tests and deployment.
+
+**SYNTHETIC**
+
+- people, identities, PM-KISAN-like records, installment/payment records,
+  evidence and case outcomes.
+
+**MOCKED**
+
+- PM-KISAN status, eKYC, land, bank/NPCI mapper, PFMS/payment and grievance
+  transport.
+
+**FUTURE / AUTHORIZED PRODUCTION INTEGRATION**
+
+- department-approved government APIs, regulated identity, bank/NPCI/PFMS,
+  State land systems, official telecom routes and grievance submission.
+
+## Limitations
+
+- This is not an eligibility or payment authority.
+- No live government or bank integration exists.
+- No production SMS provider is enabled.
+- Synthetic evidence upload accepts text, JSON and Markdown; image/PDF OCR is
+  intentionally outside this prototype.
+- OpenAI live inference requires a server-side key; deterministic fallback is
+  complete without one.
+- The current hackathon database was provisioned through a 72-hour claimable
+  PostgreSQL handoff and must be claimed or replaced for a durable public demo.
+- Public sources do not provide a complete citizen-facing dictionary for every
+  status or a guaranteed reprocessing timeline.
+- Maharashtra land guidance is explicitly pilot-scoped.
+- The benchmark and all outcomes are synthetic, not field-measured.
+
+## Required reading
+
+- [SECURITY.md](SECURITY.md)
+- [HACKATHON_COMPLIANCE.md](HACKATHON_COMPLIANCE.md)
+- [MOCK_INTEGRATIONS.md](MOCK_INTEGRATIONS.md)
+- [docs/AI_BUILD_LOG.md](docs/AI_BUILD_LOG.md)
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
+

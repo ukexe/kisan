@@ -1,0 +1,56 @@
+{
+  "recordLabel": "SYNTHETIC",
+  "fixtureId": "SYNTH-PMK-004",
+  "pmkRecordId": "SYNTH-PMK-004",
+  "caseId": "SYNTH-CASE-004",
+  "caseAlias": "KS-64",
+  "title": "Physical verification hold",
+  "summary": "The synthetic record is temporarily held for physical verification; this is not a final eligibility decision.",
+  "fixtureVersion": "2026-08-18.v1",
+  "currentPmkState": "PMK_LIFECYCLE_PHYSICAL_VERIFICATION_PENDING",
+  "installmentPeriod": "AUG_NOV",
+  "installmentAmountInr": 2000,
+  "persona": {
+    "personaId": "SYNTH-PERSONA-004",
+    "dataLabel": "SYNTHETIC",
+    "displayRole": "farmer with assisted access",
+    "languageCode": "hi-Latn",
+    "accessConstraint": "needs neutral evidence and local-office guidance",
+    "syntheticLocationScope": "SYNTH-NATIONAL",
+    "scenarioGoal": "Understand a physical-verification hold without an eligibility judgment"
+  },
+  "stateScope": {
+    "stateCode": "SYNTH-NATIONAL"
+  },
+  "flags": {
+    "registrationStatus": "BENEFICIARY_UPLOADED",
+    "stateVerificationStatus": "APPROVED",
+    "landSeedingStatus": "SEEDED",
+    "eKycStatus": "DONE",
+    "aadhaarBankStatus": "MAPPER_ACTIVE",
+    "physicalVerificationStatus": "PENDING",
+    "paymentStatus": "NOT_STARTED",
+    "bankAccountStatus": "VALID",
+    "aadhaarStatus": "ACTIVE",
+    "exclusionStatus": "PENDING",
+    "userVisibleCredit": "UNKNOWN"
+  },
+  "activeFailureIds": ["PMK-F007"],
+  "claimRefs": ["03:C-PMK-008", "06:PMK-F007"],
+  "unresolvedIssueIds": ["U-CANON-006"],
+  "syntheticHoldReason": "DUPLICATE_FAMILY_REVIEW_SYNTHETIC",
+  "evidence": [
+    {
+      "evidenceId": "SYNTH-EVID-PHYSICAL-001",
+      "evidenceType": "PHYSICAL_VERIFICATION_NOTE_SYNTHETIC",
+      "title": "Synthetic verification note",
+      "summary": "Neutral demo evidence categories for a pending review; no eligibility conclusion.",
+      "watermark": "SYNTHETIC DEMO DOCUMENT",
+      "extractedFields": {
+        "verification": "PENDING",
+        "decision": "NOT_MADE",
+        "hold_family": "SYNTHETIC_REVIEW"
+      }
+    }
+  ]
+}

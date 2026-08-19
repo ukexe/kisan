@@ -1,0 +1,55 @@
+{
+  "recordLabel": "SYNTHETIC",
+  "fixtureId": "SYNTH-PMK-005",
+  "pmkRecordId": "SYNTH-PMK-005",
+  "caseId": "SYNTH-CASE-005",
+  "caseAlias": "KS-93",
+  "title": "Payment response pending",
+  "summary": "All visible prerequisites are clear, but the synthetic bank response remains pending and may require a draft query packet after the demo wait condition.",
+  "fixtureVersion": "2026-08-18.v1",
+  "currentPmkState": "PMK_LIFECYCLE_BANK_RESPONSE_PENDING",
+  "installmentPeriod": "DEC_MAR",
+  "installmentAmountInr": 2000,
+  "persona": {
+    "personaId": "SYNTH-PERSONA-005",
+    "dataLabel": "SYNTHETIC",
+    "displayRole": "family helper tracking a payment",
+    "languageCode": "en",
+    "accessConstraint": "needs wait-versus-act guidance",
+    "syntheticLocationScope": "SYNTH-NATIONAL",
+    "scenarioGoal": "Know when to wait and when to prepare a query"
+  },
+  "stateScope": {
+    "stateCode": "SYNTH-NATIONAL"
+  },
+  "flags": {
+    "registrationStatus": "BENEFICIARY_UPLOADED",
+    "stateVerificationStatus": "APPROVED",
+    "landSeedingStatus": "SEEDED",
+    "eKycStatus": "DONE",
+    "aadhaarBankStatus": "MAPPER_ACTIVE",
+    "physicalVerificationStatus": "NOT_REQUIRED",
+    "paymentStatus": "BANK_RESPONSE_PENDING",
+    "bankAccountStatus": "VALID",
+    "aadhaarStatus": "ACTIVE",
+    "exclusionStatus": "NONE",
+    "userVisibleCredit": "NOT_FOUND"
+  },
+  "activeFailureIds": ["PMK-F009"],
+  "claimRefs": ["06:PMK-F009", "06:PMK-F015", "03:C-PMK-022", "03:C-PMK-023"],
+  "unresolvedIssueIds": ["U-CANON-003", "U-CANON-004"],
+  "evidence": [
+    {
+      "evidenceId": "SYNTH-EVID-WAIT-001",
+      "evidenceType": "PAYMENT_TIMELINE_SYNTHETIC",
+      "title": "Synthetic payment timeline",
+      "summary": "The demo payment file was sent and the final bank response is not yet available.",
+      "watermark": "SYNTHETIC DEMO DOCUMENT",
+      "extractedFields": {
+        "timer": "TMR_DBT_RESPONSE_WINDOW",
+        "payment": "BANK_RESPONSE_PENDING",
+        "timing_note": "GENERIC_DBT_CONTEXT_NOT_A_GUARANTEE"
+      }
+    }
+  ]
+}

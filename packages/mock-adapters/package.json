@@ -1,0 +1,13 @@
+{
+  "name": "@ks/mock-adapters",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@ks/adapter-ports": "workspace:*",
+    "@ks/domain": "workspace:*",
+    "@ks/packet-builder": "workspace:*",
+    "@ks/synthetic-fixtures": "workspace:*"
+  }
+}

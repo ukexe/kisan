@@ -1,0 +1,55 @@
+{
+  "recordLabel": "SYNTHETIC",
+  "fixtureId": "SYNTH-PMK-006",
+  "pmkRecordId": "SYNTH-PMK-006",
+  "caseId": "SYNTH-CASE-006",
+  "caseAlias": "KS-11",
+  "title": "Success shown but credit not found",
+  "summary": "The synthetic status says credited, while the demo user cannot see the credit in the expected account; the explanation preserves uncertainty.",
+  "fixtureVersion": "2026-08-18.v1",
+  "currentPmkState": "PMK_LIFECYCLE_PAYMENT_CREDITED",
+  "installmentPeriod": "APR_JUL",
+  "installmentAmountInr": 2000,
+  "persona": {
+    "personaId": "SYNTH-PERSONA-006",
+    "dataLabel": "SYNTHETIC",
+    "displayRole": "farmer checking expected credit",
+    "languageCode": "en",
+    "accessConstraint": "needs bank confirmation without sharing statements",
+    "syntheticLocationScope": "SYNTH-NATIONAL",
+    "scenarioGoal": "Resolve a synthetic success-versus-not-found contradiction"
+  },
+  "stateScope": {
+    "stateCode": "SYNTH-NATIONAL"
+  },
+  "flags": {
+    "registrationStatus": "BENEFICIARY_UPLOADED",
+    "stateVerificationStatus": "APPROVED",
+    "landSeedingStatus": "SEEDED",
+    "eKycStatus": "DONE",
+    "aadhaarBankStatus": "MAPPER_ACTIVE",
+    "physicalVerificationStatus": "NOT_REQUIRED",
+    "paymentStatus": "CREDITED_SYNTHETIC",
+    "bankAccountStatus": "VALID",
+    "aadhaarStatus": "ACTIVE",
+    "exclusionStatus": "NONE",
+    "userVisibleCredit": "NOT_FOUND"
+  },
+  "activeFailureIds": ["PMK-F012"],
+  "claimRefs": ["06:PMK-F012", "06:C-DBT-014"],
+  "unresolvedIssueIds": ["U-CANON-003"],
+  "evidence": [
+    {
+      "evidenceId": "SYNTH-EVID-CREDIT-001",
+      "evidenceType": "STATUS_CONTRADICTION_SYNTHETIC",
+      "title": "Synthetic credit contradiction",
+      "summary": "Status is credited, but the demo story says credit is not visible in the expected account.",
+      "watermark": "SYNTHETIC DEMO DOCUMENT",
+      "extractedFields": {
+        "status": "CREDITED_SYNTHETIC",
+        "visible_credit": "NOT_FOUND",
+        "interpretation": "TENTATIVE_GENERIC_DBT"
+      }
+    }
+  ]
+}
