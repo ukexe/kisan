@@ -1137,6 +1137,9 @@ export function PublicSite() {
             <a href="/#architecture">Architecture</a>
             <a href="/#trust">Reality boundary</a>
             <Link to="/about-safety">Privacy / data note</Link>
+            <a href="https://github.com/ukexe/kisan" target="_blank" rel="noreferrer">
+              Source code
+            </a>
           </nav>
           <div className="public-footer__disclosure">
             <strong>Independent hackathon prototype</strong>

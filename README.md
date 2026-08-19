@@ -2,6 +2,9 @@
 
 **PM-KISAN Payment Rescue Desk**
 
+[Live project](https://kisan-sahayak.ukexe06.workers.dev/) ·
+[Source code](https://github.com/ukexe/kisan)
+
 Kisan Sahayak is an independent hackathon prototype that turns a stopped or missing
 **synthetic** PM-KISAN installment into a clear recovery workflow:
 
