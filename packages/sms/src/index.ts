@@ -1,4 +1,9 @@
-import type { InboundSmsMessage, SmsProvider } from "@ks/adapter-ports";
+import type {
+  InboundSmsMessage,
+  SmsProvider,
+  SmsTransportAddress,
+  SmsWebhookVerificationInput,
+} from "@ks/adapter-ports";
 import {
   DISCLAIMER,
   type KisanSahayakCase,
@@ -13,19 +18,22 @@ import { scanUserInput, validateGeneratedCopy } from "@ks/safety";
 
 export const SMS_TEMPLATE_CATALOG = {
   KS_SMS_DISCLOSURE_01: {
-    en: "KS demo: Not an official govt service. Synthetic PM-KISAN help only. Reply YES to start, NO cancel. Never send Aadhaar/bank/OTP.",
+    en: "Kisan Sahayak is an independent demo using synthetic PM-KISAN data. Reply YES to start or NO to stop. Never send Aadhaar, OTP, PIN or bank password.",
+    hi: "किसान सहायक स्वतंत्र सिंथेटिक डेमो है। शुरू करने के लिए YES, रोकने के लिए NO। आधार, OTP, PIN या बैंक पासवर्ड न भेजें।",
     "hi-Latn":
-      "KS demo: Sarkari seva nahi. Sirf synthetic PM-KISAN madad. Shuru ke liye YES, band ke liye NO. Aadhaar/bank/OTP na bheje.",
+      "Kisan Sahayak independent demo hai; synthetic PM-KISAN data use hota hai. Shuru ke liye YES, rokne ke liye NO. Aadhaar, OTP, PIN ya bank password na bheje.",
   },
   KS_SMS_MENU_01: {
-    en: "KS demo menu: 1 payment, 2 eKYC, 3 bank DBT, 4 land, STATUS track, CALL voice, STOP stop. Not official.",
+    en: "Kisan Sahayak independent demo: tell me what happened in your own words, e.g. PM Kisan payment nahi aaya. Never send Aadhaar, OTP, PIN or bank password. STOP to stop.",
+    hi: "किसान सहायक डेमो: समस्या अपने शब्दों में लिखें, जैसे भुगतान नहीं मिला। आधार, OTP, PIN या बैंक पासवर्ड न भेजें। रोकने के लिए STOP।",
     "hi-Latn":
-      "KS demo menu: 1 paisa, 2 eKYC, 3 bank DBT, 4 zameen, STATUS track, CALL voice, STOP band. Sarkari nahi.",
+      "Apni problem apne shabdon me bheje, jaise: PM Kisan ka paisa nahi aaya. Aadhaar, OTP, PIN ya bank password na bheje. Rokne ke liye STOP.",
   },
   KS_SMS_HELP_01: {
-    en: "KS demo help: Not official. Never send Aadhaar/bank/OTP. Reply MENU options, STATUS track, CALL voice, STOP stop.",
+    en: "Kisan Sahayak independent demo: describe a payment, eKYC, bank DBT or land issue naturally. Never send Aadhaar, OTP, PIN or password. STOP to stop.",
+    hi: "किसान सहायक डेमो: भुगतान, eKYC, बैंक DBT या जमीन की समस्या लिखें। आधार, OTP, PIN या पासवर्ड न भेजें। रोकने के लिए STOP।",
     "hi-Latn":
-      "KS demo madad: Sarkari nahi. Aadhaar/bank/OTP na bheje. MENU options, STATUS track, CALL voice, STOP band.",
+      "Kisan Sahayak independent demo: payment, eKYC, bank DBT ya zameen ki problem apne shabdon me bheje. Aadhaar, OTP, PIN/password na bheje. STOP se band.",
   },
   KS_SMS_STOP_01: {
     en: "You are unsubscribed from Kisan Sahayak demo SMS. No more reminders. Reply START to opt in again.",
@@ -52,18 +60,21 @@ export const SMS_TEMPLATE_CATALOG = {
       "KS demo live sarkari record check ya submit nahi karta. App me synthetic case chune. MENU ya CALL bheje.",
   },
   KS_SMS_AMBIG_01: {
-    en: "KS demo: I found more than one possible issue. Reply 1 payment, 2 eKYC, 3 bank DBT, 4 land, CALL voice.",
+    en: "I found more than one possible issue. Please say one thing at a time, such as payment not received, eKYC help, bank DBT help, or land help.",
+    hi: "एक से अधिक समस्याएं समझ में आईं। कृपया एक बार में एक बात लिखें, जैसे भुगतान नहीं मिला, eKYC, बैंक DBT या जमीन की मदद।",
     "hi-Latn":
-      "KS demo: Ek se zyada mudde mile. 1 paisa, 2 eKYC, 3 bank DBT, 4 zameen, CALL voice.",
+      "Ek se zyada problem samajh aayi. Ek baar me ek baat bheje, jaise payment nahi mila, eKYC, bank DBT ya zameen ki madad.",
   },
   KS_SMS_UNKNOWN_01: {
-    en: "KS demo: Sorry, I did not understand. Reply 1 payment, 2 eKYC, 3 bank, 4 land, HELP, CALL or STOP.",
-    "hi-Latn": "KS demo: Samajh nahi aaya. 1 paisa, 2 eKYC, 3 bank, 4 zameen, HELP, CALL ya STOP.",
+    en: "I did not understand yet. Please describe the problem another way, such as: payment nahi mila. Send HELP for examples or STOP to stop.",
+    hi: "अभी बात समझ नहीं आई। कृपया दूसरे शब्दों में लिखें, जैसे: भुगतान नहीं मिला। उदाहरणों के लिए HELP या रोकने के लिए STOP भेजें।",
+    "hi-Latn":
+      "Abhi baat samajh nahi aayi. Dusre shabdon me bheje, jaise: payment nahi mila. Examples ke liye HELP ya rokne ke liye STOP.",
   },
   KS_SMS_UNKNOWN_02: {
-    en: "KS demo: SMS works best with numbers. Reply CALL for voice help or MENU for options. Not official.",
+    en: "Please keep it short and describe one issue. Example: PM Kisan payment nahi aaya. Send HELP for examples or STOP to stop.",
     "hi-Latn":
-      "KS demo: SMS me number aasaan hai. Voice ke liye CALL ya options ke liye MENU bheje.",
+      "Message chhota rakhe aur ek problem bataye. Jaise: PM Kisan ka paisa nahi aaya. HELP examples ke liye, STOP rokne ke liye.",
   },
   KS_SMS_PAUSED_01: {
     en: "KS demo: Pausing SMS to avoid confusion. Reply MENU later or CALL for voice help.",
@@ -76,9 +87,15 @@ export const SMS_TEMPLATE_CATALOG = {
       "KS demo: Voice madad behtar samjha sakti hai. App me demo IVR dekhe. MENU ya STOP bheje.",
   },
   KS_SMS_PAYMENT_01: {
-    en: "KS demo: A stopped payment may involve eKYC, bank DBT, land or system wait. Your synthetic case will be checked now.",
+    en: "Understood as: payment not received. I checked the synthetic case and prepared the recovery steps. No live government or bank record was checked.",
     "hi-Latn":
-      "KS demo: Ruka paisa eKYC, bank DBT, zameen ya system wait se ho sakta hai. Synthetic case ab check hoga.",
+      "Samajh gaya: payment nahi mila. Synthetic case check karke recovery steps taiyar hain. Koi live sarkari ya bank record check nahi hua.",
+  },
+  KS_SMS_PLAN_01: {
+    en: "Understood: PM-KISAN payment not received. Synthetic check found {count} actions: {first}; {second}. Never send Aadhaar, OTP, PIN or bank password.",
+    hi: "समझा: PM-KISAN भुगतान नहीं मिला। सिंथेटिक जांच में {count} काम: {first}; {second}। आधार, OTP, PIN या बैंक पासवर्ड न भेजें।",
+    "hi-Latn":
+      "Samajh gaya: PM-KISAN payment nahi mila. Synthetic check me {count} kaam mile: {first}; {second}. Aadhaar, OTP, PIN ya bank password na bheje.",
   },
   KS_SMS_EKYC_01: {
     en: "KS demo eKYC options: portal OTP, CSC biometric, or app face-auth. Reply DONE only after the offline task, or CALL voice.",
@@ -101,14 +118,16 @@ export const SMS_TEMPLATE_CATALOG = {
       "KS demo: Case {case} ka {task} done mark kare? YES confirm, NO cancel. Yeh self-report hai, official nahi.",
   },
   KS_SMS_DONE_01: {
-    en: "KS demo: {task} marked done by you in case {case}. This did not update PM-KISAN. Reply CHECK for the mocked demo recheck.",
+    en: "{task} marked complete from your confirmation only. This did not update PM-KISAN, a bank or government system. Reply CHECK to run the synthetic recheck.",
+    hi: "{task} केवल आपकी पुष्टि के आधार पर पूरा दर्ज हुआ। PM-KISAN, बैंक या सरकारी सिस्टम अपडेट नहीं हुआ। सिंथेटिक जांच के लिए CHECK भेजें।",
     "hi-Latn":
-      "KS demo: Case {case} me {task} aapne done mark kiya. PM-KISAN update nahi hua. Mock recheck ke liye CHECK bheje.",
+      "{task} sirf aapki confirmation par complete mark hua. PM-KISAN, bank ya sarkari system update nahi hua. Synthetic recheck ke liye CHECK bheje.",
   },
   KS_SMS_RECHECK_01: {
-    en: "KS demo: Mocked recheck complete for {task}. Next: {next}. No live government, bank or identity system was checked.",
+    en: "Synthetic recheck complete for {task}. Next: {next}. No live government, bank or identity system was checked.",
+    hi: "{task} की सिंथेटिक दोबारा जांच पूरी हुई। अगला काम: {next}। कोई लाइव सरकारी, बैंक या पहचान सिस्टम नहीं जांचा गया।",
     "hi-Latn":
-      "KS demo: {task} ka mocked recheck poora. Agla: {next}. Koi live sarkari, bank ya identity system check nahi hua.",
+      "{task} ka synthetic recheck poora. Agla: {next}. Koi live sarkari, bank ya identity system check nahi hua.",
   },
   KS_SMS_RECHECK_NOT_READY_01: {
     en: "KS demo: No self-reported task is waiting for recheck. Reply DONE after the current offline action or STATUS to track.",
@@ -116,9 +135,10 @@ export const SMS_TEMPLATE_CATALOG = {
       "KS demo: Recheck ke liye self-reported task nahi hai. Offline action ke baad DONE ya track ke liye STATUS bheje.",
   },
   KS_SMS_STATUS_01: {
-    en: "KS demo {case}: {count} blocker(s). Current: {current}. Next: {next}. Reply DONE after the offline task. Not official.",
+    en: "Synthetic check: {count} action(s) remain. Current: {current}. Next: {next}. Tell me naturally when you finish it, or send CHECK after self-report.",
+    hi: "सिंथेटिक जांच: {count} काम बाकी हैं। अभी: {current}। अगला: {next}। काम पूरा होने पर अपने शब्दों में बताएं, फिर CHECK भेजें।",
     "hi-Latn":
-      "KS demo {case}: {count} blocker. Abhi: {current}. Agla: {next}. Offline task ke baad DONE. Sarkari nahi.",
+      "Synthetic check: {count} kaam baaki. Abhi: {current}. Agla: {next}. Kaam hone par apne shabdon me bataye, phir CHECK bheje.",
   },
   KS_SMS_READY_01: {
     en: "KS demo {case}: visible prerequisites are clear. Synthetic payment state is {current}. This is not a payment promise.",
@@ -158,6 +178,9 @@ export type SmsCommand =
   | "YES"
   | "NO"
   | "DONE"
+  | "DONE_EKYC"
+  | "DONE_BANK"
+  | "DONE_LAND"
   | "CHECK"
   | "STATUS"
   | "OPTION_1"
@@ -186,11 +209,14 @@ export interface ParsedSmsCommand {
 const commandAliases: Record<string, SmsCommand> = {
   STOP: "STOP",
   BAND: "STOP",
+  बंद: "STOP",
   UNSUBSCRIBE: "STOP",
   START: "START",
   SHURU: "START",
+  शुरू: "START",
   HELP: "HELP",
   MADAD: "HELP",
+  मदद: "HELP",
   SAHAYATA: "HELP",
   CALL: "CALL",
   PHONE: "CALL",
@@ -202,18 +228,33 @@ const commandAliases: Record<string, SmsCommand> = {
   HA: "YES",
   HAAN: "YES",
   HAN: "YES",
+  हाँ: "YES",
   OK: "YES",
   NO: "NO",
   N: "NO",
   NAHI: "NO",
+  नहीं: "NO",
   DONE: "DONE",
   HO_GAYA: "DONE",
   COMPLETE: "DONE",
+  पूरा: "DONE",
+  "KAR DIYA": "DONE",
+  "KAR LIYA": "DONE",
+  "HO GAYA": "DONE",
+  "कर दिया": "DONE",
+  "हो गया": "DONE",
   CHECK: "CHECK",
   RECHECK: "CHECK",
   DOBARA: "CHECK",
+  "CHECK KARO": "CHECK",
+  "AB DEKH": "CHECK",
+  "PHIR CHECK KARO": "CHECK",
+  "DOBARA CHECK KARO": "CHECK",
+  "जांच करो": "CHECK",
+  "फिर जांच करो": "CHECK",
   STATUS: "STATUS",
   TRACK: "STATUS",
+  स्थिति: "STATUS",
   ONE: "OPTION_1",
   TWO: "OPTION_2",
   THREE: "OPTION_3",
@@ -227,28 +268,31 @@ const commandAliases: Record<string, SmsCommand> = {
 const intentMatchers: ReadonlyArray<{ command: SmsCommand; pattern: RegExp }> = [
   {
     command: "INTENT_EKYC",
-    pattern: /\b(?:e[\s-]?kyc|kyc)\b/i,
+    pattern: /\b(?:e[\s-]?kyc|kyc)\b|ई[\s-]?केवाईसी/iu,
   },
   {
     command: "INTENT_BANK_MAPPING",
-    pattern: /\b(?:bank|npci|dbt|aadhaar[\s-]?bank|account)\b/i,
+    pattern: /\b(?:bank|npci|dbt|aadhaar[\s-]?bank|account)\b|बैंक|डीबीटी/iu,
   },
   {
     command: "INTENT_LAND_SEEDING",
-    pattern: /\b(?:land|zameen|jameen|seeding|seed)\b/i,
+    pattern: /\b(?:land|zameen|jameen|seeding|seed)\b|ज़मीन|जमीन|भूमि/iu,
   },
   {
     command: "INTENT_PAYMENT_STOPPED",
     pattern:
-      /\b(?:money|paisa|payment|installment|instalment|kist|nahi\s+(?:aaya|aya|mila)|didn'?t\s+(?:come|arrive))\b/i,
+      /\b(?:money|paisa|payment|installment|instalment|kist|nahi\s+(?:aaya|aya|mila)|didn'?t\s+(?:come|arrive))\b|पैसा|भुगतान|किस्त|नहीं\s+(?:मिला|आया)/iu,
   },
   {
     command: "INTENT_GRIEVANCE",
-    pattern: /\b(?:complaint|grievance|shikayat)\b/i,
+    pattern: /\b(?:complaint|grievance|shikayat)\b|शिकायत/iu,
   },
 ];
 
 export function detectSmsLanguage(body: string): LanguageCode {
+  if (/[\u0900-\u097f]/u.test(body)) {
+    return "hi";
+  }
   return /\b(?:paisa|nahi|aaya|aya|mila|haan|madad|zameen|jameen|kist|bheje|shuru)\b/i.test(body)
     ? "hi-Latn"
     : "en";
@@ -297,6 +341,18 @@ export function parseSmsCommand(body: string): ParsedSmsCommand {
     };
   }
 
+  const completion = completionCommand(body);
+  if (completion) {
+    return {
+      command: completion,
+      normalizedBody,
+      languageCode,
+      confidence: 0.96,
+      matchedIntents: [completion],
+      safetyResult: "PASS",
+    };
+  }
+
   const matchedIntents = intentMatchers
     .filter(({ pattern }) => pattern.test(body))
     .map(({ command }) => command);
@@ -331,12 +387,35 @@ export function parseSmsCommand(body: string): ParsedSmsCommand {
   };
 }
 
+function completionCommand(body: string): SmsCommand | undefined {
+  const completed =
+    /\b(?:done|completed?|finished|kar\s+(?:diya|liya)|ho\s+gaya)\b/iu.test(body) ||
+    /(?:कर\s*दिया|हो\s*गया|पूरा\s*किया)/u.test(body);
+  if (!completed) {
+    return undefined;
+  }
+  if (/\b(?:bank|dbt|npci|account)\b|बैंक|डीबीटी/iu.test(body)) {
+    return "DONE_BANK";
+  }
+  if (/\b(?:e[\s-]?kyc|kyc)\b|ई[\s-]?केवाईसी/iu.test(body)) {
+    return "DONE_EKYC";
+  }
+  if (/\b(?:land|zameen|jameen)\b|ज़मीन|जमीन|भूमि/iu.test(body)) {
+    return "DONE_LAND";
+  }
+  return "DONE";
+}
+
 export function renderSmsTemplate(
   templateId: SmsTemplateId,
   languageCode: LanguageCode,
   variables: Record<string, string> = {},
 ): string {
-  let rendered: string = SMS_TEMPLATE_CATALOG[templateId][languageCode];
+  const localized = SMS_TEMPLATE_CATALOG[templateId] as Partial<Record<LanguageCode, string>>;
+  let rendered = localized[languageCode] ?? localized["hi-Latn"] ?? localized.en;
+  if (!rendered) {
+    throw new Error(`SMS template ${templateId} has no usable language copy.`);
+  }
   for (const [key, value] of Object.entries(variables)) {
     if (!/^[\p{L}\p{N} /&()._-]{1,60}$/u.test(value)) {
       throw new Error(`Unsafe SMS template variable: ${key}`);
@@ -399,6 +478,38 @@ function firstOpenTask(caseState: KisanSahayakCase) {
 function nextTaskAfter(caseState: KisanSahayakCase, pendingTaskId?: string) {
   const pendingIndex = caseState.tasks.findIndex((task) => task.taskId === pendingTaskId);
   return caseState.tasks.slice(pendingIndex + 1).find((task) => task.status === "OPEN");
+}
+
+function taskForCompletion(caseState: KisanSahayakCase, command: SmsCommand) {
+  const failureByCommand: Partial<Record<SmsCommand, string[]>> = {
+    DONE_EKYC: ["PMK-F001"],
+    DONE_BANK: ["PMK-F003", "PMK-F004", "PMK-F005", "PMK-F006", "PMK-F010", "PMK-F012"],
+    DONE_LAND: ["PMK-F002"],
+  };
+  const failures = failureByCommand[command] ?? [];
+  return caseState.tasks.find(
+    (task) => task.status === "OPEN" && failures.includes(task.failureId),
+  );
+}
+
+function smsActionLabel(failureId: string): string {
+  const labels: Record<string, string> = {
+    "PMK-F001": "eKYC action",
+    "PMK-F002": "land verification",
+    "PMK-F003": "bank DBT mapping",
+    "PMK-F004": "bank detail correction",
+    "PMK-F005": "bank account review",
+    "PMK-F006": "DBT identity review",
+    "PMK-F007": "physical verification",
+    "PMK-F009": "payment response wait",
+    "PMK-F010": "payment return correction",
+    "PMK-F011": "bank validation wait",
+    "PMK-F012": "bank credit trace",
+    "PMK-F013": "State verification",
+    "PMK-F014": "system payment correction",
+    "PMK-F015": "factual query",
+  };
+  return labels[failureId] ?? "recovery action";
 }
 
 export function resolveSmsCommand(
@@ -549,7 +660,10 @@ export function resolveSmsCommand(
     }
   }
 
-  if (parsed.command === "CHECK") {
+  if (
+    parsed.command === "CHECK" ||
+    (parsed.command === "YES" && session.currentSmsState === "KS_SMS_TASK_MARKED")
+  ) {
     if (session.currentSmsState !== "KS_SMS_TASK_MARKED" || !session.pendingTaskId) {
       return {
         nextState: "KS_SMS_AWAITING_INTENT",
@@ -571,6 +685,35 @@ export function resolveSmsCommand(
       eventType: "SMS_COMMAND_PARSED",
       pendingTaskId: session.pendingTaskId,
       caseAction: "APPLY_PENDING_TASK_RECHECK",
+      unknownCommandCount: 0,
+    };
+  }
+
+  if (
+    parsed.command === "DONE_EKYC" ||
+    parsed.command === "DONE_BANK" ||
+    parsed.command === "DONE_LAND"
+  ) {
+    const matchedTask = taskForCompletion(caseState, parsed.command);
+    if (!matchedTask) {
+      return {
+        nextState: "KS_SMS_AWAITING_INTENT",
+        templateId: "KS_SMS_NO_TASK_01",
+        variables: {},
+        eventType: "SMS_COMMAND_PARSED",
+        unknownCommandCount: 0,
+      };
+    }
+    return {
+      nextState: "KS_SMS_TASK_MARKED",
+      templateId: "KS_SMS_DONE_01",
+      variables: {
+        task: matchedTask.title.slice(0, 38),
+        case: caseState.caseAlias,
+      },
+      eventType: "SMS_TASK_MARKED",
+      pendingTaskId: matchedTask.taskId,
+      caseAction: "MARK_PENDING_TASK_DONE",
       unknownCommandCount: 0,
     };
   }
@@ -641,11 +784,31 @@ export function resolveSmsCommand(
     };
   }
 
-  if (
-    parsed.command === "STATUS" ||
-    parsed.command === "INTENT_PAYMENT_STOPPED" ||
-    parsed.command === "INTENT_GRIEVANCE"
-  ) {
+  if (parsed.command === "INTENT_PAYMENT_STOPPED") {
+    const noBlockers = caseState.activeFailureIds.length === 0;
+    const actions = caseState.diagnosis.map((output) => smsActionLabel(output.failureId));
+    return {
+      nextState: "KS_SMS_AWAITING_INTENT",
+      templateId: noBlockers ? "KS_SMS_READY_01" : "KS_SMS_PLAN_01",
+      variables: noBlockers
+        ? {
+            case: caseState.caseAlias,
+            current: caseState.currentPmkState
+              .replace("PMK_LIFECYCLE_", "")
+              .replaceAll("_", " ")
+              .slice(0, 42),
+          }
+        : {
+            count: String(caseState.activeFailureIds.length),
+            first: actions[0] ?? "review the recovery plan",
+            second: actions[1] ?? "recheck after completing the first action",
+          },
+      eventType: "SMS_COMMAND_PARSED",
+      unknownCommandCount: 0,
+    };
+  }
+
+  if (parsed.command === "STATUS" || parsed.command === "INTENT_GRIEVANCE") {
     const noBlockers = caseState.activeFailureIds.length === 0;
     const credited = caseState.currentPmkState === "PMK_LIFECYCLE_PAYMENT_CREDITED" && noBlockers;
     return {
@@ -712,6 +875,7 @@ export class MockSmsProvider implements SmsProvider {
 
   async sendMessage(
     message: Omit<SmsMessage, "smsMessageId" | "providerMessageId" | "createdAt">,
+    _transport?: SmsTransportAddress,
   ): Promise<SmsMessage> {
     const providerMessageId = randomId("SIM-OUT");
     this.delivery.set(providerMessageId, "DELIVERED");
@@ -758,7 +922,7 @@ export class MockSmsProvider implements SmsProvider {
     return this.delivery.get(providerMessageId) ?? "QUEUED";
   }
 
-  async validateWebhookSignature(): Promise<boolean> {
+  async validateWebhookSignature(_input: SmsWebhookVerificationInput): Promise<boolean> {
     return true;
   }
 }
@@ -767,11 +931,274 @@ export class DevelopmentSimulatorProvider extends MockSmsProvider {
   override readonly providerId = "development" as const;
 }
 
+export interface SinchSmsConfiguration {
+  servicePlanId: string;
+  apiToken: string;
+  fromNumber: string;
+  apiBaseUrl?: string;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+export class SinchSmsProvider implements SmsProvider {
+  readonly providerId = "sinch" as const;
+  readonly providerLabel = "LIVE_SMS" as const;
+  private readonly delivery = new Map<string, SmsDeliveryState>();
+
+  constructor(private readonly configuration: SinchSmsConfiguration) {}
+
+  async sendMessage(
+    message: Omit<SmsMessage, "smsMessageId" | "providerMessageId" | "createdAt">,
+    transport?: SmsTransportAddress,
+  ): Promise<SmsMessage> {
+    const to = requireE164(transport?.to, "Sinch outbound recipient");
+    const from = requireAddress(transport?.from ?? this.configuration.fromNumber, "Sinch sender");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.configuration.timeoutMs ?? 8_000);
+    try {
+      const baseUrl = (this.configuration.apiBaseUrl ?? "https://us.sms.api.sinch.com").replace(
+        /\/+$/u,
+        "",
+      );
+      const response = await (this.configuration.fetchImpl ?? fetch)(
+        `${baseUrl}/xms/v1/${encodeURIComponent(this.configuration.servicePlanId)}/batches`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${this.configuration.apiToken}`,
+            "Content-Type": "application/json",
+            ...(transport?.idempotencyKey ? { "Idempotency-Key": transport.idempotencyKey } : {}),
+          },
+          body: JSON.stringify({
+            from,
+            to: [to],
+            body: message.body,
+            delivery_report: "summary",
+          }),
+          signal: controller.signal,
+        },
+      );
+      if (!response.ok) {
+        throw new Error(`Sinch SMS send returned HTTP ${response.status}.`);
+      }
+      const payload = (await response.json()) as { id?: unknown };
+      if (typeof payload.id !== "string" || payload.id.length < 3) {
+        throw new Error("Sinch SMS send response did not include a batch ID.");
+      }
+      this.delivery.set(payload.id, "SUBMITTED");
+      return {
+        ...message,
+        smsMessageId: randomId("SYNTH-SMS-MSG"),
+        providerMessageId: payload.id,
+        provider: this.providerId,
+        deliveryState: "SUBMITTED",
+        createdAt: new Date().toISOString(),
+      };
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async receiveMessage(payload: unknown): Promise<InboundSmsMessage> {
+    return this.normalizeMessage(payload);
+  }
+
+  normalizeMessage(payload: unknown): InboundSmsMessage {
+    const candidate = recordPayload(payload, "Sinch");
+    const id = stringField(candidate, "id", "Sinch");
+    const from = requireE164(stringField(candidate, "from", "Sinch"), "Sinch inbound sender");
+    const to = requireAddress(stringField(candidate, "to", "Sinch"), "Sinch inbound destination");
+    const body = stringField(candidate, "body", "Sinch").trim();
+    if (!body || body.length > 500) {
+      throw new Error("Sinch inbound body must contain 1-500 characters.");
+    }
+    return {
+      id: `SINCH-IN-${id}`,
+      senderAddress: from,
+      recipientAddress: to,
+      recipientAlias: "KISAN-SAHAYAK",
+      body,
+      receivedAt:
+        typeof candidate.received_at === "string"
+          ? candidate.received_at
+          : new Date().toISOString(),
+      provider: this.providerId,
+      providerMessageId: id,
+      metadata: { transport: "REAL_SMS", provider: "sinch" },
+    };
+  }
+
+  async getDeliveryStatus(providerMessageId: string): Promise<SmsDeliveryState> {
+    return this.delivery.get(providerMessageId) ?? "SUBMITTED";
+  }
+
+  async validateWebhookSignature(input: SmsWebhookVerificationInput): Promise<boolean> {
+    if (!input.secret) {
+      return false;
+    }
+    const shared = input.headers["x-ks-webhook-secret"];
+    if (shared && (await constantTimeTextEqual(shared, input.secret))) {
+      return true;
+    }
+    const signature = input.headers["x-sinch-webhook-signature"];
+    const nonce = input.headers["x-sinch-webhook-signature-nonce"];
+    const timestamp = input.headers["x-sinch-webhook-signature-timestamp"];
+    if (!signature || !nonce || !timestamp || !freshTimestamp(timestamp, 5 * 60 * 1000)) {
+      return false;
+    }
+    const expected = await hmacText(
+      `${input.rawBody}.${nonce}.${timestamp}`,
+      input.secret,
+      "base64",
+    );
+    return constantTimeTextEqual(signature.replace(/^sha256=/iu, ""), expected);
+  }
+}
+
+export interface ExotelSmsConfiguration {
+  accountSid: string;
+  apiKey: string;
+  apiToken: string;
+  fromNumber: string;
+  dltEntityId?: string;
+  dltTemplateId?: string;
+  apiBaseUrl?: string;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+export class ExotelSmsProvider implements SmsProvider {
+  readonly providerId = "exotel" as const;
+  readonly providerLabel = "LIVE_SMS" as const;
+  private readonly delivery = new Map<string, SmsDeliveryState>();
+
+  constructor(private readonly configuration: ExotelSmsConfiguration) {}
+
+  async sendMessage(
+    message: Omit<SmsMessage, "smsMessageId" | "providerMessageId" | "createdAt">,
+    transport?: SmsTransportAddress,
+  ): Promise<SmsMessage> {
+    const to = requireE164(transport?.to, "Exotel outbound recipient");
+    const from = requireAddress(transport?.from ?? this.configuration.fromNumber, "Exotel sender");
+    const form = new URLSearchParams({
+      From: from,
+      To: to,
+      Body: message.body,
+      ...(this.configuration.dltEntityId ? { DltEntityId: this.configuration.dltEntityId } : {}),
+      ...(this.configuration.dltTemplateId
+        ? { DltTemplateId: this.configuration.dltTemplateId }
+        : {}),
+    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.configuration.timeoutMs ?? 8_000);
+    try {
+      const baseUrl = (this.configuration.apiBaseUrl ?? "https://api.in.exotel.com").replace(
+        /\/+$/u,
+        "",
+      );
+      const credentials = btoa(`${this.configuration.apiKey}:${this.configuration.apiToken}`);
+      const response = await (this.configuration.fetchImpl ?? fetch)(
+        `${baseUrl}/v1/Accounts/${encodeURIComponent(this.configuration.accountSid)}/Sms/send`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${credentials}`,
+            "Content-Type": "application/x-www-form-urlencoded",
+            ...(transport?.idempotencyKey ? { "Idempotency-Key": transport.idempotencyKey } : {}),
+          },
+          body: form.toString(),
+          signal: controller.signal,
+        },
+      );
+      if (!response.ok) {
+        throw new Error(`Exotel SMS send returned HTTP ${response.status}.`);
+      }
+      const responseText = (await response.text()).slice(0, 64 * 1024);
+      const id =
+        /<SmsSid>([^<]+)<\/SmsSid>/iu.exec(responseText)?.[1] ??
+        /"SmsSid"\s*:\s*"([^"]+)"/iu.exec(responseText)?.[1] ??
+        /"sid"\s*:\s*"([^"]+)"/iu.exec(responseText)?.[1];
+      if (!id) {
+        throw new Error("Exotel SMS send response did not include an SmsSid.");
+      }
+      this.delivery.set(id, "SUBMITTED");
+      return {
+        ...message,
+        smsMessageId: randomId("SYNTH-SMS-MSG"),
+        providerMessageId: id,
+        provider: this.providerId,
+        deliveryState: "SUBMITTED",
+        createdAt: new Date().toISOString(),
+      };
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async receiveMessage(payload: unknown): Promise<InboundSmsMessage> {
+    return this.normalizeMessage(payload);
+  }
+
+  normalizeMessage(payload: unknown): InboundSmsMessage {
+    const candidate = recordPayload(payload, "Exotel");
+    const id = stringField(candidate, "SmsSid", "Exotel");
+    const from = requireE164(stringField(candidate, "From", "Exotel"), "Exotel inbound sender");
+    const to = requireAddress(stringField(candidate, "To", "Exotel"), "Exotel inbound destination");
+    const body = stringField(candidate, "Body", "Exotel").trim();
+    if (!body || body.length > 500) {
+      throw new Error("Exotel inbound body must contain 1-500 characters.");
+    }
+    return {
+      id: `EXOTEL-IN-${id}`,
+      senderAddress: from,
+      recipientAddress: to,
+      recipientAlias: "KISAN-SAHAYAK",
+      body,
+      receivedAt:
+        typeof candidate.DateCreated === "string"
+          ? normalizeProviderTimestamp(candidate.DateCreated)
+          : new Date().toISOString(),
+      provider: this.providerId,
+      providerMessageId: id,
+      metadata: {
+        transport: "REAL_SMS",
+        provider: "exotel",
+        ...(typeof candidate.AccountSid === "string"
+          ? { accountReference: candidate.AccountSid }
+          : {}),
+      },
+    };
+  }
+
+  async getDeliveryStatus(providerMessageId: string): Promise<SmsDeliveryState> {
+    return this.delivery.get(providerMessageId) ?? "SUBMITTED";
+  }
+
+  async validateWebhookSignature(input: SmsWebhookVerificationInput): Promise<boolean> {
+    if (!input.secret) {
+      return false;
+    }
+    const shared = input.headers["x-ks-webhook-secret"];
+    if (shared && (await constantTimeTextEqual(shared, input.secret))) {
+      return true;
+    }
+    const signature = input.headers["x-exotel-signature"] ?? input.headers["x-cqa-signature"];
+    if (!signature) {
+      return false;
+    }
+    const expected = await hmacText(input.rawBody, input.secret, "hex");
+    return constantTimeTextEqual(signature.replace(/^sha256=/iu, ""), expected);
+  }
+}
+
 export class ProductionSmsProviderPlaceholder implements SmsProvider {
   readonly providerId = "production-placeholder" as const;
   readonly providerLabel = "FUTURE_AUTHORIZED_PLACEHOLDER" as const;
 
-  async sendMessage(): Promise<SmsMessage> {
+  async sendMessage(
+    _message: Omit<SmsMessage, "smsMessageId" | "providerMessageId" | "createdAt">,
+    _transport?: SmsTransportAddress,
+  ): Promise<SmsMessage> {
     throw new Error(
       `Production SMS is disabled. Provider onboarding, DLT review and an allowlist are required. ${DISCLAIMER}`,
     );
@@ -789,11 +1216,9 @@ export class ProductionSmsProviderPlaceholder implements SmsProvider {
     throw new Error("Production SMS delivery lookup is disabled in prototype mode.");
   }
 
-  async validateWebhookSignature(
-    rawBody: string,
-    signature: string | undefined,
-    secret: string | undefined,
-  ): Promise<boolean> {
+  async validateWebhookSignature(input: SmsWebhookVerificationInput): Promise<boolean> {
+    const signature = input.headers["x-ks-signature"];
+    const secret = input.secret;
     if (!signature || !secret) {
       return false;
     }
@@ -805,7 +1230,7 @@ export class ProductionSmsProviderPlaceholder implements SmsProvider {
       ["verify"],
     );
     const supplied = hexToBytes(signature);
-    return crypto.subtle.verify("HMAC", key, supplied, new TextEncoder().encode(rawBody));
+    return crypto.subtle.verify("HMAC", key, supplied, new TextEncoder().encode(input.rawBody));
   }
 }
 
@@ -818,4 +1243,90 @@ function hexToBytes(value: string): ArrayBuffer {
     bytes[index] = Number.parseInt(value.slice(index * 2, index * 2 + 2), 16);
   }
   return bytes.buffer;
+}
+
+function recordPayload(payload: unknown, provider: string): Record<string, unknown> {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error(`${provider} webhook payload must be an object.`);
+  }
+  return payload as Record<string, unknown>;
+}
+
+function stringField(payload: Record<string, unknown>, field: string, provider: string): string {
+  const value = payload[field];
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(`${provider} webhook payload is missing ${field}.`);
+  }
+  return value.trim();
+}
+
+function requireE164(value: string | undefined, label: string): string {
+  if (!value || !/^\+[1-9]\d{7,14}$/u.test(value)) {
+    throw new Error(`${label} must be a valid E.164 number.`);
+  }
+  return value;
+}
+
+function requireAddress(value: string | undefined, label: string): string {
+  if (!value || !/^[+A-Za-z0-9-]{2,20}$/u.test(value)) {
+    throw new Error(`${label} is invalid.`);
+  }
+  return value;
+}
+
+function normalizeProviderTimestamp(value: string): string {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) {
+    throw new Error("Provider timestamp is invalid.");
+  }
+  return new Date(timestamp).toISOString();
+}
+
+function freshTimestamp(value: string, maximumAgeMs: number): boolean {
+  const numeric = Number(value);
+  const timestamp = Number.isFinite(numeric)
+    ? numeric > 10_000_000_000
+      ? numeric
+      : numeric * 1000
+    : Date.parse(value);
+  return Number.isFinite(timestamp) && Math.abs(Date.now() - timestamp) <= maximumAgeMs;
+}
+
+async function hmacText(
+  value: string,
+  secret: string,
+  encoding: "hex" | "base64",
+): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
+  if (encoding === "hex") {
+    return [...signature].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+  let binary = "";
+  for (const byte of signature) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+}
+
+async function constantTimeTextEqual(left: string, right: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [leftHash, rightHash] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(left)),
+    crypto.subtle.digest("SHA-256", encoder.encode(right)),
+  ]);
+  const leftBytes = new Uint8Array(leftHash);
+  const rightBytes = new Uint8Array(rightHash);
+  let difference = 0;
+  for (let index = 0; index < leftBytes.length; index += 1) {
+    difference |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0);
+  }
+  return difference === 0;
 }

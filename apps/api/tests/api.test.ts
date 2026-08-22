@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import { z } from "zod";
 import { createKisanSahayakApp } from "../src";
 import { InMemoryKisanSahayakRepository } from "../src/repository";
@@ -16,7 +17,7 @@ const ErrorResponse = z.object({
   error: z.object({ code: z.string() }),
 });
 
-function bindings(): Env & { DEMO_SESSION_SECRET: string } {
+function bindings(): Env & { DEMO_SESSION_SECRET: string; KS_REVIEWER_PASSWORD: string } {
   return {
     HYPERDRIVE: null as never,
     ASSETS: null as never,
@@ -31,6 +32,10 @@ function bindings(): Env & { DEMO_SESSION_SECRET: string } {
     KS_REVIEWER_PASSWORD: "KISAN-DEMO-2026",
     OPENAI_MODEL: "gpt-5.6",
     OPENAI_TIMEOUT_MS: "8000",
+    SMS_PROVIDER: "mock",
+    SMS_LIVE_ENABLED: "false",
+    SMS_PUBLIC_NUMBER: "",
+    SMS_FROM_NUMBER: "",
     CORS_ORIGINS: "http://localhost:5173,http://localhost:8787",
     DATABASE_URL: "",
     DATABASE_URL_DIRECT: "",
@@ -38,6 +43,21 @@ function bindings(): Env & { DEMO_SESSION_SECRET: string } {
     CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: "",
     DEMO_ADMIN_SECRET: "",
     DEMO_SESSION_SECRET: "api-test-session-secret",
+  };
+}
+
+function liveBindings() {
+  return {
+    ...bindings(),
+    SMS_PROVIDER: "sinch",
+    SMS_LIVE_ENABLED: "true",
+    SMS_PUBLIC_NUMBER: "+919999999999",
+    SMS_FROM_NUMBER: "+919999999999",
+    SMS_ACCOUNT_ID: "sinch-plan-test",
+    SMS_API_SECRET: "sinch-api-test",
+    SMS_WEBHOOK_SECRET: "sinch-webhook-test",
+    SMS_DEMO_PHONE_E164: "+919876543210",
+    SMS_PHONE_HASH_SECRET: "phone-hash-test",
   };
 }
 
@@ -369,4 +389,177 @@ describe("TEST-API synthetic HTTP contract", () => {
     expect(response.status).toBe(413);
     expect(ErrorResponse.parse(await response.json()).error.code).toBe("KS_ERR_REQUEST_TOO_LARGE");
   });
+
+  it("verifies, deduplicates and processes a live Sinch webhook", async () => {
+    const app = createKisanSahayakApp({
+      repository: new InMemoryKisanSahayakRepository(),
+    });
+    let sends = 0;
+    vi.stubGlobal("fetch", async () => {
+      sends += 1;
+      return new Response(JSON.stringify({ id: "SINCH-OUT-API-001" }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    const rawBody = JSON.stringify({
+      id: "SINCH-IN-API-001",
+      from: "+919876543210",
+      to: "+919999999999",
+      body: "PM Kisan ka paisa nahi aaya",
+      received_at: new Date().toISOString(),
+    });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const nonce = "api-nonce-001";
+    const signature = await webhookHmac(`${rawBody}.${nonce}.${timestamp}`, "sinch-webhook-test");
+    const request = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Sinch-Webhook-Signature": signature,
+        "X-Sinch-Webhook-Signature-Nonce": nonce,
+        "X-Sinch-Webhook-Signature-Timestamp": timestamp,
+      },
+      body: rawBody,
+    };
+    try {
+      const first = await app.request("/webhooks/sms/sinch", request, liveBindings());
+      expect(first.status).toBe(200);
+      expect(
+        z.object({ accepted: z.literal(true), replayed: z.boolean() }).parse(await first.json())
+          .replayed,
+      ).toBe(false);
+
+      const replay = await app.request("/webhooks/sms/sinch", request, liveBindings());
+      expect(replay.status).toBe(200);
+      expect(
+        z.object({ accepted: z.literal(true), replayed: z.boolean() }).parse(await replay.json())
+          .replayed,
+      ).toBe(true);
+      expect(sends).toBe(1);
+
+      const deliveryBody = JSON.stringify({
+        event_id: "SINCH-DELIVERY-API-001",
+        batch_id: "SINCH-OUT-API-001",
+        status: "Delivered",
+      });
+      const deliveryTimestamp = String(Math.floor(Date.now() / 1000));
+      const deliveryNonce = "api-delivery-nonce-001";
+      const deliverySignature = await webhookHmac(
+        `${deliveryBody}.${deliveryNonce}.${deliveryTimestamp}`,
+        "sinch-webhook-test",
+      );
+      const delivery = await app.request(
+        "/webhooks/sms/sinch/delivery",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Sinch-Webhook-Signature": deliverySignature,
+            "X-Sinch-Webhook-Signature-Nonce": deliveryNonce,
+            "X-Sinch-Webhook-Signature-Timestamp": deliveryTimestamp,
+          },
+          body: deliveryBody,
+        },
+        liveBindings(),
+      );
+      expect(delivery.status).toBe(200);
+      expect(
+        z
+          .object({ accepted: z.literal(true), deliveryState: z.literal("DELIVERED") })
+          .parse(await delivery.json()).deliveryState,
+      ).toBe("DELIVERED");
+
+      const feed = await app.request("/v1/sms/live-feed", undefined, liveBindings());
+      expect(feed.status).toBe(200);
+      const feedPayload = z
+        .object({
+          result: z.object({
+            mode: z.literal("LIVE_SMS"),
+            configured: z.literal(true),
+            messages: z.array(
+              z.object({
+                body: z.string(),
+                deliveryState: z.string(),
+              }),
+            ),
+            stages: z.array(z.object({ key: z.string(), label: z.string() })),
+            actions: z.array(z.object({ title: z.string(), who: z.string() })),
+          }),
+        })
+        .parse(await feed.json()).result;
+      expect(feedPayload.messages[0]?.body).toBe("PM Kisan ka paisa nahi aaya");
+      expect(feedPayload.messages.at(-1)?.body).toContain("Synthetic check");
+      expect(feedPayload.messages.at(-1)?.deliveryState).toBe("DELIVERED");
+      expect(feedPayload.actions).toHaveLength(2);
+      expect(feedPayload.stages.map((stage) => stage.key)).toEqual(
+        expect.arrayContaining(["received", "understood", "checked", "plan", "reply"]),
+      );
+      expect(JSON.stringify(feedPayload)).not.toContain("+919876543210");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("rejects unsigned and non-allowlisted live SMS webhooks", async () => {
+    const app = createKisanSahayakApp({
+      repository: new InMemoryKisanSahayakRepository(),
+    });
+    const unsignedBody = JSON.stringify({
+      id: "SINCH-IN-UNSIGNED",
+      from: "+919876543210",
+      to: "+919999999999",
+      body: "Payment nahi mila",
+      received_at: new Date().toISOString(),
+    });
+    const unsigned = await app.request(
+      "/webhooks/sms/sinch",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: unsignedBody,
+      },
+      liveBindings(),
+    );
+    expect(unsigned.status).toBe(401);
+
+    const rawBody = JSON.stringify({
+      id: "SINCH-IN-UNKNOWN",
+      from: "+919111111111",
+      to: "+919999999999",
+      body: "Payment nahi mila",
+      received_at: new Date().toISOString(),
+    });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const nonce = "api-nonce-unknown";
+    const signature = await webhookHmac(`${rawBody}.${nonce}.${timestamp}`, "sinch-webhook-test");
+    const unknown = await app.request(
+      "/webhooks/sms/sinch",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Sinch-Webhook-Signature": signature,
+          "X-Sinch-Webhook-Signature-Nonce": nonce,
+          "X-Sinch-Webhook-Signature-Timestamp": timestamp,
+        },
+        body: rawBody,
+      },
+      liveBindings(),
+    );
+    expect(unknown.status).toBe(403);
+  });
 });
+
+async function webhookHmac(value: string, secret: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
+  return btoa(String.fromCharCode(...bytes));
+}

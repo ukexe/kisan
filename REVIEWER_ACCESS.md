@@ -1,8 +1,4 @@
-# Reviewer Access
-
-## Public URL
-
-<https://kisan-sahayak.ukexe06.workers.dev/>
+# Reviewer access
 
 ## Login
 
@@ -10,45 +6,50 @@
 - Username: `reviewer@kisansahayak.demo`
 - Password: `KISAN-DEMO-2026`
 
-The credentials are synthetic and public for judging. They create a signed,
-isolated demo run and have no government or real beneficiary authority.
+The login form deliberately starts empty:
+
+- no prefilled username;
+- no prefilled password;
+- no credential placeholder;
+- no auto-login;
+- no credential storage in localStorage/sessionStorage.
+
+Type both values manually. They create an in-memory signed reviewer session and an isolated synthetic run. They have no government, bank or beneficiary authority.
 
 ## Canonical path
 
 1. Sign in.
-2. Click **Accept disclosure & start**.
+2. Select **Start conversation**.
 3. Send `PM Kisan ka paisa nahi aaya`.
-4. Confirm the two recovery cards.
-5. Send `DONE`, `YES`, `CHECK`.
-6. Repeat `DONE`, `YES`, `CHECK` for the bank task.
-7. Open the recovery plan.
-8. Run the synthetic payment cycle.
+4. Review the visible interpretation and two action cards.
+5. Send `DONE`, `YES`, then `CHECK` for the first task.
+6. Send `bank wala kar diya`, then explicitly recheck.
+7. Open **Recovery plan**.
+8. Continue the synthetic example after visible prerequisites clear.
 
-## Unresolved path
+## Fallback path
 
-1. Open **Reviewer mode**.
+1. Open **Reviewer tools**.
 2. Select **Start packet fallback**.
 3. Send `STATUS`.
-4. Open the recovery plan.
-5. Generate the synthetic draft packet.
+4. Open **Recovery plan**.
+5. Choose **Prepare draft**.
 
-Expected: `SYNTHETIC DRAFT ONLY - NOT FILED`, filed status `NO`.
+Expected: `SYNTHETIC DRAFT · NOT FILED`.
+
+## Live SMS
+
+No live number is currently provisioned. The deployed app must remain labelled `SYNTHETIC DEMO`.
+
+If a future Sinch India Extended Short Code passes the gate in `LIVE_SMS_DEMO.md`, the reviewer may use the separately documented allowlisted demo phone. A judge is never required to provide a personal phone number.
 
 ## Reset
 
-Use **Fresh demo run** in the application shell or reviewer page. This rotates
-the signed run and does not affect another visitor.
+Use **Fresh demo run**. This rotates the reviewer run without changing another visitor.
 
-## Safety
+## Never enter
 
-Never enter:
-
-- Aadhaar;
-- PAN;
-- OTP;
-- bank account, PIN or password;
-- real phone;
-- PM-KISAN registration;
-- land record;
-- grievance identifier.
-
+- Aadhaar or PAN;
+- OTP, PIN, card or bank password;
+- real PM-KISAN registration/beneficiary data;
+- real bank, land, payment or grievance identifiers.

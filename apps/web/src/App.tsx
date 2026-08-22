@@ -46,6 +46,7 @@ export default function App() {
                 <Route path="/app" element={<AppHome />} />
                 <Route path="/demo" element={<ReviewerPage />} />
                 <Route path="/reviewer" element={<ReviewerPage />} />
+                <Route path="/recovery" element={<CasePage />} />
                 <Route path="/case/:caseAlias" element={<CasePage />} />
                 <Route path="/case/:caseAlias/sms" element={<CasePage mode="sms" />} />
                 <Route path="/case/:caseAlias/packet" element={<CasePage mode="packet" />} />
@@ -135,7 +136,7 @@ function RouteMetadata() {
           ? "Reviewer access — Kisan Sahayak"
           : publicRoute
             ? "Kisan Sahayak — PM-KISAN Recovery Companion"
-            : "Synthetic demo workspace — Kisan Sahayak";
+            : "Your recovery conversation — Kisan Sahayak";
     const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
     robots?.setAttribute(
       "content",

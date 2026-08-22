@@ -1,4 +1,4 @@
-# Kisan Sahayak Demo Runbook
+# Kisan Sahayak demo runbook
 
 Hosted project: <https://kisan-sahayak.ukexe06.workers.dev/>
 
@@ -7,59 +7,74 @@ Hosted project: <https://kisan-sahayak.ukexe06.workers.dev/>
 - URL: <https://kisan-sahayak.ukexe06.workers.dev/login>
 - Username: `reviewer@kisansahayak.demo`
 - Password: `KISAN-DEMO-2026`
-- Canonical case: `KS-42`
-- Canonical input: `PM Kisan ka paisa nahi aaya`
+- Canonical synthetic case: `KS-42`
+- Canonical message: `PM Kisan ka paisa nahi aaya`
 
-These are synthetic public demo credentials. Never enter a government username,
-password, Aadhaar number, OTP, phone number or bank detail.
+The form starts empty. Type both values manually. These are synthetic public demo credentials, not government credentials.
 
 ## Before presenting
 
-1. Verify `/ready` reports `ready: true`.
-2. Verify `/health` reports PostgreSQL ready, simulator SMS, live government
-   adapters disabled and packet filing false.
-3. Sign in and select **Reviewer mode**.
-4. Start the canonical journey.
-5. Rehearse the full sequence twice under three minutes.
+1. Verify `/ready` and `/health`.
+2. Confirm the home page, login and app work in the intended theme/viewport.
+3. Confirm the SMS panel says `SYNTHETIC DEMO` unless a real provider passed `LIVE_SMS_DEMO.md`.
+4. Start a fresh reviewer run.
+5. Rehearse the full sequence twice.
 
-No terminal, database edit or global reset is required during the presentation.
+No terminal or database edit is needed during judging.
+
+## Sixty-second version
+
+1. Open the public page:
+
+   > A missing payment status is not a recovery plan.
+
+2. Click **Try Kisan Sahayak**, sign in, and start the conversation.
+3. Send:
+
+   ```text
+   PM Kisan ka paisa nahi aaya
+   ```
+
+4. Show:
+   - the exact phrase;
+   - `Payment not received`;
+   - language source (`Validated AI` or deterministic fallback);
+   - actual check/plan/reply stages;
+   - separate eKYC and bank actions.
+5. End:
+
+   > AI understands the citizen. Deterministic rules own the recovery workflow.
 
 ## Three-minute primary demo
 
-### 0:00-0:20 - Problem
+### 0:00–0:20 — problem
 
-Open the public website.
+> PM-KISAN provides eligible farmer families Rs. 6,000 each year in three
+> Rs. 2,000 installments. When one is missing, the next action may belong to
+> eKYC, a bank, a State/local office, payment processing, or escalation.
 
-> PM-KISAN provides eligible farmer families Rs. 6,000 a year in three Rs. 2,000
-> installments. When an expected payment does not arrive, the reason can sit
-> across eKYC, bank DBT mapping, land or State verification, and payment
-> processing. A status is not a recovery plan.
+### 0:20–0:45 — natural message
 
-### 0:20-0:50 - Message
-
-Click **Try Kisan Sahayak**, sign in, accept the synthetic disclosure and send:
+Send:
 
 ```text
 PM Kisan ka paisa nahi aaya
 ```
 
-The first message actually triggers the synthetic status import, deterministic
-diagnosis and action cards.
+The message triggers the real application service: safe interpretation, synthetic status lookup, deterministic diagnosis, task generation, persistence and bounded SMS response.
 
-### 0:50-1:30 - Magic moment
+### 0:45–1:20 — recovery transformation
 
 Show:
 
-- eKYC needs action;
-- bank DBT/NPCI mapper needs action;
-- land and official-review steps are clear in this demo;
-- two office-ready recovery cards;
-- what to ask and what not to share.
+- `You said`;
+- `Kisan Sahayak understands`;
+- the completed backend stages;
+- eKYC action;
+- bank DBT/NPCI mapping action;
+- who, where, ask, bring, safety and what happens next.
 
-> One frustrated sentence became two actor-owned recovery steps. This is not a
-> generic chatbot answer.
-
-### 1:30-2:10 - Recovery
+### 1:20–2:05 — truthful completion and recheck
 
 Send:
 
@@ -68,65 +83,76 @@ DONE
 YES
 ```
 
-Point out that `YES` records only the user's self-report. eKYC remains blocked.
+`YES` records self-report only. It does not update PM-KISAN or eKYC.
 
-Then send:
+Then:
 
 ```text
 CHECK
 ```
 
-The separate mocked recheck clears only the eKYC blocker. Repeat `DONE`, `YES`,
-`CHECK` for the bank task.
+The separate deterministic synthetic recheck clears only that blocker.
 
-### 2:10-2:35 - Result
+For the second action send:
 
-Open the full recovery plan and click **Run synthetic payment cycle**.
+```text
+bank wala kar diya
+```
 
-Show the mocked FTO, sanction, PFMS, bank-response and synthetic-credit events.
-Say clearly that no real payment or government record was checked.
+The phrase selects the bank task rather than the first task. Recheck explicitly with `CHECK` or answer `haan` to the recheck question.
 
-### 2:35-3:00 - Difference and trust
+### 2:05–2:35 — outcome
 
-Show the compact reality map:
+Open **Recovery plan** and choose **Continue synthetic example** after both visible prerequisites clear.
 
-- **Real:** application, rules, workflow, database, SMS simulator and packet
-  builder.
-- **Synthetic:** people, cases, evidence and payment outcomes.
-- **Mocked:** PM-KISAN-like status, eKYC, bank mapper, PFMS, land and grievance
-  transport.
-- **Future:** formally authorized integrations only.
+Say clearly:
 
-Closing line:
+> This is a synthetic payment outcome, not a real payment check or promise.
 
-> Kisan Sahayak turns a missing installment into the next right actor and action,
-> while keeping AI, self-report and mocked government state honestly separate.
+### 2:35–3:00 — trust
 
-## Secondary fallback
+- **Real:** application, Worker, database, language/AI path, rules, workflow, provider abstraction.
+- **Conditional real:** SMS transport only after legitimate provisioning and validation.
+- **Synthetic:** beneficiary, PM-KISAN state, bank/land/payment state.
+- **Never:** government endorsement or live government integration.
 
-1. Open **Reviewer mode**.
+## Preferred live-phone version
+
+Use only when every gate in `LIVE_SMS_DEMO.md` passes:
+
+1. send the canonical message from the allowlisted phone;
+2. show the verified browser mirror update;
+3. show the two recovery actions;
+4. show the bounded reply on the same phone.
+
+Current status: no Sinch India Extended Short Code is provisioned, so this path must not be presented as live.
+
+## Packet fallback
+
+1. Open **Reviewer tools**.
 2. Select **Start packet fallback**.
 3. Send `STATUS`.
-4. Open the full recovery plan.
-5. Generate the draft packet.
+4. Open **Recovery plan**.
+5. Choose **Prepare draft**.
 
 Expected:
 
-- waiting/unresolved blocker remains;
-- packet creation is available because the synthetic fallback case is ready;
-- packet says `SYNTHETIC DRAFT ONLY - NOT FILED`;
-- filed status is `NO`;
-- copy and download controls are available.
+- unresolved/waiting issue remains;
+- draft says `SYNTHETIC DRAFT · NOT FILED`;
+- nothing is submitted;
+- copy/download controls are available.
 
 ## AI status
 
-The application has a bounded OpenAI structured-output path. If
-`OPENAI_API_KEY` is absent, the live UI truthfully uses reviewed deterministic
-fallback copy. The workflow never depends on model availability.
+The deployed UI shows the source truthfully:
+
+- `Validated AI interpretation` when a configured model result passes validation;
+- `Deterministic language fallback` otherwise.
+
+The workflow never depends on model availability.
 
 ## Reset
 
-Use **Fresh demo run** or **Reviewer mode**. Reset rotates the signed synthetic
-run and does not alter another visitor. Global database reset remains protected
-by `DEMO_ADMIN_SECRET` and is not part of the reviewer flow.
+Use **Fresh demo run** or **Reviewer tools**. This rotates only the signed synthetic reviewer run.
 
+The future live-SMS canonical contact requires an operator-only reset and repeated phone preflight; see `LIVE_SMS_DEMO.md`.

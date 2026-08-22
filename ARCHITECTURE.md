@@ -16,8 +16,11 @@ The controlling principle is:
 flowchart TD
   U[Citizen / judge] --> AUTH[Synthetic reviewer access]
   AUTH --> SMS[SMS simulator]
-  U --> WEB[Assisted web workspace]
+  U --> LIVE[Allowlisted live SMS if provisioned]
+  U --> WEB[Consumer web conversation]
   SMS --> API[Hono API on Cloudflare Worker]
+  LIVE --> VERIFY[Provider signature / replay / allowlist]
+  VERIFY --> API
   WEB --> API
   API --> SAFE[SafetyGate]
   SAFE --> CONV[Conversation engine]
@@ -40,7 +43,7 @@ security headers and immutable caching for fingerprinted assets.
 
 | Layer | Owns | Must not own |
 |---|---|---|
-| Channel | SMS simulator, normalized webhook, delivery status | PM-KISAN rules |
+| Channel | SMS/web, verified webhook, delivery status | PM-KISAN rules |
 | Conversation | Session, expected reply, command context | Payment state mutation |
 | AI | Intent, language, explanation, synthetic extraction | Eligibility, payment or workflow authority |
 | Domain | Canonical IDs and data types | HTTP or storage |
@@ -146,15 +149,15 @@ Implemented schemas:
 
 OpenAI call policy:
 
-1. deterministic parser first;
-2. safety gate before the request;
+1. safety and deterministic control commands first;
+2. one structured natural-language call when configured;
 3. Responses API with strict JSON Schema;
 4. eight-second default timeout;
 5. one retry after invalid output;
 6. Zod validation;
 7. allowed failure-ID and claim-ref comparison;
 8. forbidden authority-copy scan;
-9. deterministic fallback.
+9. deterministic language and explanation fallback.
 
 The API key is Worker-side only. Model output never directly calls storage or a
 state mutation.
@@ -225,6 +228,19 @@ flow from changing another visitor's case. The Worker signs reviewer sessions an
 enforces the run ID on case, task and SMS routes. Aggregate dashboard data is
 internal and absent from the consumer navigation.
 
+## Live SMS boundary
+
+The Worker enables only the selected Sinch route when every live environment
+setting is present. The raw sender is checked against one secret allowlist,
+converted to an HMAC hash, and mapped to canonical synthetic `KS-42`.
+
+`GET /v1/sms/live-feed` exposes only redacted messages, stage labels, recovery
+actions and coarse delivery state. It never returns the phone/hash, internal IDs,
+blocked text, prompts or model reasoning.
+
+The browser uses bounded 1.5-second polling. No queue, Redis, event bus or
+WebSocket infrastructure is required for the hackathon.
+
 ## Observability
 
 Logs contain request IDs, case IDs, event types, failure IDs, adapter IDs, latency
@@ -250,9 +266,12 @@ Current:
 - Hyperdrive;
 - managed PostgreSQL;
 - optional OpenAI secret;
-- simulator-only SMS.
+- mock SMS transport;
+- selected Sinch live adapter, secured webhooks and redacted polling feed;
+- live SMS disabled until an India Extended Short Code and DLT/provider gate pass.
 
-Future production adapters are documentation-only. They require written
+Live SMS transport does not enable a government integration. Future government
+or production-user adapters require written
 authorization, explicit consent, regulated onboarding, security/privacy review,
 human escalation, incident response and audited operations. No scraping,
 CAPTCHA bypass, credential sharing or undocumented endpoint is an allowed

@@ -154,29 +154,41 @@ export interface EvidencePort {
 
 export interface InboundSmsMessage {
   id: string;
-  senderHash: string;
+  senderHash?: string;
+  senderAddress?: string;
+  recipientAddress?: string;
   recipientAlias: string;
   body: string;
   receivedAt: string;
-  provider: "simulator" | "development" | "production-placeholder";
+  provider: "simulator" | "development" | "sinch" | "exotel" | "production-placeholder";
   providerMessageId: string;
   metadata: Record<string, string>;
 }
 
+export interface SmsTransportAddress {
+  to?: string;
+  from?: string;
+  idempotencyKey?: string;
+}
+
+export interface SmsWebhookVerificationInput {
+  rawBody: string;
+  headers: Record<string, string | undefined>;
+  url: string;
+  secret?: string;
+}
+
 export interface SmsProvider {
-  readonly providerId: "simulator" | "development" | "production-placeholder";
-  readonly providerLabel: "MOCKED" | "FUTURE_AUTHORIZED_PLACEHOLDER";
+  readonly providerId: "simulator" | "development" | "sinch" | "exotel" | "production-placeholder";
+  readonly providerLabel: "MOCKED" | "LIVE_SMS" | "FUTURE_AUTHORIZED_PLACEHOLDER";
   sendMessage(
     message: Omit<SmsMessage, "smsMessageId" | "providerMessageId" | "createdAt">,
+    transport?: SmsTransportAddress,
   ): Promise<SmsMessage>;
   receiveMessage(payload: unknown): Promise<InboundSmsMessage>;
   normalizeMessage(payload: unknown): InboundSmsMessage;
   getDeliveryStatus(providerMessageId: string): Promise<SmsDeliveryState>;
-  validateWebhookSignature(
-    rawBody: string,
-    signature: string | undefined,
-    secret: string | undefined,
-  ): Promise<boolean>;
+  validateWebhookSignature(input: SmsWebhookVerificationInput): Promise<boolean>;
 }
 
 export interface MockPMKisanAdapter {

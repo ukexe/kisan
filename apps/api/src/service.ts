@@ -57,13 +57,15 @@ export interface ServiceConfiguration {
 }
 
 export interface InboundSmsInput {
-  provider: "simulator" | "development" | "production-placeholder";
+  provider: "simulator" | "development" | "sinch" | "exotel" | "production-placeholder";
   providerMessageId: string;
   phoneHash: string;
   body: string;
   receivedAt?: string;
   fixtureId?: string;
   languageCode?: LanguageCode;
+  replyTo?: string;
+  preconsented?: boolean;
 }
 
 export interface InboundSmsResult {
@@ -74,6 +76,8 @@ export interface InboundSmsResult {
   inbound: SmsMessage;
   outbound: SmsMessage;
   aiIntentSource: string;
+  intentConfidence: number;
+  languageCode: LanguageCode;
 }
 
 export class ServiceError extends Error {
@@ -331,6 +335,7 @@ export class KisanSahayakService {
     phoneHash: string,
     languageCode: LanguageCode,
     preconsented = true,
+    sendWelcome = true,
   ): Promise<SmsSession> {
     const caseState = await this.getCase(caseId);
     caseState.languageCode = languageCode;
@@ -354,10 +359,9 @@ export class KisanSahayakService {
       messages: [],
     };
 
-    if (preconsented) {
-      const disclosure = await this.sendTemplate(session, "KS_SMS_DISCLOSURE_01", {}, languageCode);
-      const menu = await this.sendTemplate(session, "KS_SMS_MENU_01", {}, languageCode);
-      session.messages.push(disclosure, menu);
+    if (preconsented && sendWelcome) {
+      const welcome = await this.sendTemplate(session, "KS_SMS_MENU_01", {}, languageCode);
+      session.messages.push(welcome);
     }
     await this.repository.saveSmsSession(session);
 
@@ -369,25 +373,38 @@ export class KisanSahayakService {
         stateMachine: "KS_SMS",
         actorId: "ACT_FARMER_OR_HELPER",
         summary: preconsented
-          ? "Web demo disclosure accepted and synthetic SMS simulator opted in."
+          ? sendWelcome
+            ? "Web demo disclosure accepted and synthetic SMS simulator opted in."
+            : "Allowlisted live demo sender entered a pre-disclosed synthetic session."
           : "Inbound-first synthetic SMS session requested disclosure and consent.",
-        payload: { phoneHash, source: preconsented ? "WEB_DEMO" : "INBOUND_SIMULATOR" },
+        payload: {
+          phoneHash,
+          source: preconsented
+            ? sendWelcome
+              ? "WEB_DEMO"
+              : "LIVE_SMS_ALLOWLIST"
+            : "INBOUND_SIMULATOR",
+        },
         idempotencyKey: `${session.smsSessionId}:opt-in`,
       }),
     ];
     if (preconsented) {
+      if (sendWelcome) {
+        events.push(
+          await createWorkflowEvent({
+            caseId,
+            eventType: "SMS_DISCLOSURE_SENT",
+            stateMachine: "KS_SMS",
+            fromState: "KS_SMS_NEW",
+            toState: "KS_SMS_DISCLOSURE_SENT",
+            actorId: "ACT_SMS_PROVIDER",
+            summary: "Natural-language welcome and independent-prototype safety notice sent.",
+            payload: { templateId: "KS_SMS_MENU_01" },
+            idempotencyKey: `${session.smsSessionId}:disclosure`,
+          }),
+        );
+      }
       events.push(
-        await createWorkflowEvent({
-          caseId,
-          eventType: "SMS_DISCLOSURE_SENT",
-          stateMachine: "KS_SMS",
-          fromState: "KS_SMS_NEW",
-          toState: "KS_SMS_DISCLOSURE_SENT",
-          actorId: "ACT_SMS_PROVIDER",
-          summary: "Template-only independent-prototype disclosure sent.",
-          payload: { templateId: "KS_SMS_DISCLOSURE_01" },
-          idempotencyKey: `${session.smsSessionId}:disclosure`,
-        }),
         await createWorkflowEvent({
           caseId,
           eventType: "SMS_CONSENT_RECEIVED",
@@ -395,8 +412,10 @@ export class KisanSahayakService {
           fromState: "KS_SMS_AWAITING_CONSENT",
           toState: "KS_SMS_AWAITING_INTENT",
           actorId: "ACT_FARMER_OR_HELPER",
-          summary: "Explicit web-demo opt-in activated the synthetic SMS session.",
-          payload: { source: "WEB_DEMO" },
+          summary: sendWelcome
+            ? "Explicit web-demo opt-in activated the synthetic SMS session."
+            : "Allowlisted live demo handset initiated the disclosed conversation.",
+          payload: { source: sendWelcome ? "WEB_DEMO" : "LIVE_SMS_ALLOWLIST" },
           idempotencyKey: `${session.smsSessionId}:consent`,
         }),
       );
@@ -428,6 +447,7 @@ export class KisanSahayakService {
         caseState.caseId,
         input.phoneHash,
         input.languageCode ?? fixture.persona.languageCode,
+        input.preconsented ?? false,
         false,
       );
     }
@@ -448,6 +468,7 @@ export class KisanSahayakService {
         "KS_SMS_DUPLICATE_01",
         {},
         session.languageCode,
+        input.replyTo,
       );
       session.messages.push(outbound);
       await this.repository.saveSmsSession(session);
@@ -461,6 +482,8 @@ export class KisanSahayakService {
         inbound: existingInbound,
         outbound,
         aiIntentSource: "IDEMPOTENT_REPLAY",
+        intentConfidence: 1,
+        languageCode: existingInbound.languageCode,
       };
     }
 
@@ -537,7 +560,11 @@ export class KisanSahayakService {
     }
     const resolvedIntent =
       intent.result.intent === "UNKNOWN" ? routedParsed.command : intent.result.intent;
-    const safeDisplayBody = safeInboundSummary(routedParsed, resolvedIntent);
+    const intentConfidence =
+      intent.result.intent === "UNKNOWN" ? routedParsed.confidence : intent.result.confidence;
+    const interpretedLanguage =
+      intent.result.intent === "UNKNOWN" ? routedParsed.languageCode : intent.result.language;
+    const safeDisplayBody = safeInboundSummary(routedParsed, resolvedIntent, input.body);
     const inbound: SmsMessage = {
       smsMessageId: `SYNTH-SMS-MSG-${crypto.randomUUID()}`,
       smsSessionId: session.smsSessionId,
@@ -618,6 +645,7 @@ export class KisanSahayakService {
       resolution.templateId,
       resolution.variables,
       session.languageCode,
+      input.replyTo,
     );
     session.messages.push(outbound);
     await this.repository.saveSmsSession(session);
@@ -635,7 +663,7 @@ export class KisanSahayakService {
         command: routedParsed.command,
         templateId: resolution.templateId,
         providerMessageId: input.providerMessageId,
-        confidence: routedParsed.confidence,
+        confidence: intentConfidence,
       },
       redactionStatus: routedParsed.safetyResult === "BLOCKED" ? "BLOCKED" : "REDACTED",
       idempotencyKey: `${input.provider}:${input.providerMessageId}:${resolution.eventType}`,
@@ -656,6 +684,8 @@ export class KisanSahayakService {
       inbound,
       outbound,
       aiIntentSource: intent.result.source,
+      intentConfidence,
+      languageCode: interpretedLanguage,
     };
   }
 
@@ -1606,19 +1636,26 @@ export class KisanSahayakService {
     templateId: SmsTemplateId,
     variables: Record<string, string>,
     languageCode: LanguageCode,
+    recipient?: string,
   ): Promise<SmsMessage> {
     const body = renderSmsTemplate(templateId, languageCode, variables);
     try {
-      const message = await this.smsProvider.sendMessage({
-        smsSessionId: session.smsSessionId,
-        provider: this.smsProvider.providerId,
-        direction: "OUTBOUND",
-        body,
-        templateId,
-        languageCode,
-        deliveryState: "QUEUED",
-        safetyResult: "PASS",
-      });
+      const message = await this.smsProvider.sendMessage(
+        {
+          smsSessionId: session.smsSessionId,
+          provider: this.smsProvider.providerId,
+          direction: "OUTBOUND",
+          body,
+          templateId,
+          languageCode,
+          deliveryState: "QUEUED",
+          safetyResult: "PASS",
+        },
+        {
+          to: recipient,
+          idempotencyKey: `${session.smsSessionId}:${templateId}:${session.messages.length}`,
+        },
+      );
       this.metrics.increment("ks_sms_delivery_total", {
         delivery_state: message.deliveryState,
       });
@@ -1765,7 +1802,11 @@ function shouldPrepareCaseFor(command: SmsCommand): boolean {
   ].includes(command);
 }
 
-function safeInboundSummary(parsed: ParsedSmsCommand, resolvedIntent: string): string {
+function safeInboundSummary(
+  parsed: ParsedSmsCommand,
+  resolvedIntent: string,
+  originalBody: string,
+): string {
   if (parsed.safetyResult === "BLOCKED") {
     return "[Sensitive or live request blocked]";
   }
@@ -1778,6 +1819,9 @@ function safeInboundSummary(parsed: ParsedSmsCommand, resolvedIntent: string): s
     YES: "YES",
     NO: "NO",
     DONE: "DONE",
+    DONE_EKYC: "eKYC step completed",
+    DONE_BANK: "Bank step completed",
+    DONE_LAND: "Land step completed",
     CHECK: "CHECK",
     STATUS: "STATUS",
     OPTION_1: "1",
@@ -1785,6 +1829,26 @@ function safeInboundSummary(parsed: ParsedSmsCommand, resolvedIntent: string): s
     OPTION_3: "3",
     OPTION_4: "4",
   };
+  const normalizedEcho = originalBody.trim().replace(/\s+/gu, " ");
+  const allowedNaturalEchoes = new Set([
+    "pm kisan ka paisa nahi aaya",
+    "paisa abhi tak nahi mila",
+    "mere ko pm kisan ka installment nahi mila",
+    "pm kisan payment nahi aaya",
+    "bhai paisa kab ayega",
+    "payment nahi mila",
+    "check my payment",
+    "pm kisan payment not received",
+    "पीएम किसान का पैसा नहीं आया",
+    "पीएम किसान भुगतान नहीं मिला",
+  ]);
+  if (
+    parsed.safetyResult === "PASS" &&
+    normalizedEcho.length <= 160 &&
+    allowedNaturalEchoes.has(normalizedEcho.toLocaleLowerCase("en-IN"))
+  ) {
+    return normalizedEcho;
+  }
   return (
     safeCommands[parsed.command] ??
     `[Safe demo summary: ${resolvedIntent.toLowerCase().replaceAll("_", " ")}]`

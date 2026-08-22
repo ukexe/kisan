@@ -1,3 +1,4 @@
+import type { SmsProvider } from "@ks/adapter-ports";
 import {
   CreateCaseRequestSchema,
   CreateSmsSessionRequestSchema,
@@ -13,9 +14,17 @@ import {
   SafetyScanRequestSchema,
   successEnvelope,
 } from "@ks/api-contract";
-import { DISCLAIMER, RULE_VERSION, SENSITIVE_DATA_WARNING } from "@ks/domain";
+import {
+  DISCLAIMER,
+  type KisanSahayakCase,
+  RULE_VERSION,
+  SENSITIVE_DATA_WARNING,
+  type SmsDeliveryState,
+  type SmsSession,
+} from "@ks/domain";
 import { requestId as createRequestId, logStructured, sha256 } from "@ks/observability";
 import { assertSafePrototypeConfig, scanUserInput } from "@ks/safety";
+import { MockSmsProvider, SinchSmsProvider } from "@ks/sms";
 import { type Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import { ZodError } from "zod";
@@ -37,8 +46,21 @@ type SecretBindings = {
   SMS_WEBHOOK_SECRET?: string;
   DEMO_ADMIN_SECRET?: string;
   DEMO_SESSION_SECRET?: string;
+  KS_REVIEWER_PASSWORD?: string;
+  SMS_PROVIDER?: string;
+  SMS_LIVE_ENABLED?: string;
+  SMS_PUBLIC_NUMBER?: string;
+  SMS_FROM_NUMBER?: string;
+  SMS_API_BASE_URL?: string;
+  SMS_ACCOUNT_ID?: string;
+  SMS_API_KEY?: string;
+  SMS_API_SECRET?: string;
+  SMS_DEMO_PHONE_E164?: string;
+  SMS_PHONE_HASH_SECRET?: string;
+  SMS_DLT_ENTITY_ID?: string;
+  SMS_DLT_TEMPLATE_ID?: string;
 };
-type AppBindings = Env & SecretBindings;
+type AppBindings = Omit<Env, keyof SecretBindings> & SecretBindings;
 type AppVariables = {
   requestId: string;
   startedAt: number;
@@ -53,15 +75,20 @@ export interface AppFactoryOptions {
 
 export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
   const app = new Hono<{ Bindings: AppBindings; Variables: AppVariables }>();
-  const injectedService =
-    options.service ??
-    (options.repository
-      ? new KisanSahayakService(options.repository, options.serviceConfiguration)
-      : undefined);
+  const injectedService = options.service;
 
-  const serviceFor = (bindings: AppBindings): KisanSahayakService => {
+  const serviceFor = (
+    bindings: AppBindings,
+    smsProvider: SmsProvider = new MockSmsProvider(),
+  ): KisanSahayakService => {
     if (injectedService) {
       return injectedService;
+    }
+    if (options.repository) {
+      return new KisanSahayakService(options.repository, {
+        ...options.serviceConfiguration,
+        smsProvider,
+      });
     }
     assertSafePrototypeConfig({
       mode: bindings.KS_MODE,
@@ -77,6 +104,7 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
         model: bindings.OPENAI_MODEL,
         timeoutMs: Number(bindings.OPENAI_TIMEOUT_MS),
       },
+      smsProvider,
     });
   };
 
@@ -221,7 +249,7 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
       username: payload.username,
       password: payload.password,
       expectedUsername: context.env.KS_REVIEWER_USERNAME,
-      expectedPassword: context.env.KS_REVIEWER_PASSWORD,
+      expectedPassword: reviewerPassword(context.env),
       secret,
     });
     if (!result) {
@@ -654,6 +682,78 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
     return context.json(successEnvelope(context.get("requestId"), result));
   });
 
+  app.get("/v1/sms/live-feed", async (context) => {
+    const configured = context.env.SMS_LIVE_ENABLED === "true";
+    const providerId = liveProviderId(context.env);
+    if (
+      !configured ||
+      !providerId ||
+      !context.env.SMS_DEMO_PHONE_E164 ||
+      !context.env.SMS_PHONE_HASH_SECRET
+    ) {
+      return context.json(
+        successEnvelope(context.get("requestId"), {
+          mode: "SYNTHETIC_DEMO",
+          configured: false,
+          provider: "simulator",
+          publicNumber: null,
+          messages: [],
+          stages: [],
+          actions: [],
+          updatedAt: null,
+        }),
+      );
+    }
+
+    const phoneHash = await livePhoneHash(
+      context.env.SMS_DEMO_PHONE_E164,
+      context.env.SMS_PHONE_HASH_SECRET,
+    );
+    const service = serviceFor(context.env);
+    const session = await service.getSmsSessionForPhone(phoneHash);
+    if (!session) {
+      return context.json(
+        successEnvelope(context.get("requestId"), {
+          mode: "LIVE_SMS",
+          configured: true,
+          provider: providerId,
+          publicNumber: context.env.SMS_PUBLIC_NUMBER || null,
+          messages: [],
+          stages: [],
+          actions: [],
+          updatedAt: null,
+        }),
+      );
+    }
+    const caseState = await service.getCase(session.caseId);
+    const messages = session.messages.map((message) => ({
+      direction: message.direction,
+      body: message.body,
+      parsedIntent: message.parsedIntent,
+      languageCode: message.languageCode,
+      deliveryState: message.deliveryState,
+      createdAt: message.createdAt,
+    }));
+    return context.json(
+      successEnvelope(context.get("requestId"), {
+        mode: "LIVE_SMS",
+        configured: true,
+        provider: providerId,
+        publicNumber: context.env.SMS_PUBLIC_NUMBER || null,
+        messages,
+        stages: liveStages(caseState, session),
+        actions: caseState.diagnosis.map((action) => ({
+          title: action.blockerLabel,
+          who: action.actorLabel,
+          ask: action.whatToAsk,
+          next: action.nextAction,
+          status: "ACTION_NEEDED",
+        })),
+        updatedAt: messages.at(-1)?.createdAt ?? caseState.updatedAt,
+      }),
+    );
+  });
+
   app.post("/v1/sms/sessions", async (context) => {
     const reviewer = await requireReviewer(context);
     const payload = CreateSmsSessionRequestSchema.parse(await parseJsonBody(context.req.raw));
@@ -719,7 +819,10 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
     const payload = await parseJsonBody(context.req.raw);
     assertSyntheticPayload(payload, "SYNTHETIC_SMS_SIMULATOR");
     const languageCode =
-      isRecord(payload) && (payload.languageCode === "en" || payload.languageCode === "hi-Latn")
+      isRecord(payload) &&
+      (payload.languageCode === "en" ||
+        payload.languageCode === "hi" ||
+        payload.languageCode === "hi-Latn")
         ? payload.languageCode
         : "en";
     const service = serviceFor(context.env);
@@ -804,18 +907,134 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
     );
   });
 
-  app.post("/webhooks/sms/inbound", async (context) => {
-    return context.json(
-      errorEnvelope(
-        context.get("requestId"),
+  app.post("/webhooks/sms/:provider/delivery", async (context) => {
+    if (context.env.SMS_LIVE_ENABLED !== "true") {
+      throw new ServiceError(
         "KS_ERR_LIVE_INTEGRATION_FORBIDDEN",
-        "No production SMS provider is authorized in prototype mode.",
-        "Use the synthetic SMS simulator. Provider onboarding, DLT review, an allowlist and a signed webhook adapter are required for real SMS.",
-        false,
-        { signaturePresent: Boolean(context.req.header("X-KS-Signature")) },
-      ),
-      403,
+        "Live SMS transport is disabled on this deployment.",
+      );
+    }
+    const provider = createLiveSmsProvider(context.env, context.req.param("provider"));
+    const rawBody = await readBoundedText(context.req.raw);
+    const headers = Object.fromEntries(
+      [...context.req.raw.headers.entries()].map(([name, value]) => [name.toLowerCase(), value]),
     );
+    if (
+      !(await provider.validateWebhookSignature({
+        rawBody,
+        headers,
+        url: context.req.url,
+        secret: context.env.SMS_WEBHOOK_SECRET,
+      }))
+    ) {
+      throw new ServiceError(
+        "KS_ERR_AUTH_REQUIRED",
+        "SMS delivery webhook authenticity could not be verified.",
+      );
+    }
+    const delivery = normalizeLiveDelivery(
+      provider.providerId,
+      parseProviderWebhookBody(rawBody, context.req.header("Content-Type")),
+    );
+    const service = serviceFor(context.env);
+    const execution = await service.executeIdempotent(
+      `sms-delivery:${provider.providerId}:${delivery.providerEventId}`,
+      delivery,
+      `sms.live.delivery:${provider.providerId}:${delivery.providerMessageId}`,
+      () => service.processDeliveryCallback(delivery.providerMessageId, delivery.status),
+    );
+    return context.json({
+      accepted: true,
+      replayed: execution.replayed,
+      provider: provider.providerId,
+      deliveryState: execution.value.deliveryState,
+    });
+  });
+
+  app.post("/webhooks/sms/:provider", async (context) => {
+    if (context.env.SMS_LIVE_ENABLED !== "true") {
+      throw new ServiceError(
+        "KS_ERR_LIVE_INTEGRATION_FORBIDDEN",
+        "Live SMS transport is disabled on this deployment.",
+      );
+    }
+    const requestedProvider = context.req.param("provider");
+    const provider = createLiveSmsProvider(context.env, requestedProvider);
+    const rawBody = await readBoundedText(context.req.raw);
+    const headers = Object.fromEntries(
+      [...context.req.raw.headers.entries()].map(([name, value]) => [name.toLowerCase(), value]),
+    );
+    const verified = await provider.validateWebhookSignature({
+      rawBody,
+      headers,
+      url: context.req.url,
+      secret: context.env.SMS_WEBHOOK_SECRET,
+    });
+    if (!verified) {
+      throw new ServiceError(
+        "KS_ERR_AUTH_REQUIRED",
+        "SMS webhook authenticity could not be verified.",
+      );
+    }
+
+    const normalized = provider.normalizeMessage(
+      parseProviderWebhookBody(rawBody, context.req.header("Content-Type")),
+    );
+    if (!normalized.senderAddress) {
+      throw new ServiceError("KS_ERR_INVALID_REQUEST", "SMS webhook sender is missing.");
+    }
+    if (
+      !context.env.SMS_DEMO_PHONE_E164 ||
+      !(await secretsMatch(
+        normalizeE164(context.env.SMS_DEMO_PHONE_E164),
+        normalizeE164(normalized.senderAddress),
+      ))
+    ) {
+      throw new ServiceError(
+        "KS_ERR_LIVE_INTEGRATION_FORBIDDEN",
+        "SMS sender is not allowlisted for the live synthetic demo.",
+      );
+    }
+    if (!context.env.SMS_PHONE_HASH_SECRET) {
+      throw new ServiceError(
+        "KS_ERR_LIVE_INTEGRATION_FORBIDDEN",
+        "Live SMS phone hashing is not configured.",
+      );
+    }
+
+    const phoneHash = await livePhoneHash(
+      normalized.senderAddress,
+      context.env.SMS_PHONE_HASH_SECRET,
+    );
+    const service = serviceFor(context.env, provider);
+    const idempotencyKey = `sms-webhook:${provider.providerId}:${normalized.providerMessageId}`;
+    const execution = await service.executeIdempotent(
+      idempotencyKey,
+      {
+        provider: provider.providerId,
+        providerMessageId: normalized.providerMessageId,
+        phoneHash,
+        bodyHash: await sha256(normalized.body),
+      },
+      `sms.live.inbound:${provider.providerId}:${normalized.providerMessageId}`,
+      () =>
+        service.processInboundSms({
+          provider: provider.providerId,
+          providerMessageId: normalized.providerMessageId,
+          phoneHash,
+          body: normalized.body,
+          receivedAt: normalized.receivedAt,
+          fixtureId: "SYNTH-PMK-001",
+          replyTo: normalized.senderAddress,
+          preconsented: true,
+        }),
+    );
+    return context.json({
+      accepted: true,
+      replayed: execution.replayed,
+      provider: provider.providerId,
+      deliveryState: execution.value.outbound.deliveryState,
+    });
   });
 
   app.all("/v1/future/*", (context) =>
@@ -922,13 +1141,7 @@ export default {
       return app.fetch(request, bindings, executionContext);
     }
 
-    let assetRequest: Request = request;
-    if (path === "/" && (request.method === "GET" || request.method === "HEAD")) {
-      const landingUrl = new URL(request.url);
-      landingUrl.pathname = "/landing.html";
-      assetRequest = new Request(landingUrl, request);
-    }
-    const asset = await bindings.ASSETS.fetch(assetRequest);
+    const asset = await bindings.ASSETS.fetch(request);
     const headers = new Headers(asset.headers);
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -958,6 +1171,226 @@ export default {
   },
 } satisfies ExportedHandler<AppBindings>;
 
+function liveProviderId(bindings: AppBindings): "sinch" | undefined {
+  return bindings.SMS_PROVIDER === "sinch" ? bindings.SMS_PROVIDER : undefined;
+}
+
+function createLiveSmsProvider(bindings: AppBindings, requestedProvider: string): SinchSmsProvider {
+  const configured = liveProviderId(bindings);
+  if (!configured || configured !== requestedProvider) {
+    throw new ServiceError(
+      "KS_ERR_LIVE_INTEGRATION_FORBIDDEN",
+      "Requested SMS provider is not enabled on this deployment.",
+    );
+  }
+  return new SinchSmsProvider({
+    servicePlanId: requiredSmsSetting(bindings.SMS_ACCOUNT_ID, "SMS_ACCOUNT_ID"),
+    apiToken: requiredSmsSetting(bindings.SMS_API_SECRET ?? bindings.SMS_API_KEY, "SMS_API_SECRET"),
+    fromNumber: requiredSmsSetting(bindings.SMS_FROM_NUMBER, "SMS_FROM_NUMBER"),
+    apiBaseUrl: bindings.SMS_API_BASE_URL || undefined,
+  });
+}
+
+function requiredSmsSetting(value: string | undefined, name: string): string {
+  if (!value) {
+    throw new ServiceError(
+      "KS_ERR_LIVE_INTEGRATION_FORBIDDEN",
+      `Live SMS setting ${name} is not configured.`,
+    );
+  }
+  return value;
+}
+
+function parseProviderWebhookBody(
+  rawBody: string,
+  contentType: string | undefined,
+): Record<string, unknown> {
+  if (!rawBody) {
+    throw new ServiceError("KS_ERR_INVALID_REQUEST", "SMS webhook body is empty.");
+  }
+  if (contentType?.toLowerCase().includes("application/json")) {
+    try {
+      const parsed: unknown = JSON.parse(rawBody);
+      if (!isRecord(parsed)) {
+        throw new Error("not an object");
+      }
+      return parsed;
+    } catch {
+      throw new ServiceError("KS_ERR_INVALID_REQUEST", "SMS webhook JSON is invalid.");
+    }
+  }
+  return Object.fromEntries(new URLSearchParams(rawBody).entries());
+}
+
+function normalizeLiveDelivery(
+  provider: "sinch" | "exotel",
+  payload: Record<string, unknown>,
+): {
+  providerEventId: string;
+  providerMessageId: string;
+  status: SmsDeliveryState;
+} {
+  if (provider === "sinch") {
+    const firstStatus =
+      Array.isArray(payload.statuses) && isRecord(payload.statuses[0])
+        ? payload.statuses[0]
+        : payload;
+    const providerMessageId =
+      stringValue(payload.batch_id) ?? stringValue(payload.id) ?? stringValue(firstStatus.id);
+    const rawStatus = stringValue(firstStatus.status) ?? stringValue(payload.status);
+    if (!providerMessageId || !rawStatus) {
+      throw new ServiceError("KS_ERR_INVALID_REQUEST", "Sinch delivery payload is incomplete.");
+    }
+    const status = mapDeliveryState(rawStatus);
+    return {
+      providerMessageId,
+      providerEventId:
+        stringValue(payload.event_id) ??
+        `${providerMessageId}:${status}:${stringValue(firstStatus.at) ?? "event"}`,
+      status,
+    };
+  }
+
+  const providerMessageId = stringValue(payload.SmsSid) ?? stringValue(payload.sms_sid);
+  const rawStatus =
+    stringValue(payload.DetailedStatus) ??
+    stringValue(payload.Status) ??
+    stringValue(payload.status);
+  if (!providerMessageId || !rawStatus) {
+    throw new ServiceError("KS_ERR_INVALID_REQUEST", "Exotel delivery payload is incomplete.");
+  }
+  const status = mapDeliveryState(rawStatus);
+  return {
+    providerMessageId,
+    providerEventId:
+      stringValue(payload.EventSid) ??
+      `${providerMessageId}:${status}:${stringValue(payload.DateUpdated) ?? "event"}`,
+    status,
+  };
+}
+
+function mapDeliveryState(value: string): SmsDeliveryState {
+  const normalized = value.trim().toUpperCase().replaceAll("-", "_").replaceAll(" ", "_");
+  if (normalized.includes("DELIVER")) {
+    return "DELIVERED";
+  }
+  if (normalized.includes("CARRIER") || normalized.includes("SENT")) {
+    return "SENT_TO_CARRIER";
+  }
+  if (normalized.includes("SUBMIT") || normalized.includes("ACCEPT")) {
+    return "SUBMITTED";
+  }
+  if (normalized.includes("DLT")) {
+    return "BLOCKED_DLT";
+  }
+  if (normalized.includes("DND")) {
+    return "BLOCKED_DND";
+  }
+  if (normalized.includes("EXPIRE")) {
+    return "EXPIRED";
+  }
+  if (normalized.includes("UNDELIVER")) {
+    return "UNDELIVERED";
+  }
+  if (normalized.includes("FAIL") || normalized.includes("REJECT")) {
+    return "FAILED";
+  }
+  return "QUEUED";
+}
+
+function stringValue(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function normalizeE164(value: string): string {
+  const normalized = value.trim().replace(/[\s()-]/gu, "");
+  if (!/^\+[1-9]\d{7,14}$/u.test(normalized)) {
+    throw new ServiceError("KS_ERR_INVALID_REQUEST", "SMS sender number is invalid.");
+  }
+  return normalized;
+}
+
+async function livePhoneHash(phone: string, secret: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, encoder.encode(normalizeE164(phone))),
+  );
+  const token = [...signature]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 24)
+    .toUpperCase();
+  return `PHONE-HASH-DEMO-LIVE-${token}`;
+}
+
+function liveStages(caseState: KisanSahayakCase, session: SmsSession) {
+  const latestInbound = [...session.messages]
+    .reverse()
+    .find((message) => message.direction === "INBOUND");
+  const latestOutbound = [...session.messages]
+    .reverse()
+    .find((message) => message.direction === "OUTBOUND");
+  const eventTime = (eventType: string) =>
+    [...caseState.events].reverse().find((event) => event.eventType === eventType)?.createdAt;
+  return [
+    ...(latestInbound
+      ? [
+          {
+            key: "received",
+            label: "Citizen SMS received",
+            status: "COMPLETED",
+            at: latestInbound.createdAt,
+          },
+          {
+            key: "understood",
+            label: latestInbound.parsedIntent
+              ? `Understood as ${latestInbound.parsedIntent.toLowerCase().replaceAll("_", " ")}`
+              : "Message safely understood",
+            status: "COMPLETED",
+            at: latestInbound.createdAt,
+          },
+        ]
+      : []),
+    ...(eventTime("DIAGNOSIS_REQUESTED")
+      ? [
+          {
+            key: "checked",
+            label: "Synthetic case checked",
+            status: "COMPLETED",
+            at: eventTime("DIAGNOSIS_REQUESTED"),
+          },
+        ]
+      : []),
+    ...(eventTime("TASKS_GENERATED")
+      ? [
+          {
+            key: "plan",
+            label: `${caseState.activeFailureIds.length} recovery action${caseState.activeFailureIds.length === 1 ? "" : "s"} ready`,
+            status: "COMPLETED",
+            at: eventTime("TASKS_GENERATED"),
+          },
+        ]
+      : []),
+    ...(latestOutbound
+      ? [
+          {
+            key: "reply",
+            label: `SMS reply ${latestOutbound.deliveryState.toLowerCase().replaceAll("_", " ")}`,
+            status: "COMPLETED",
+            at: latestOutbound.createdAt,
+          },
+        ]
+      : []),
+  ];
+}
+
 function sessionSecret(bindings: AppBindings): string {
   const secret = bindings.DEMO_SESSION_SECRET ?? bindings.DEMO_ADMIN_SECRET;
   if (!secret) {
@@ -967,6 +1400,16 @@ function sessionSecret(bindings: AppBindings): string {
     );
   }
   return secret;
+}
+
+function reviewerPassword(bindings: AppBindings): string {
+  if (!bindings.KS_REVIEWER_PASSWORD) {
+    throw new ServiceError(
+      "KS_ERR_AUTH_REQUIRED",
+      "Reviewer credentials are not configured on this deployment.",
+    );
+  }
+  return bindings.KS_REVIEWER_PASSWORD;
 }
 
 async function requireReviewer(context: AppContext): Promise<ReviewerSession> {
@@ -1216,6 +1659,15 @@ const openApiDocument = {
     "/v1/sms/inbound": { post: { summary: "Process normalized, idempotent simulator SMS" } },
     "/v1/sms/delivery-callback": {
       post: { summary: "Apply a monotonic simulator delivery update" },
+    },
+    "/v1/sms/live-feed": {
+      get: { summary: "Read the redacted live-SMS browser projection" },
+    },
+    "/webhooks/sms/sinch": {
+      post: { summary: "Receive an authenticated, allowlisted Sinch inbound SMS" },
+    },
+    "/webhooks/sms/sinch/delivery": {
+      post: { summary: "Receive an authenticated Sinch delivery callback" },
     },
   },
   components: {

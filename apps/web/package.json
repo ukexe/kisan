@@ -12,6 +12,7 @@
     "@ks/api-contract": "workspace:*",
     "@ks/domain": "workspace:*",
     "@ks/rules-engine": "workspace:*",
+    "@ks/sms": "workspace:^",
     "lucide-react": "^1.32.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

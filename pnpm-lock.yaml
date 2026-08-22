@@ -141,6 +141,9 @@ importers:
       '@ks/rules-engine':
         specifier: workspace:*
         version: link:../../packages/rules-engine
+      '@ks/sms':
+        specifier: workspace:^
+        version: link:../../packages/sms
       lucide-react:
         specifier: ^1.32.0
         version: 1.32.0(react@19.2.8)

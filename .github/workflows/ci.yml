@@ -39,6 +39,9 @@ jobs:
       KS_ALLOW_REAL_PII: "false"
       KS_SMS_MODE: simulator
       KS_PACKET_FILING_ENABLED: "false"
+      KS_REVIEWER_PASSWORD: KISAN-DEMO-2026
+      DEMO_SESSION_SECRET: ci-only-kisan-reviewer-session-secret
+      DEMO_ADMIN_SECRET: ci-only-kisan-admin-secret
 
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +58,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:migrate
       - run: pnpm db:seed
+      - run: pnpm exec wrangler types --check
       - run: pnpm check
       - run: pnpm audit --prod
 

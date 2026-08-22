@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const reviewerPassword = process.env.KS_REVIEWER_PASSWORD ?? "KISAN-DEMO-2026";
+const sessionSecret = process.env.DEMO_SESSION_SECRET ?? "playwright-only-reviewer-session-secret";
+const adminSecret = process.env.DEMO_ADMIN_SECRET ?? "playwright-only-admin-secret";
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
@@ -34,9 +38,17 @@ export default defineConfig({
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : {
-        command: "pnpm --filter @ks/web build && pnpm dev:api",
+        command: [
+          "pnpm --filter @ks/web build",
+          [
+            "pnpm exec wrangler dev --port 8787",
+            `--var "KS_REVIEWER_PASSWORD:${reviewerPassword}"`,
+            `--var "DEMO_SESSION_SECRET:${sessionSecret}"`,
+            `--var "DEMO_ADMIN_SECRET:${adminSecret}"`,
+          ].join(" "),
+        ].join(" && "),
         url: "http://127.0.0.1:8787/ready",
-        reuseExistingServer: false,
+        reuseExistingServer: !process.env.CI,
         timeout: 120_000,
       },
 });

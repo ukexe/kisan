@@ -1,26 +1,14 @@
 import type { LanguageCode } from "@ks/domain";
-import {
-  CheckCheck,
-  PhoneCall,
-  RotateCcw,
-  Send,
-  ShieldAlert,
-  Signal,
-  Smartphone,
-  Volume2,
-  Wifi,
-  X,
-} from "lucide-react";
+import { CheckCheck, RotateCcw, Send, ShieldAlert, Signal, Smartphone, Wifi } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useDemo } from "../context/DemoContext";
 import { ActionButton, LabelChip } from "./Shared";
 
 const suggestedMessages = [
   "PM Kisan ka paisa nahi aaya",
-  "DONE",
-  "YES",
-  "CHECK",
-  "STATUS",
+  "Payment nahi mila",
+  "bank wala kar diya",
+  "check karo",
 ] as const;
 
 export function SmsSimulator({ className = "" }: { className?: string }) {
@@ -34,7 +22,6 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
     loading,
   } = useDemo();
   const [message, setMessage] = useState("");
-  const [ivrOpen, setIvrOpen] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const messageCount = session?.messages.length ?? 0;
   const previousMessageCount = useRef(messageCount);
@@ -49,20 +36,18 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
     previousMessageCount.current = messageCount;
   }, [messageCount]);
 
-  useEffect(() => {
-    if (session?.currentSmsState === "KS_SMS_HANDOFF_IVR") {
-      setIvrOpen(true);
-    }
-  }, [session?.currentSmsState]);
-
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const body = message.trim();
     if (!body || loading) {
       return;
     }
-    setMessage("");
-    await sendMessage(body);
+    try {
+      await sendMessage(body);
+      setMessage("");
+    } catch {
+      // Keep the message so the citizen can retry without retyping it.
+    }
   };
 
   const ensureSession = async () => {
@@ -75,8 +60,8 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
     <section className={`sms-simulator ${className}`} aria-labelledby="sms-simulator-title">
       <header className="sms-simulator__header">
         <div>
-          <span className="eyebrow">Primary citizen channel</span>
-          <h2 id="sms-simulator-title">SMS simulator</h2>
+          <span className="eyebrow">Tell us what happened</span>
+          <h2 id="sms-simulator-title">Conversation</h2>
         </div>
         <LabelChip tone="synthetic" icon={<Smartphone size={13} />}>
           SYNTHETIC DEMO
@@ -95,8 +80,8 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
         <div className="phone-contact">
           <span className="phone-contact__avatar">KS</span>
           <span>
-            <strong>Kisan Sahayak demo</strong>
-            <small>Template SMS · not official</small>
+            <strong>Kisan Sahayak</strong>
+            <small>Independent prototype · synthetic case</small>
           </span>
         </div>
 
@@ -112,9 +97,9 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
           {!session && (
             <div className="phone-empty">
               <ShieldAlert size={24} aria-hidden="true" />
-              <p>Start the synthetic simulator. Never enter real personal details.</p>
+              <p>Start a private synthetic conversation. Never enter real personal details.</p>
               <ActionButton onClick={ensureSession} disabled={loading}>
-                Accept disclosure & start
+                Start conversation
               </ActionButton>
             </div>
           )}
@@ -144,14 +129,14 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
         </div>
 
         <form className="sms-composer" onSubmit={submit}>
-          <label className="sr-only" htmlFor="sms-message">
-            Synthetic SMS message
+          <label className="sms-composer__label" htmlFor="sms-message">
+            Type a message
           </label>
           <input
             id="sms-message"
             value={message}
             onChange={(event) => setMessage(event.target.value)}
-            placeholder="Type a synthetic demo message"
+            placeholder="Type a message..."
             maxLength={500}
             autoComplete="off"
             disabled={!session || loading}
@@ -167,7 +152,7 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
       </div>
 
       <div className="sms-quick-actions">
-        <span>Fill message:</span>
+        <span>Try:</span>
         {suggestedMessages.map((suggestion) => (
           <button
             type="button"
@@ -195,7 +180,7 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
           </span>
         )}
         <div className="language-toggle">
-          {(["en", "hi-Latn"] as LanguageCode[]).map((language) => (
+          {(["en", "hi", "hi-Latn"] as LanguageCode[]).map((language) => (
             <button
               type="button"
               key={language}
@@ -204,7 +189,7 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
               disabled={!session || loading}
               aria-pressed={session?.languageCode === language}
             >
-              {language === "en" ? "English" : "Roman Hindi"}
+              {language === "en" ? "English" : language === "hi" ? "हिन्दी" : "Hinglish"}
             </button>
           ))}
         </div>
@@ -215,57 +200,11 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
           disabled={!session || loading}
         >
           <RotateCcw size={14} />
-          Restart conversation
-        </button>
-        <button
-          className="text-button"
-          type="button"
-          onClick={() => setIvrOpen((value) => !value)}
-          aria-expanded={ivrOpen}
-        >
-          <PhoneCall size={14} />
-          Voice fallback
+          Restart
         </button>
       </footer>
-
-      {ivrOpen && (
-        <aside className="ivr-preview" aria-labelledby="ivr-preview-title">
-          <header>
-            <span>
-              <Volume2 size={17} />
-              <strong id="ivr-preview-title">Simulated IVR preview</strong>
-            </span>
-            <button type="button" onClick={() => setIvrOpen(false)} aria-label="Close IVR preview">
-              <X size={15} />
-            </button>
-          </header>
-          <p>Kisan Sahayak demo. Not an official government service.</p>
-          <ol>
-            <li>
-              <b>1</b> Payment stopped
-            </li>
-            <li>
-              <b>2</b> eKYC
-            </li>
-            <li>
-              <b>3</b> Bank Aadhaar mapping
-            </li>
-            <li>
-              <b>4</b> Land status
-            </li>
-            <li>
-              <b>0</b> Demo operator
-            </li>
-          </ol>
-          <small>SIMULATED · no call is placed</small>
-        </aside>
-      )}
-
       {activeCase && (
-        <p className="simulator-case-note">
-          Connected to <strong>{activeCase.caseAlias}</strong> · {activeCase.dataLabel} · no live
-          government lookup
-        </p>
+        <p className="simulator-case-note">Synthetic demo · no live government lookup</p>
       )}
     </section>
   );

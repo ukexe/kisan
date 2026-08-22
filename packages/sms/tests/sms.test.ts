@@ -1,8 +1,10 @@
 import {
   applyMonotonicDeliveryState,
+  ExotelSmsProvider,
   estimateSmsSegments,
   parseSmsCommand,
   renderSmsTemplate,
+  SinchSmsProvider,
   SMS_TEMPLATE_CATALOG,
 } from "../src";
 
@@ -10,15 +12,23 @@ describe("TEST-SMS deterministic parser", () => {
   it.each([
     [" stop ", "STOP"],
     ["BAND", "STOP"],
+    ["बंद", "STOP"],
     ["shuru", "START"],
+    ["शुरू", "START"],
     ["madad", "HELP"],
+    ["मदद", "HELP"],
     ["CALL", "CALL"],
     ["haan", "YES"],
+    ["हाँ", "YES"],
     ["nahi", "NO"],
     ["done", "DONE"],
     ["check", "CHECK"],
     ["recheck", "CHECK"],
+    ["check karo", "CHECK"],
+    ["ab dekh", "CHECK"],
+    ["kar diya", "DONE"],
     ["status", "STATUS"],
+    ["स्थिति", "STATUS"],
     ["1", "OPTION_1"],
   ])("normalizes %s to %s", (input, expected) => {
     expect(parseSmsCommand(input).command).toBe(expected);
@@ -31,6 +41,9 @@ describe("TEST-SMS deterministic parser", () => {
     ["bank dbt mapper", "INTENT_BANK_MAPPING"],
     ["zameen seeding", "INTENT_LAND_SEEDING"],
     ["shikayat help", "INTENT_GRIEVANCE"],
+    ["पीएम किसान का पैसा नहीं आया", "INTENT_PAYMENT_STOPPED"],
+    ["bank wala kar diya", "DONE_BANK"],
+    ["eKYC ho gaya", "DONE_EKYC"],
   ])("understands %s", (input, expected) => {
     expect(parseSmsCommand(input).command).toBe(expected);
   });
@@ -63,12 +76,29 @@ describe("TEST-SMS templates and delivery", () => {
     expect(english).not.toMatch(/\{[a-z]+\}/);
   });
 
-  it("keeps all catalog templates available in both languages", () => {
-    for (const template of Object.values(SMS_TEMPLATE_CATALOG)) {
+  it("keeps every localized template within two SMS segments", () => {
+    const variables = {
+      task: "bank step",
+      case: "KS-42",
+      next: "eKYC action",
+      count: "2",
+      current: "bank DBT mapping",
+      first: "eKYC action",
+      second: "bank DBT mapping",
+    };
+    for (const [templateId, template] of Object.entries(SMS_TEMPLATE_CATALOG)) {
       expect(template.en.length).toBeGreaterThan(10);
       expect(template["hi-Latn"].length).toBeGreaterThan(10);
-      expect(estimateSmsSegments(template.en)).toBeLessThanOrEqual(2);
+      for (const language of ["en", "hi", "hi-Latn"] as const) {
+        const rendered = renderSmsTemplate(
+          templateId as keyof typeof SMS_TEMPLATE_CATALOG,
+          language,
+          variables,
+        );
+        expect(estimateSmsSegments(rendered)).toBeLessThanOrEqual(2);
+      }
     }
+    expect(renderSmsTemplate("KS_SMS_PLAN_01", "hi", variables)).toContain("सिंथेटिक");
   });
 
   it("does not downgrade a delivered callback", () => {
@@ -76,3 +106,133 @@ describe("TEST-SMS templates and delivery", () => {
     expect(applyMonotonicDeliveryState("SUBMITTED", "DELIVERED")).toBe("DELIVERED");
   });
 });
+
+describe("TEST-SMS live provider adapters", () => {
+  it("verifies and normalizes a signed Sinch inbound webhook", async () => {
+    const provider = new SinchSmsProvider({
+      servicePlanId: "plan-test",
+      apiToken: "token-test",
+      fromNumber: "+919999999999",
+    });
+    const rawBody = JSON.stringify({
+      id: "sinch-in-001",
+      from: "+919876543210",
+      to: "+919999999999",
+      body: "PM Kisan ka paisa nahi aaya",
+      received_at: new Date().toISOString(),
+    });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const nonce = "nonce-001";
+    const signature = await hmac(`${rawBody}.${nonce}.${timestamp}`, "webhook-test", "base64");
+    await expect(
+      provider.validateWebhookSignature({
+        rawBody,
+        url: "https://example.test/webhooks/sms/sinch",
+        secret: "webhook-test",
+        headers: {
+          "x-sinch-webhook-signature": signature,
+          "x-sinch-webhook-signature-nonce": nonce,
+          "x-sinch-webhook-signature-timestamp": timestamp,
+        },
+      }),
+    ).resolves.toBe(true);
+    const inbound = provider.normalizeMessage(JSON.parse(rawBody));
+    expect(inbound.providerMessageId).toBe("sinch-in-001");
+    expect(inbound.senderAddress).toBe("+919876543210");
+    expect(inbound.body).toBe("PM Kisan ka paisa nahi aaya");
+  });
+
+  it("rejects a stale or invalid Sinch signature", async () => {
+    const provider = new SinchSmsProvider({
+      servicePlanId: "plan-test",
+      apiToken: "token-test",
+      fromNumber: "+919999999999",
+    });
+    await expect(
+      provider.validateWebhookSignature({
+        rawBody: "{}",
+        url: "https://example.test/webhooks/sms/sinch",
+        secret: "webhook-test",
+        headers: {
+          "x-sinch-webhook-signature": "invalid",
+          "x-sinch-webhook-signature-nonce": "nonce",
+          "x-sinch-webhook-signature-timestamp": "1",
+        },
+      }),
+    ).resolves.toBe(false);
+  });
+
+  it("normalizes an Exotel form webhook and accepts a configured shared secret", async () => {
+    const provider = new ExotelSmsProvider({
+      accountSid: "account-test",
+      apiKey: "key-test",
+      apiToken: "token-test",
+      fromNumber: "+919999999999",
+    });
+    await expect(
+      provider.validateWebhookSignature({
+        rawBody: "SmsSid=exo-001",
+        url: "https://example.test/webhooks/sms/exotel",
+        secret: "shared-test",
+        headers: { "x-ks-webhook-secret": "shared-test" },
+      }),
+    ).resolves.toBe(true);
+    const inbound = provider.normalizeMessage({
+      SmsSid: "exo-001",
+      From: "+919876543210",
+      To: "+919999999999",
+      Body: "Payment nahi mila",
+      DateCreated: new Date().toISOString(),
+      AccountSid: "account-test",
+    });
+    expect(inbound.provider).toBe("exotel");
+    expect(inbound.senderAddress).toBe("+919876543210");
+  });
+
+  it("sends a Sinch reply without returning the raw recipient", async () => {
+    const provider = new SinchSmsProvider({
+      servicePlanId: "plan-test",
+      apiToken: "token-test",
+      fromNumber: "+919999999999",
+      fetchImpl: async (_input, init) => {
+        const body = JSON.parse(String(init?.body)) as { to: string[]; body: string };
+        expect(body.to).toEqual(["+919876543210"]);
+        expect(body.body).toContain("Synthetic");
+        return new Response(JSON.stringify({ id: "sinch-out-001" }), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    });
+    const message = await provider.sendMessage(
+      {
+        smsSessionId: "session-test",
+        provider: "sinch",
+        direction: "OUTBOUND",
+        body: "Synthetic recovery plan ready.",
+        languageCode: "en",
+        deliveryState: "QUEUED",
+        safetyResult: "PASS",
+      },
+      { to: "+919876543210" },
+    );
+    expect(message.providerMessageId).toBe("sinch-out-001");
+    expect(JSON.stringify(message)).not.toContain("+919876543210");
+  });
+});
+
+async function hmac(value: string, secret: string, encoding: "base64" | "hex"): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
+  if (encoding === "hex") {
+    return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+  return btoa(String.fromCharCode(...bytes));
+}

@@ -12,6 +12,8 @@ for (const required of [
   '"KS_ALLOW_REAL_PII": "false"',
   '"KS_SMS_MODE": "simulator"',
   '"KS_PACKET_FILING_ENABLED": "false"',
+  '"SMS_PROVIDER": "mock"',
+  '"SMS_LIVE_ENABLED": "false"',
 ]) {
   if (!wrangler.includes(required)) {
     failures.push(`Missing safe Wrangler setting: ${required}`);

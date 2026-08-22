@@ -9,14 +9,12 @@ export async function loginReviewer(page: Page): Promise<void> {
   await page.getByLabel("Password").fill("KISAN-DEMO-2026");
   await page.getByRole("button", { name: /Enter Kisan Sahayak/i }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(
-    page.getByRole("heading", { name: /Tell us the problem. Leave with the next safe action/i }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: /How can we help/i })).toBeVisible();
 }
 
 export async function startSmsSession(page: Page): Promise<void> {
-  const start = page.getByRole("button", { name: /Accept disclosure & start/i });
+  const start = page.getByRole("button", { name: /Start conversation/i });
   await expect(start).toBeVisible();
   await start.click();
-  await expect(page.getByLabel("Synthetic SMS message")).toBeEnabled();
+  await expect(page.getByLabel("Type a message")).toBeEnabled();
 }

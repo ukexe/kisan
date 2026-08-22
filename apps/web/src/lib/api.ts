@@ -1,4 +1,10 @@
-import type { KisanSahayakCase, LanguageCode, SmsSession, WorkflowEvent } from "@ks/domain";
+import type {
+  KisanSahayakCase,
+  LanguageCode,
+  SmsMessage,
+  SmsSession,
+  WorkflowEvent,
+} from "@ks/domain";
 import type { DependencyNode } from "@ks/rules-engine";
 
 export interface ApiEnvelope<T> {
@@ -24,37 +30,14 @@ export interface ReviewerAccess {
   role: "SYNTHETIC_REVIEWER";
 }
 
-const REVIEWER_SESSION_KEY = "ks-reviewer-session";
+let activeReviewerAccess: ReviewerAccess | undefined;
 
 export function loadReviewerAccess(): ReviewerAccess | undefined {
-  try {
-    const raw = window.sessionStorage.getItem(REVIEWER_SESSION_KEY);
-    if (!raw) {
-      return undefined;
-    }
-    const value = JSON.parse(raw) as Partial<ReviewerAccess>;
-    return typeof value.token === "string" &&
-      typeof value.runId === "string" &&
-      typeof value.expiresAt === "string" &&
-      typeof value.username === "string" &&
-      value.role === "SYNTHETIC_REVIEWER"
-      ? (value as ReviewerAccess)
-      : undefined;
-  } catch {
-    return undefined;
-  }
+  return activeReviewerAccess;
 }
 
 export function storeReviewerAccess(access: ReviewerAccess | undefined): void {
-  try {
-    if (access) {
-      window.sessionStorage.setItem(REVIEWER_SESSION_KEY, JSON.stringify(access));
-    } else {
-      window.sessionStorage.removeItem(REVIEWER_SESSION_KEY);
-    }
-  } catch {
-    // Restricted browser storage leaves the user on the access screen.
-  }
+  activeReviewerAccess = access;
 }
 
 export interface FixtureSummary {
@@ -112,6 +95,35 @@ export interface DashboardData {
   };
   metrics: Array<{ metric: string; value: number }>;
   disclosure: string;
+}
+
+export interface LiveSmsFeed {
+  mode: "SYNTHETIC_DEMO" | "LIVE_SMS";
+  configured: boolean;
+  provider: string;
+  publicNumber: string | null;
+  messages: Array<{
+    direction: "INBOUND" | "OUTBOUND";
+    body: string;
+    parsedIntent?: string;
+    languageCode: LanguageCode;
+    deliveryState: string;
+    createdAt: string;
+  }>;
+  stages: Array<{
+    key: string;
+    label: string;
+    status: string;
+    at: string;
+  }>;
+  actions: Array<{
+    title: string;
+    who: string;
+    ask: string;
+    next: string;
+    status: string;
+  }>;
+  updatedAt: string | null;
 }
 
 export class ApiClientError extends Error {
@@ -317,7 +329,11 @@ export const ksApi = {
     parsedIntent: string;
     caseState: KisanSahayakCase;
     session: SmsSession;
+    inbound: SmsMessage;
+    outbound: SmsMessage;
     aiIntentSource: string;
+    intentConfidence: number;
+    languageCode: LanguageCode;
   }> {
     return api(
       "/v1/sms/inbound",
@@ -453,6 +469,10 @@ export const ksApi = {
 
   async health(): Promise<Record<string, unknown>> {
     return api("/health");
+  },
+
+  async liveSmsFeed(): Promise<LiveSmsFeed> {
+    return api<LiveSmsFeed>("/v1/sms/live-feed");
   },
 };
 

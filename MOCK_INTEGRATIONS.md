@@ -68,6 +68,20 @@ Development transport with the same provider contract.
 Disabled interface boundary. It cannot send. It documents signature verification
 and required methods without inventing a provider endpoint.
 
+### `SinchSmsProvider`
+
+Selected closed-by-default live transport adapter. It supports normalized inbound
+SMS, bounded outbound sends and raw-body HMAC/timestamp/nonce verification. The
+Worker enables it only with `SMS_PROVIDER=sinch` and `SMS_LIVE_ENABLED=true`.
+
+The researched target is an India Extended Short Code. No live provider account
+or number is currently configured.
+
+### `ExotelSmsProvider`
+
+Isolated compatibility scaffold and tests only. It is not selectable by the
+Worker because current official India inbound documentation conflicts.
+
 Required future variables depend on the selected provider:
 
 ```env

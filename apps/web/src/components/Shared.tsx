@@ -189,7 +189,11 @@ export function EmptyState({
 export function LoadingOverlay() {
   const { loading, action } = useDemo();
   const location = useLocation();
-  const visible = loading && location.pathname !== "/" && location.pathname !== "/about-safety";
+  const visible =
+    loading &&
+    !action.startsWith("Understanding message") &&
+    location.pathname !== "/" &&
+    location.pathname !== "/about-safety";
   useEffect(() => {
     const routeContent = document.getElementById("route-content");
     if (!routeContent) {
@@ -222,7 +226,8 @@ export function LoadingOverlay() {
 
 export function ErrorToast() {
   const { error, clearError, refresh } = useDemo();
-  if (!error) {
+  const location = useLocation();
+  if (!error || location.pathname === "/login") {
     return null;
   }
   return (
@@ -231,7 +236,7 @@ export function ErrorToast() {
       <p>{error}</p>
       <span>
         <button type="button" onClick={() => void refresh()}>
-          Retry
+          Refresh
         </button>
         <button type="button" onClick={clearError} aria-label="Dismiss error">
           <X size={18} />

@@ -1,6 +1,5 @@
 import {
   ArrowLeft,
-  FileText,
   LogOut,
   Menu,
   MessageSquareText,
@@ -13,36 +12,18 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
 import { Brand, DisclosureBanner, LabelChip } from "./Shared";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function AppShell() {
   const [open, setOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
-  const { activeCase, reviewer, logout, resetDemo } = useDemo();
+  const { activeCase, logout, resetDemo } = useDemo();
   const navigate = useNavigate();
   const links = [
-    { to: "/app", label: "Start / SMS", icon: MessageSquareText, end: true },
-    ...(activeCase
-      ? [
-          { to: `/case/${activeCase.caseAlias}`, label: "Recovery plan", icon: Route },
-          {
-            to: `/case/${activeCase.caseAlias}/sms`,
-            label: "SMS conversation",
-            icon: MessageSquareText,
-          },
-          ...(activeCase.packet
-            ? [
-                {
-                  to: `/case/${activeCase.caseAlias}/packet`,
-                  label: "Draft packet",
-                  icon: FileText,
-                },
-              ]
-            : []),
-        ]
-      : []),
-    { to: "/demo", label: "Reviewer mode", icon: RotateCcw },
+    { to: "/app", label: "Conversation", icon: MessageSquareText, end: true },
+    ...(activeCase ? [{ to: "/recovery", label: "Recovery plan", icon: Route }] : []),
     { to: "/about-safety", label: "Safety and limits", icon: ShieldCheck },
   ];
 
@@ -92,6 +73,14 @@ export function AppShell() {
       >
         {open ? <X size={20} /> : <Menu size={20} />}
       </button>
+      {isMobile && open && (
+        <button
+          className="app-shell__backdrop"
+          type="button"
+          onClick={closeNavigation}
+          aria-label="Close application navigation"
+        />
+      )}
       <aside
         ref={sidebarRef}
         id="app-sidebar"
@@ -121,13 +110,10 @@ export function AppShell() {
         </nav>
         <div className="app-sidebar__status">
           <span>
-            <i /> Signed synthetic run
+            <i /> Independent prototype
           </span>
           <span>
-            <i /> {reviewer?.runId ?? "No reviewer run"}
-          </span>
-          <span>
-            <i /> Live gov adapters off
+            <i /> Synthetic case only
           </span>
         </div>
         <button
@@ -145,7 +131,10 @@ export function AppShell() {
         <button className="app-sidebar__back" type="button" onClick={logout}>
           <LogOut size={15} /> Sign out
         </button>
-        <Link className="app-sidebar__back" to="/">
+        <Link className="app-sidebar__back" to="/reviewer" onClick={closeNavigation}>
+          <RotateCcw size={15} /> Reviewer tools
+        </Link>
+        <Link className="app-sidebar__back" to="/" onClick={closeNavigation}>
           <ArrowLeft size={15} /> Project website
         </Link>
       </aside>
@@ -154,16 +143,12 @@ export function AppShell() {
         <header className="app-topbar">
           <div>
             <Route size={18} />
-            <span>
-              {activeCase
-                ? `${activeCase.caseAlias} · ${activeCase.fixture.title}`
-                : "Kisan Sahayak prototype"}
-            </span>
+            <span>{activeCase ? "Your recovery case" : "Kisan Sahayak"}</span>
           </div>
           <div>
-            <LabelChip tone="mocked">ALL GOV SYSTEMS MOCKED</LabelChip>
+            <ThemeToggle />
             <LabelChip tone="success" icon={<ShieldCheck size={13} />}>
-              SYNTHETIC ONLY
+              SYNTHETIC DEMO
             </LabelChip>
           </div>
         </header>

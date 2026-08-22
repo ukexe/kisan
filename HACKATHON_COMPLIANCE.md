@@ -17,6 +17,9 @@ cards. Operator dashboards are not part of the consumer navigation.
 
 No live government system was accessed during implementation or runtime.
 
+Real SMS transport, if later provisioned, is a separate telecom channel and does
+not relax this government-system boundary.
+
 The repository contains no:
 
 - PM-KISAN scraper or live client;
@@ -43,8 +46,12 @@ All demonstration data is synthetic:
 - hashed demo SMS contact;
 - draft-only packet.
 
-No real Aadhaar, PAN, bank account, IFSC/account combination, phone, PM-KISAN
+No real Aadhaar, PAN, bank account, IFSC/account combination, PM-KISAN
 registration, beneficiary, payment, land or grievance identifier is used.
+
+A future allowlisted demo phone may be used only as real SMS transport. Its raw
+number is a Cloudflare secret, is hashed before persistence, maps only to
+canonical synthetic `KS-42`, and is never treated as identity proof.
 
 ## Payments and grievances
 
@@ -52,6 +59,15 @@ registration, beneficiary, payment, land or grievance identifier is used.
 - “Credited” is always a synthetic workflow state.
 - Query/grievance packets are labeled `SYNTHETIC DRAFT ONLY - NOT FILED`.
 - Packet submission is disabled by configuration and database constraint.
+
+## SMS transport
+
+- Current deployed transport: `MockSmsProvider`, visibly labelled `SYNTHETIC DEMO`.
+- Selected future route: Sinch India Extended Short Code after KYC/DLT/provider
+  approval.
+- Live webhook architecture: implemented but closed.
+- Real phone validation: not performed because no number/account was supplied.
+- A demo number must never be presented as an official PM-KISAN number.
 
 ## AI use
 
@@ -120,10 +136,30 @@ government or real beneficiary account.
 - synthetic benchmark only;
 - no guaranteed official status dictionary or reprocessing time;
 - no production telecom provider;
-- Roman Hindi copy is demo copy, not a registered production template;
+- no provisioned Indian short code or completed DLT route;
+- English, Hindi and Roman Hindi copy is demo copy, not registered production
+  telecom content;
 - Maharashtra land path is pilot-only;
 - production is no-go without authorization, consent, privacy/security review and
   operating governance.
+
+## Final checklist
+
+- [x] Independent prototype
+- [x] No government endorsement or official logo
+- [x] No live government APIs
+- [x] No real PM-KISAN/bank/land/payment data
+- [x] No Aadhaar, PAN or real OTP flow
+- [x] Synthetic reviewer account and case
+- [x] AI meaningfully implemented within a bounded role
+- [x] Deterministic rules own workflow state
+- [x] Consumer-first natural-language journey works
+- [x] Reviewer credentials documented but not prefilled
+- [x] Limitations and real-versus-synthetic boundary disclosed
+- [x] Every enabled judged feature passes local and deployed browser tests
+- [ ] Real SMS transport (not provisioned; correctly disabled)
+- [ ] Live OpenAI inference (no authorized key; fallback correctly disclosed)
+- [ ] Final demo video URL
 
 ## Release checks
 
@@ -136,6 +172,9 @@ The release gate verifies:
 - exactly six labeled fixtures;
 - no packet filing;
 - no live adapters or real PII.
+
+Live SMS is a separate, closed-by-default transport gate. It does not enable a
+live government adapter or real beneficiary data.
 
 Run:
 

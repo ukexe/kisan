@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Brand, DisclosureBanner, LabelChip } from "../components/Shared";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 export function AboutSafety() {
   return (
@@ -16,9 +17,12 @@ export function AboutSafety() {
       <header className="simple-header">
         <div className="container">
           <Brand />
-          <Link to="/">
-            <ArrowLeft size={15} /> Back to project
-          </Link>
+          <div className="simple-header__tools">
+            <ThemeToggle />
+            <Link to="/">
+              <ArrowLeft size={15} /> Back to project
+            </Link>
+          </div>
         </div>
       </header>
       <main className="container safety-page__content">
@@ -36,8 +40,8 @@ export function AboutSafety() {
             <UserX size={23} />
             <h2>No real identity</h2>
             <p>
-              No Aadhaar, PAN, phone, PM-KISAN registration, beneficiary or grievance identifier is
-              required.
+              No Aadhaar, PAN, PM-KISAN registration, beneficiary or grievance identifier is
+              required. An allowlisted demo phone, if live SMS is configured, is only a channel.
             </p>
           </article>
           <article>
@@ -48,7 +52,10 @@ export function AboutSafety() {
           <article>
             <Database size={23} />
             <h2>Synthetic storage only</h2>
-            <p>Database constraints and safety scans preserve the synthetic-only data boundary.</p>
+            <p>
+              Government-like records stay synthetic. A live sender number is hashed before
+              persistence and never treated as identity proof.
+            </p>
           </article>
           <article>
             <FileX2 size={23} />

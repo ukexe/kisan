@@ -1,13 +1,14 @@
 import {
   ArrowDown,
   ArrowRight,
-  Banknote,
+  Building2,
   Check,
-  CircleDot,
   GitBranch,
+  Landmark,
   Menu,
   MessageSquareText,
-  Route,
+  Search,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   UserRound,
@@ -15,14 +16,16 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { LiveSmsMirror } from "../components/LiveSmsMirror";
+import { PublicInteraction } from "../components/PublicInteraction";
 import {
   Brand,
-  CheckItem,
   DisclosureBanner,
   LabelChip,
   PrimaryLink,
   SectionHeading,
 } from "../components/Shared";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 export function PublicSite() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -43,24 +46,27 @@ export function PublicSite() {
   }, [menuOpen]);
 
   return (
-    <div className="public-site public-site--focused">
+    <div className="public-site">
       <a className="skip-link" href="#public-main-content">
         Skip to main content
       </a>
       <header className="public-nav">
         <div className="container public-nav__inner">
           <Brand compact />
-          <button
-            ref={menuButtonRef}
-            type="button"
-            className="public-nav__menu-button"
-            onClick={() => setMenuOpen((value) => !value)}
-            aria-expanded={menuOpen}
-            aria-controls="public-navigation"
-            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-          >
-            {menuOpen ? <X size={21} /> : <Menu size={21} />}
-          </button>
+          <div className="public-nav__tools">
+            <ThemeToggle />
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="public-nav__menu-button"
+              onClick={() => setMenuOpen((value) => !value)}
+              aria-expanded={menuOpen}
+              aria-controls="public-navigation"
+              aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+            >
+              {menuOpen ? <X size={21} /> : <Menu size={21} />}
+            </button>
+          </div>
           <nav
             id="public-navigation"
             className={menuOpen ? "is-open" : ""}
@@ -72,11 +78,11 @@ export function PublicSite() {
             <Link to="/#how-it-works" onClick={() => setMenuOpen(false)}>
               How it works
             </Link>
-            <Link to="/#trust" onClick={() => setMenuOpen(false)}>
-              Trust
-            </Link>
-            <Link to="/about-safety" onClick={() => setMenuOpen(false)}>
+            <Link to="/#safety" onClick={() => setMenuOpen(false)}>
               Safety
+            </Link>
+            <Link to="/#try-it" onClick={() => setMenuOpen(false)}>
+              Try it
             </Link>
             <Link className="public-nav__cta" to="/login">
               Try Kisan Sahayak
@@ -86,253 +92,370 @@ export function PublicSite() {
       </header>
 
       <main id="public-main-content" tabIndex={-1}>
-        <section className="launch-hero launch-hero--focused">
-          <div className="container launch-hero__grid">
-            <div className="launch-hero__copy">
+        <section className="service-hero">
+          <div className="container service-hero__grid">
+            <div className="service-hero__copy">
               <LabelChip tone="synthetic">INDEPENDENT HACKATHON PROTOTYPE</LabelChip>
               <h1>
-                Do not make citizens learn the system. <em>Make the recovery path clear.</em>
+                Tell Kisan Sahayak what went wrong. <span>Skip the system jargon.</span>
               </h1>
               <p>
-                Kisan Sahayak turns a missing synthetic PM-KISAN installment into the next safe
-                actor and action through an SMS-first recovery journey.
+                An SMS-first recovery companion for PM-KISAN beneficiaries. Describe the problem
+                naturally and get a clear, actor-owned recovery plan.
               </p>
-              <div className="launch-hero__actions">
+              <div className="service-hero__actions">
                 <PrimaryLink to="/login">Try Kisan Sahayak</PrimaryLink>
-                <a className="button button--secondary" href="#magic">
-                  See the recovery moment <ArrowDown size={17} />
+                <a className="button button--secondary" href="#how-it-works">
+                  See how it works <ArrowDown size={17} />
                 </a>
               </div>
-              <ul className="hero-proof">
-                <CheckItem>One message to two office-ready recovery cards</CheckItem>
-                <CheckItem>Rules decide; AI understands and explains</CheckItem>
-                <CheckItem>No live government system or real personal data</CheckItem>
+              <ul className="service-proof">
+                <li>
+                  <Check size={16} /> English, Hindi and Hinglish
+                </li>
+                <li>
+                  <Check size={16} /> AI understands; rules decide
+                </li>
+                <li>
+                  <Check size={16} /> No real government data
+                </li>
               </ul>
             </div>
 
             <div
-              className="hero-product hero-product--calm"
+              className="hero-service-preview"
               role="img"
-              aria-label="Illustrative demo journey"
+              aria-label="One citizen message becomes two recovery actions"
             >
-              <div className="hero-phone">
-                <header>
-                  <span>KS</span>
-                  <div>
-                    <strong>Kisan Sahayak</strong>
-                    <small>synthetic demo</small>
-                  </div>
-                </header>
-                <div className="hero-phone__messages">
-                  <p className="is-user">PM Kisan ka paisa nahi aaya</p>
-                  <p className="is-system">
-                    I found <strong>2 separate issues</strong> in demo case KS-42.
-                  </p>
-                  <div className="mini-status">
-                    <span className="is-blocked">
-                      <CircleDot size={13} /> eKYC needs action
-                    </span>
-                    <span className="is-blocked">
-                      <CircleDot size={13} /> Bank DBT mapping
-                    </span>
-                    <span>
-                      <Check size={13} /> Land step clear
-                    </span>
-                  </div>
+              <header>
+                <span className="hero-service-preview__avatar">KS</span>
+                <div>
+                  <strong>Kisan Sahayak</strong>
+                  <small>Independent prototype</small>
                 </div>
-                <footer>Template SMS - no real data</footer>
+                <LabelChip tone="synthetic">SYNTHETIC</LabelChip>
+              </header>
+              <div className="hero-service-preview__message">
+                <small>Citizen message</small>
+                <p>PM Kisan ka paisa nahi aaya</p>
               </div>
+              <div className="hero-service-preview__understanding">
+                <Sparkles size={18} />
+                <div>
+                  <small>Understood as</small>
+                  <strong>Payment not received</strong>
+                  <span>Hinglish · safe interpretation</span>
+                </div>
+              </div>
+              <div className="hero-service-preview__actions">
+                <article>
+                  <span>1</span>
+                  <div>
+                    <small>CSC / official route</small>
+                    <strong>eKYC action</strong>
+                  </div>
+                </article>
+                <article>
+                  <span>2</span>
+                  <div>
+                    <small>Your bank</small>
+                    <strong>DBT mapping check</strong>
+                  </div>
+                </article>
+              </div>
+              <footer>One sentence → two practical next steps</footer>
             </div>
           </div>
-          <div className="container">
+          <div className="container service-hero__disclosure">
             <DisclosureBanner compact />
           </div>
         </section>
 
-        <section className="pmk-context section section--tint">
-          <div className="container pmk-context__grid">
-            <div className="pmk-context__amount">
-              <small>PM-KISAN IN 15 SECONDS</small>
-              <strong>Rs. 6,000 / year</strong>
-              <span>Three Rs. 2,000 installments</span>
-            </div>
+        <section className="service-context">
+          <div className="container service-context__grid">
             <div>
-              <h2>A missing installment can involve several separate steps</h2>
-              <p>
-                PM-KISAN is an income-support scheme for eligible landholding farmer families. eKYC,
-                land and State verification, bank DBT mapping and payment processing can all affect
-                an installment. A status does not always tell the citizen who acts next.
-              </p>
+              <small>PM-KISAN IN 15 SECONDS</small>
+              <strong>Rs. 6,000 each year</strong>
+              <span>Three Rs. 2,000 installments for eligible farmer families</span>
             </div>
+            <p>
+              When an installment is missing, the next step might belong to eKYC, a bank's DBT
+              mapper, land or State verification, payment processing, or an escalation channel. The
+              citizen should not have to guess which one.
+            </p>
           </div>
         </section>
 
-        <section className="story-problem section" id="problem">
+        <section className="section problem-section" id="problem">
           <div className="container">
             <SectionHeading
-              eyebrow="Begin with the citizen"
-              title="The payment is missing. The real question is what to do next."
-              description="A farmer or family helper should not have to guess between a CSC, bank, local office, waiting, or escalation."
+              eyebrow="The problem"
+              title="A status is not the same as a recovery path"
+              description="Citizens often see fragments of a system. They still need to know who can help, where to go, what to ask, and what comes next."
             />
-            <div className="problem-story">
-              <div className="problem-story__narrative">
-                <div className="story-person" aria-hidden="true">
-                  <UserRound size={29} />
-                </div>
-                <p>A farmer expects a Rs. 2,000 installment.</p>
-                <p className="is-emphasis">It does not arrive.</p>
-                <p>The status contains fragments, but the citizen still asks:</p>
+            <div className="problem-journey">
+              <div className="problem-journey__citizen">
+                <UserRound size={27} />
+                <span>
+                  <small>THE CITIZEN KNOWS</small>
+                  <strong>“My payment did not arrive.”</strong>
+                </span>
               </div>
-              <div className="question-cloud">
-                {["Why?", "Who acts?", "Where do I go?", "What do I ask?", "What comes next?"].map(
-                  (question) => (
-                    <span key={question}>{question}</span>
-                  ),
-                )}
+              <ArrowRight size={22} />
+              <div className="problem-journey__maze">
+                {[
+                  [Building2, "CSC or local office?"],
+                  [Landmark, "Bank or DBT mapper?"],
+                  [Search, "Wait or recheck?"],
+                  [MessageSquareText, "Query or grievance?"],
+                ].map(([Icon, label]) => {
+                  const Component = Icon as typeof Building2;
+                  return (
+                    <span key={String(label)}>
+                      <Component size={17} />
+                      {String(label)}
+                    </span>
+                  );
+                })}
               </div>
             </div>
+            <p className="problem-insight">
+              <strong>The insight:</strong> let the citizen explain the problem in familiar
+              language, then turn system state into concrete action.
+            </p>
           </div>
         </section>
 
-        <section className="magic-section section section--dark" id="magic">
+        <section className="section interaction-section">
           <div className="container">
-            <SectionHeading
-              eyebrow="The new idea"
-              title="One frustrated sentence becomes two recovery cards"
-              description="The model can understand the message. Deterministic rules turn synthetic status into actor-owned action."
-            />
-            <div className="magic-flow">
-              <div className="magic-message">
-                <MessageSquareText size={23} />
-                <small>CITIZEN MESSAGE</small>
-                <strong>PM Kisan ka paisa nahi aaya</strong>
-              </div>
-              <ArrowRight size={24} aria-hidden="true" />
-              <div className="magic-result">
-                <article>
-                  <span>1</span>
-                  <small>DO THIS FIRST</small>
-                  <h3>Complete or check eKYC</h3>
-                  <p>
-                    <strong>Who:</strong> CSC or official eKYC route
-                  </p>
-                  <p>
-                    <strong>Ask:</strong> "Please help me complete or verify PM-KISAN eKYC."
-                  </p>
-                  <p>
-                    <strong>Do not share here:</strong> Aadhaar, OTP, bank details
-                  </p>
-                </article>
-                <article>
-                  <span>2</span>
-                  <small>THEN DO THIS</small>
-                  <h3>Check bank DBT mapping</h3>
-                  <p>
-                    <strong>Who:</strong> Your bank
-                  </p>
-                  <p>
-                    <strong>Ask:</strong> "Please verify DBT seeding and the NPCI mapper update."
-                  </p>
-                  <p>
-                    <strong>Do not share here:</strong> PIN, OTP, password
-                  </p>
-                </article>
-              </div>
-            </div>
+            <PublicInteraction />
           </div>
         </section>
 
-        <section className="consumer-workflow section" id="how-it-works">
+        <section className="section service-flow-section" id="how-it-works">
           <div className="container">
             <SectionHeading
-              eyebrow="A recovery case, not a chat answer"
-              title="The case keeps the citizen oriented until recheck or escalation"
-              description="User self-report and mocked status update remain separate."
+              eyebrow="How it works"
+              title="One conversation, one truthful workflow"
+              description="SMS and web use the same interpretation, rules, task and recheck engine."
               align="center"
             />
-            <ol className="consumer-workflow__steps">
-              {[
-                [MessageSquareText, "Describe", "Send one safe problem statement."],
-                [Sparkles, "Understand", "AI or deterministic fallback understands the intent."],
-                [GitBranch, "Diagnose", "Rules identify separate blockers and actors."],
-                [Route, "Act", "Follow the office-ready checklist."],
-                [CircleDot, "Recheck", "A separate mocked recheck changes synthetic state."],
-              ].map(([Icon, title, detail], index) => {
-                const Component = Icon as typeof MessageSquareText;
-                return (
-                  <li key={String(title)}>
-                    <span>{index + 1}</span>
-                    <Component size={21} />
-                    <strong>{String(title)}</strong>
-                    <p>{String(detail)}</p>
-                  </li>
-                );
-              })}
+            <ol className="service-flow">
+              <li>
+                <span>1</span>
+                <Smartphone size={21} />
+                <strong>Describe</strong>
+                <p>Send one natural message from SMS or web.</p>
+              </li>
+              <li>
+                <span>2</span>
+                <Sparkles size={21} />
+                <strong>Understand</strong>
+                <p>Interpret the language without deciding entitlement.</p>
+              </li>
+              <li>
+                <span>3</span>
+                <GitBranch size={21} />
+                <strong>Check</strong>
+                <p>Rules evaluate the canonical synthetic case.</p>
+              </li>
+              <li>
+                <span>4</span>
+                <Check size={21} />
+                <strong>Recover</strong>
+                <p>Follow clear cards, self-report, then recheck.</p>
+              </li>
             </ol>
           </div>
         </section>
 
-        <section className="ai-boundary section section--tint">
+        <section className="section live-demo-section" id="try-it">
+          <div className="container live-demo-section__grid">
+            <div>
+              <span className="eyebrow">The phone-to-web moment</span>
+              <h2>Built for a normal SMS conversation</h2>
+              <p>
+                A provisioned provider can send a verified inbound event to the Worker, update this
+                browser without refresh, and return a bounded reply to the same phone.
+              </p>
+              <ul>
+                <li>
+                  <ShieldCheck size={17} /> Signed or shared-secret webhook
+                </li>
+                <li>
+                  <Check size={17} /> Duplicate-safe provider message IDs
+                </li>
+                <li>
+                  <Check size={17} /> One allowlisted hackathon phone
+                </li>
+              </ul>
+            </div>
+            <LiveSmsMirror />
+          </div>
+        </section>
+
+        <section className="section authority-section">
           <div className="container">
             <SectionHeading
-              eyebrow="Why this is more than a chatbot"
-              title="AI understands and explains. Rules decide."
-              description="The model cannot decide eligibility, invent a blocker, update a payment, or file a grievance."
+              eyebrow="Visible intelligence, bounded authority"
+              title="AI understands the citizen. Rules own the outcome."
+              description="The interface shows a safe interpretation summary, never hidden model reasoning."
               align="center"
             />
-            <div className="authority-split authority-split--compact">
-              <article className="authority-card authority-card--ai">
+            <div className="authority-grid">
+              <article>
                 <Sparkles size={25} />
-                <h3>AI</h3>
-                <p>Understand English, Roman Hindi and safe freeform descriptions.</p>
+                <small>AI / LANGUAGE LAYER</small>
+                <h3>Understands and explains</h3>
+                <ul>
+                  <li>English, Hindi and Hinglish intent</li>
+                  <li>Safe summaries and plain language</li>
+                  <li>One structured call when configured</li>
+                </ul>
               </article>
-              <article className="authority-card authority-card--rules">
+              <article>
                 <GitBranch size={25} />
-                <h3>Rules + workflow</h3>
-                <p>Own blockers, actors, tasks, rechecks and synthetic state transitions.</p>
+                <small>RULES / WORKFLOW LAYER</small>
+                <h3>Decides and records</h3>
+                <ul>
+                  <li>Blockers and responsible actors</li>
+                  <li>Tasks, self-report and recheck</li>
+                  <li>Escalation readiness</li>
+                </ul>
+              </article>
+            </div>
+            <p className="authority-boundary">
+              AI cannot decide eligibility, payment status, government action, financial
+              entitlement, or whether an external office completed a step.
+            </p>
+          </div>
+        </section>
+
+        <section className="section recovery-story-section">
+          <div className="container">
+            <SectionHeading
+              eyebrow="The product is the recovery plan"
+              title="Walk into the right place knowing exactly what to ask"
+              description="Each card is designed for action, not technical inspection."
+            />
+            <div className="public-recovery-cards">
+              <article>
+                <header>
+                  <span>1</span>
+                  <div>
+                    <small>START HERE</small>
+                    <h3>Complete or verify eKYC</h3>
+                  </div>
+                </header>
+                <dl>
+                  <div>
+                    <dt>Who</dt>
+                    <dd>CSC or official eKYC route</dd>
+                  </div>
+                  <div>
+                    <dt>Ask</dt>
+                    <dd>“Please help me verify the PM-KISAN eKYC step.”</dd>
+                  </div>
+                  <div>
+                    <dt>Bring</dt>
+                    <dd>Only documents requested by the authorized channel</dd>
+                  </div>
+                  <div>
+                    <dt>Do not share here</dt>
+                    <dd>Aadhaar number, OTP, PIN or password</dd>
+                  </div>
+                </dl>
+              </article>
+              <article>
+                <header>
+                  <span>2</span>
+                  <div>
+                    <small>THEN</small>
+                    <h3>Check bank DBT mapping</h3>
+                  </div>
+                </header>
+                <dl>
+                  <div>
+                    <dt>Who</dt>
+                    <dd>Your bank</dd>
+                  </div>
+                  <div>
+                    <dt>Ask</dt>
+                    <dd>“Please verify DBT seeding and the NPCI mapper update.”</dd>
+                  </div>
+                  <div>
+                    <dt>Bring</dt>
+                    <dd>Passbook and only bank-requested ID</dd>
+                  </div>
+                  <div>
+                    <dt>Do not share here</dt>
+                    <dd>OTP, PIN, card or bank password</dd>
+                  </div>
+                </dl>
               </article>
             </div>
           </div>
         </section>
 
-        <section className="transparency-section section" id="trust">
+        <section className="section transparency-section" id="safety">
           <div className="container">
             <SectionHeading
               eyebrow="Radical transparency"
-              title="The government systems are mocked. The recovery workflow is real."
-              description="Every visitor should know exactly what is implemented and what is not."
+              title="Real transport when provisioned. Synthetic government data always."
+              description="The hackathon proves a recovery layer without pretending to have government or bank access."
               align="center"
             />
             <div className="reality-grid">
-              <article className="reality-card reality-card--real">
-                <Check size={20} />
+              <article>
+                <Check size={21} />
                 <h3>Real</h3>
-                <p>Frontend, API, rules, workflow, SMS simulator, database and packet builder.</p>
+                <p>
+                  Application, Worker, database, AI path, rules, workflow and provider adapters.
+                </p>
               </article>
-              <article className="reality-card reality-card--synthetic">
-                <UserRound size={20} />
+              <article>
+                <Smartphone size={21} />
+                <h3>Conditional real SMS</h3>
+                <p>
+                  Only after a legitimate number, DLT route and real-phone validation are complete.
+                </p>
+              </article>
+              <article>
+                <UserRound size={21} />
                 <h3>Synthetic</h3>
-                <p>People, cases, status records, evidence, tasks and payment outcomes.</p>
+                <p>Beneficiary, PM-KISAN status, bank state, land state and payment outcome.</p>
               </article>
-              <article className="reality-card reality-card--mocked">
-                <Banknote size={20} />
-                <h3>Mocked</h3>
-                <p>PM-KISAN-like status, eKYC, bank mapper, PFMS, land and grievance transport.</p>
-              </article>
-              <article className="reality-card reality-card--future">
-                <Smartphone size={20} />
-                <h3>Future only</h3>
-                <p>Authorized official integrations, production identity and regulated SMS.</p>
+              <article>
+                <ShieldCheck size={21} />
+                <h3>Never claimed</h3>
+                <p>
+                  Government endorsement, official authentication, live PM-KISAN or bank access.
+                </p>
               </article>
             </div>
+            <aside className="public-safety-note">
+              <ShieldCheck size={22} />
+              <div>
+                <strong>
+                  Never send Aadhaar, PAN, OTP, PIN, card or bank-password information.
+                </strong>
+                <p>
+                  Kisan Sahayak uses a synthetic reviewer account and canonical case. It cannot
+                  authenticate a beneficiary or change an official record.
+                </p>
+              </div>
+              <Link to="/about-safety">
+                Read safety details <ArrowRight size={16} />
+              </Link>
+            </aside>
           </div>
         </section>
 
         <section className="final-cta">
           <div className="container final-cta__inner">
-            <LabelChip tone="synthetic">SYNTHETIC DEMO - ONE CLICK</LabelChip>
-            <h2>Send the message. See the blocker. Leave with the next action.</h2>
-            <p>No setup, no government credentials and no real personal data.</p>
+            <LabelChip tone="synthetic">INDEPENDENT · SYNTHETIC · CONSUMER-FIRST</LabelChip>
+            <h2>Explain the problem. Leave with the next action.</h2>
+            <p>Sign in to a fresh isolated reviewer run. No government credentials are used.</p>
             <PrimaryLink to="/login" inverse>
               Try Kisan Sahayak
             </PrimaryLink>
@@ -344,10 +467,10 @@ export function PublicSite() {
         <div className="container public-footer__grid">
           <div>
             <Brand inverse />
-            <p>An SMS-first PM-KISAN recovery companion using synthetic data only.</p>
+            <p>An SMS-first PM-KISAN recovery companion using synthetic government data.</p>
           </div>
           <nav aria-label="Footer">
-            <Link to="/login">Try the prototype</Link>
+            <Link to="/login">Try Kisan Sahayak</Link>
             <Link to="/about-safety">Safety and limits</Link>
             <a href="https://github.com/ukexe/kisan" target="_blank" rel="noreferrer">
               Source code
@@ -355,8 +478,8 @@ export function PublicSite() {
           </nav>
           <div className="public-footer__disclosure">
             <strong>Independent hackathon prototype</strong>
-            <span>No government affiliation or endorsement</span>
-            <span>Synthetic and mocked systems only</span>
+            <span>Not an official government service</span>
+            <span>No real PM-KISAN, bank or identity data</span>
           </div>
         </div>
       </footer>

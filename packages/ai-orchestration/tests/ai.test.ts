@@ -15,18 +15,32 @@ function jsonResponse(value: unknown): Response {
 }
 
 describe("TEST-AI bounded intent orchestration", () => {
-  it("uses deterministic parsing before an AI call", async () => {
+  it("uses one structured AI interpretation for natural language when configured", async () => {
     let calls = 0;
     const result = await resolveServiceIntent("PM Kisan ka paisa nahi aaya", {
       apiKey: "test-only",
       fetchImpl: async () => {
         calls += 1;
-        throw new Error("should not be called");
+        return jsonResponse({
+          service: "PM_KISAN",
+          intent: "PAYMENT_NOT_RECEIVED",
+          language: "hi-Latn",
+          confidence: 0.97,
+          entities: { caseAlias: null, fixtureId: null },
+          needsIdentity: true,
+        });
       },
     });
     expect(result.result.intent).toBe("PAYMENT_NOT_RECEIVED");
+    expect(result.result.source).toBe("OPENAI_STRUCTURED");
+    expect(calls).toBe(1);
+  });
+
+  it("uses the deterministic natural-language fallback when no key is configured", async () => {
+    const result = await resolveServiceIntent("PM Kisan ka paisa nahi aaya");
+    expect(result.result.intent).toBe("PAYMENT_NOT_RECEIVED");
     expect(result.result.source).toBe("DETERMINISTIC");
-    expect(calls).toBe(0);
+    expect(result.metadata.usedModel).toBe(false);
   });
 
   it("never calls OpenAI for deterministic control commands", async () => {

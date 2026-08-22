@@ -27,6 +27,8 @@ Allowed:
 - hashed demo contact alias;
 - watermarked synthetic evidence;
 - redacted or structured safe payloads.
+- one HMAC-derived hash for an allowlisted, team-owned live demo phone if
+  transport is activated.
 
 Blocked:
 
@@ -51,6 +53,8 @@ not the original value.
 - deterministic error codes and safe messages;
 - same-origin deployment and bounded development CORS;
 - signed, four-hour synthetic reviewer sessions;
+- empty manual-entry login and in-memory-only reviewer token;
+- reviewer password stored as a Worker secret rather than a public Wrangler var;
 - server-enforced run-scoped cases and fixture-specific synthetic SMS contacts;
 - server-secret protection for global seed/reset administration;
 - provider-message deduplication;
@@ -114,26 +118,33 @@ database URL is not client-side code or committed config.
 The simulator endpoint accepts only a synthetic request label and normalized
 provider message ID.
 
-`ProductionSmsProviderPlaceholder` includes an HMAC verification contract but is
-disabled. A real provider requires:
+The selected Sinch routes are implemented but disabled by default. Inbound and
+delivery webhooks require:
 
-- provider-specific canonical signature validation;
-- replay window and timestamp;
-- allowlisted route;
+- exact raw-body HMAC validation;
+- timestamp/nonce replay window;
+- provider message/event idempotency;
+- one-phone allowlist before case lookup;
+- HMAC-derived phone persistence;
 - secret rotation;
-- sender/DLT/template compliance;
+- bounded sender/DLT/template compliance;
 - abuse and rate limits;
 - delivery and retry runbook.
 
-The generic `/webhooks/sms/inbound` production path always returns
-`KS_ERR_LIVE_INTEGRATION_FORBIDDEN` in prototype mode.
+`/webhooks/sms/sinch` and `/webhooks/sms/sinch/delivery` return
+`KS_ERR_LIVE_INTEGRATION_FORBIDDEN` while `SMS_LIVE_ENABLED=false`.
+
+The Worker does not enable the Exotel compatibility scaffold because current
+official India inbound documentation conflicts.
 
 ## Threat coverage
 
 Automated tests and release checks cover:
 
 - duplicate SMS and idempotency;
-- forged/unconfigured production webhook refusal;
+- valid, invalid and stale Sinch signatures;
+- duplicate/replayed webhook idempotency;
+- unknown-phone denial and redacted live feed;
 - sensitive identifier blocking;
 - live-integration requests;
 - model schema failure;

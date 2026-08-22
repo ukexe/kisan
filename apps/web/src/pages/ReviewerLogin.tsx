@@ -2,16 +2,14 @@ import { ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Brand, DisclosureBanner, LabelChip } from "../components/Shared";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { useDemo } from "../context/DemoContext";
-
-const REVIEWER_USERNAME = "reviewer@kisansahayak.demo";
-const REVIEWER_PASSWORD = "KISAN-DEMO-2026";
 
 export function ReviewerLogin() {
   const { login, loading, error, clearError } = useDemo();
   const navigate = useNavigate();
-  const [username, setUsername] = useState(REVIEWER_USERNAME);
-  const [password, setPassword] = useState(REVIEWER_PASSWORD);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -31,18 +29,23 @@ export function ReviewerLogin() {
       </a>
       <header className="reviewer-access__header">
         <Brand />
+        <ThemeToggle />
       </header>
       <main id="reviewer-login" className="reviewer-access__main" tabIndex={-1}>
         <section className="reviewer-access__intro">
           <LabelChip tone="synthetic">SYNTHETIC REVIEWER ACCESS</LabelChip>
           <h1>Try the PM-KISAN recovery journey</h1>
           <p>
-            This account opens an isolated synthetic run. It never signs in to PM-KISAN or uses a
-            real beneficiary identity.
+            Tell Kisan Sahayak what went wrong in your own words. This account opens an isolated
+            synthetic run and never signs in to PM-KISAN.
           </p>
           <DisclosureBanner />
         </section>
-        <form className="reviewer-access__form" onSubmit={(event) => void submit(event)}>
+        <form
+          className="reviewer-access__form"
+          onSubmit={(event) => void submit(event)}
+          autoComplete="off"
+        >
           <div className="reviewer-access__form-heading">
             <LockKeyhole size={23} aria-hidden="true" />
             <div>
@@ -56,7 +59,11 @@ export function ReviewerLogin() {
             name="username"
             value={username}
             onChange={(event) => setUsername(event.target.value)}
-            autoComplete="username"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "reviewer-login-error" : undefined}
             required
           />
           <label htmlFor="reviewer-password">Password</label>
@@ -66,14 +73,20 @@ export function ReviewerLogin() {
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
+            autoComplete="off"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "reviewer-login-error" : undefined}
             required
           />
           <p className="reviewer-access__note">
             <ShieldCheck size={16} aria-hidden="true" />
-            Synthetic credentials only. Do not enter a government password or OTP.
+            Independent hackathon prototype. Synthetic demo account — no government credentials.
           </p>
-          {error && <p className="reviewer-access__error">{error}</p>}
+          {error && (
+            <p id="reviewer-login-error" className="reviewer-access__error" role="alert">
+              {error}
+            </p>
+          )}
           <button className="button button--primary button--full" type="submit" disabled={loading}>
             {loading ? "Opening demo..." : "Enter Kisan Sahayak"}
             <ArrowRight size={17} aria-hidden="true" />

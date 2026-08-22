@@ -80,7 +80,9 @@ describe("TEST-E2E-001 canonical SMS recovery", () => {
     expect(first.parsedIntent).toBe("PAYMENT_NOT_RECEIVED");
     expect(first.caseState.activeFailureIds).toEqual(["PMK-F001", "PMK-F003"]);
     expect(first.caseState.tasks).toHaveLength(2);
-    expect(first.outbound.body).toContain("KS demo");
+    expect(first.outbound.body).toContain("Synthetic check");
+    expect(first.outbound.body).toContain("eKYC action");
+    expect(first.outbound.body).toContain("bank DBT mapping");
 
     const doneEkyc = await service.processInboundSms(message("SIM-IN-0002", "DONE"));
     expect(doneEkyc.session.currentSmsState).toBe("KS_SMS_AWAITING_CONFIRMATION");
@@ -124,6 +126,47 @@ describe("TEST-E2E-001 canonical SMS recovery", () => {
     const reopened = await service.prepareCase("SYNTH-CASE-001", "en");
     expect(reopened.currentPmkState).toBe("PMK_LIFECYCLE_PAYMENT_CREDITED");
     expect(reopened.activeFailureIds).toEqual([]);
+  });
+
+  it("maps a natural bank follow-up to the bank task and keeps recheck explicit", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "hi-Latn");
+    await service.processInboundSms(message("SIM-NATURAL-001", "PM Kisan ka paisa nahi aaya"));
+
+    const reported = await service.processInboundSms(
+      message("SIM-NATURAL-002", "bank wala kar diya"),
+    );
+    const bankTask = reported.caseState.tasks.find((task) => task.failureId === "PMK-F003");
+    const ekycTask = reported.caseState.tasks.find((task) => task.failureId === "PMK-F001");
+    expect(reported.parsedIntent).toBe("DONE_BANK");
+    expect(bankTask?.status).toBe("MARKED_DONE_BY_USER");
+    expect(ekycTask?.status).toBe("OPEN");
+    expect(reported.caseState.status.aadhaarBankStatus).toBe("MAPPER_PENDING");
+    expect(reported.session.currentSmsState).toBe("KS_SMS_TASK_MARKED");
+    expect(reported.outbound.body).toContain("sirf aapki confirmation");
+
+    const rechecked = await service.processInboundSms(message("SIM-NATURAL-003", "haan"));
+    expect(rechecked.caseState.status.aadhaarBankStatus).toBe("MAPPER_ACTIVE");
+    expect(rechecked.caseState.status.eKycStatus).toBe("NOT_DONE");
+    expect(rechecked.caseState.activeFailureIds).toEqual(["PMK-F001"]);
+  });
+
+  it("understands a Hindi payment complaint without a menu", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "hi");
+
+    const result = await service.processInboundSms({
+      ...message("SIM-HINDI-001", "पीएम किसान का पैसा नहीं आया"),
+      languageCode: "hi",
+    });
+    expect(result.parsedIntent).toBe("PAYMENT_NOT_RECEIVED");
+    expect(result.languageCode).toBe("hi");
+    expect(result.outbound.body).toContain("सिंथेटिक");
+    expect(result.outbound.body).not.toMatch(/\b1\s+payment\b/i);
   });
 
   it("does not apply duplicate inbound confirmation twice", async () => {
@@ -230,7 +273,7 @@ describe("TEST-E2E-002 draft-only fallback", () => {
       fixtureId: "SYNTH-PMK-006",
       languageCode: "en",
     });
-    expect(status.outbound.body).toContain("1 blocker");
+    expect(status.outbound.body).toContain("1 action");
     expect(status.outbound.body).not.toContain("payment is CREDITED");
   });
 
@@ -256,7 +299,7 @@ describe("TEST-SMS-REL provider failure", () => {
     });
     await service.initialize();
     const session = await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "en");
-    expect(session.messages).toHaveLength(2);
+    expect(session.messages).toHaveLength(1);
     expect(session.messages.every((item) => item.deliveryState === "FAILED")).toBe(true);
   });
 });

@@ -26,10 +26,12 @@ for (const route of ["/", "/login"] as const) {
 test("TEST-A11Y diagnosed recovery state has no serious violations", async ({ page }) => {
   await loginReviewer(page);
   await startSmsSession(page);
-  const input = page.getByLabel("Synthetic SMS message");
+  const input = page.getByLabel("Type a message");
   await input.fill("PM Kisan ka paisa nahi aaya");
   await page.getByRole("button", { name: "Send synthetic SMS" }).click();
-  await expect(page.getByRole("heading", { name: "2 separate issues found" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "We found 2 things that need action" }),
+  ).toBeVisible({
     timeout: 90_000,
   });
   await expectNoSeriousViolations(page);

@@ -8,10 +8,20 @@ import {
   type DashboardData,
   type FixtureSummary,
   ksApi,
-  loadReviewerAccess,
   type ReviewerAccess,
   storeReviewerAccess,
 } from "../lib/api";
+
+interface ConversationInterpretation {
+  originalText: string;
+  intent: string;
+  intentLabel: string;
+  languageCode: LanguageCode;
+  languageLabel: string;
+  confidence: number;
+  source: string;
+  receivedAt: string;
+}
 
 interface DemoContextValue {
   fixtures: FixtureSummary[];
@@ -19,6 +29,7 @@ interface DemoContextValue {
   dashboard?: DashboardData;
   activeCase?: CaseDetail;
   session?: SmsSession;
+  interpretation?: ConversationInterpretation;
   reviewer?: ReviewerAccess;
   authenticated: boolean;
   loading: boolean;
@@ -57,12 +68,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     location.pathname === "/" ||
     location.pathname === "/about-safety" ||
     location.pathname === "/login";
-  const [reviewer, setReviewer] = useState<ReviewerAccess | undefined>(loadReviewerAccess);
+  const [reviewer, setReviewer] = useState<ReviewerAccess | undefined>();
   const [fixtures, setFixtures] = useState<FixtureSummary[]>([]);
   const cases: CaseSummary[] = [];
   const dashboard: DashboardData | undefined = undefined;
   const [activeCase, setActiveCase] = useState<CaseDetail>();
   const [session, setSession] = useState<SmsSession>();
+  const [interpretation, setInterpretation] = useState<ConversationInterpretation>();
   const [loading, setLoading] = useState(true);
   const [action, setAction] = useState("Loading synthetic demo");
   const [error, setError] = useState("");
@@ -147,6 +159,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         const detailed = await ksApi.case(nextCase.caseId);
         setActiveCase(detailed);
         setSession(nextSession);
+        setInterpretation(undefined);
         return detailed;
       } catch (caught) {
         setActiveCase(undefined);
@@ -205,8 +218,22 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         );
         setSession(response.session);
         setActiveCase(await ksApi.case(response.caseState.caseId));
+        setInterpretation({
+          originalText:
+            response.inbound.safetyResult === "BLOCKED"
+              ? "Sensitive details blocked before processing"
+              : body,
+          intent: response.parsedIntent,
+          intentLabel: intentLabel(response.parsedIntent),
+          languageCode: response.languageCode,
+          languageLabel: languageLabel(response.languageCode),
+          confidence: response.intentConfidence,
+          source: response.aiIntentSource,
+          receivedAt: response.inbound.createdAt,
+        });
       } catch (caught) {
         handleError(caught);
+        throw caught;
       } finally {
         setLoading(false);
         setAction("");
@@ -343,6 +370,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       setReviewer(nextReviewer);
       setActiveCase(undefined);
       setSession(undefined);
+      setInterpretation(undefined);
       return nextReviewer;
     } catch (caught) {
       handleError(caught);
@@ -364,6 +392,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         setReviewer(nextReviewer);
         setActiveCase(undefined);
         setSession(undefined);
+        setInterpretation(undefined);
       } catch (caught) {
         storeReviewerAccess(undefined);
         setReviewer(undefined);
@@ -382,6 +411,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     setReviewer(undefined);
     setActiveCase(undefined);
     setSession(undefined);
+    setInterpretation(undefined);
   }, []);
 
   const value: DemoContextValue = {
@@ -390,6 +420,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     dashboard,
     activeCase,
     session,
+    interpretation,
     reviewer,
     authenticated: Boolean(reviewer),
     loading,
@@ -425,4 +456,35 @@ export function useDemo(): DemoContextValue {
 
 function phoneHashFor(runId: string, fixtureId: string): string {
   return `PHONE-HASH-DEMO-${runId}-${fixtureId.slice(-3)}`;
+}
+
+function intentLabel(intent: string): string {
+  const labels: Record<string, string> = {
+    PAYMENT_NOT_RECEIVED: "Payment not received",
+    INTENT_PAYMENT_STOPPED: "Payment not received",
+    EKYC_HELP: "eKYC help",
+    INTENT_EKYC: "eKYC help",
+    BANK_MAPPING_HELP: "Bank DBT mapping help",
+    INTENT_BANK_MAPPING: "Bank DBT mapping help",
+    LAND_SEEDING_HELP: "Land verification help",
+    INTENT_LAND_SEEDING: "Land verification help",
+    DONE_EKYC: "eKYC step self-reported complete",
+    DONE_BANK: "Bank step self-reported complete",
+    DONE_LAND: "Land step self-reported complete",
+    DONE: "Current step self-reported complete",
+    CHECK: "Recheck requested",
+    STATUS: "Status requested",
+    HELP: "Help requested",
+    STOP: "Stop messages",
+    SENSITIVE_INPUT: "Sensitive details blocked",
+    UNKNOWN: "Needs clarification",
+  };
+  return labels[intent] ?? intent.toLowerCase().replaceAll("_", " ");
+}
+
+function languageLabel(languageCode: LanguageCode): string {
+  if (languageCode === "hi") {
+    return "Hindi";
+  }
+  return languageCode === "hi-Latn" ? "Hinglish / Roman Hindi" : "English";
 }

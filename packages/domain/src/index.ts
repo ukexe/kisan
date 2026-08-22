@@ -332,7 +332,7 @@ export const TASK_STATUSES = [
 ] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-export const LANGUAGES = ["en", "hi-Latn"] as const;
+export const LANGUAGES = ["en", "hi", "hi-Latn"] as const;
 export type LanguageCode = (typeof LANGUAGES)[number];
 
 export interface SyntheticPersona {
@@ -515,7 +515,7 @@ export interface QueryPacket {
 export interface SmsMessage {
   smsMessageId: string;
   smsSessionId: string;
-  provider: "simulator" | "development" | "production-placeholder";
+  provider: "simulator" | "development" | "sinch" | "exotel" | "production-placeholder";
   providerMessageId: string;
   direction: "INBOUND" | "OUTBOUND";
   body: string;

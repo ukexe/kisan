@@ -160,3 +160,29 @@ reviewed deterministic fallback unless an authorized key is added and verified.
 The standalone Codex CLI is installed. A successful authenticated Codex review
 must not be claimed unless a later entry records the command and findings.
 
+## Consumer + live-transport second pass — 2026-08-23
+
+The Cursor coding agent:
+
+- re-audited backend, frontend, tests, deployment and prior transformation plans;
+- researched current Sinch, Twilio, Exotel, MSG91, Plivo, Infobip, Gupshup and
+  TRAI/DLT evidence;
+- corrected the recommendation to Sinch's India Extended Short Code rather than
+  an inbound-only long number;
+- removed hardcoded/prefilled frontend login credentials and browser session
+  restoration;
+- made natural-language intent visible without exposing chain-of-thought;
+- added Hindi-script and contextual task-completion handling;
+- kept self-report and deterministic recheck separate;
+- added a selected Sinch provider adapter, raw-body HMAC verification,
+  timestamp/nonce replay checks, one-phone allowlisting, idempotency and delivery
+  callbacks;
+- added a redacted polling feed and live recovery projection;
+- replaced the duplicate static landing page and legacy global CSS with one
+  responsive React public-service experience and semantic light/dark themes;
+- removed citizen-facing audit/internal IDs and simplified recovery cards;
+- expanded unit/API/browser/accessibility/performance coverage.
+
+No real SMS number/account or OpenAI key was supplied. Therefore neither live
+telecom nor live model execution is claimed by this entry.
+

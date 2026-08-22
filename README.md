@@ -21,9 +21,9 @@ SMS problem
 ```
 
 > **Independent hackathon prototype — not an official government service.**
-> Do not enter Aadhaar, OTP, bank account, real PM-KISAN registration, phone, land,
-> payment or grievance details. Every person, identity, record and payment in this
-> repository is synthetic.
+> Do not send Aadhaar, OTP, PIN, bank password, real PM-KISAN registration, land,
+> payment or grievance details. Every beneficiary, identity, government record and
+> payment in this repository is synthetic.
 
 ## What problem it solves
 
@@ -46,13 +46,14 @@ explains.
 The primary fixture is `SYNTH-PMK-001` / `SYNTH-CASE-001` / `KS-42`.
 
 1. Open `/login` with the documented synthetic reviewer account.
-2. Open `/app` and accept the synthetic-demo disclosure.
+2. Open `/app` and start the synthetic conversation.
 3. Send `PM Kisan ka paisa nahi aaya`.
 4. See two independent blockers: `PMK-F001` eKYC and `PMK-F003` bank DBT/NPCI
    mapper readiness.
 5. Send `DONE`, then `YES`; verify the task is self-reported but eKYC is unchanged.
 6. Send `CHECK` to run the separate mocked eKYC recheck.
-7. Repeat `DONE`, `YES`, `CHECK` for the bank task.
+7. Send `bank wala kar diya`; verify the bank step is only self-reported, then
+   send `CHECK` (or answer `haan` to the explicit recheck prompt).
 8. Run the explicit synthetic payment cycle.
 9. See FTO → sanction → PFMS → bank response → synthetic credit.
 10. Use reviewer mode and `KS-93` for the gated draft-only packet fallback.
@@ -73,14 +74,14 @@ needed during the demo.
 Citizen / judge
       │
       ▼
-SMS simulator ── SmsProvider port
+SMS / web conversation ── SmsProvider port
       │
       ▼
 Cloudflare Worker / Hono API
       │
       ├── Safety gate
       ├── Conversation engine
-      ├── OpenAI structured-output adapter
+      ├── OpenAI structured-output adapter + deterministic fallback
       ├── Deterministic rules engine
       ├── Case + workflow state machines
       ├── Mock PM-KISAN/eKYC/land/bank/PFMS adapters
@@ -118,7 +119,7 @@ All production dependencies use MIT, Apache-2.0, ISC or Unlicense terms. Run
 ```text
 apps/
   api/                 Worker API, service and repositories
-  web/                 Public launch site, product UI and dashboard
+  web/                 Public site, consumer UI and reviewer tools
 packages/
   domain/              Canonical states, failures, actors and events
   api-contract/        Zod request/output contracts
@@ -133,6 +134,7 @@ packages/
   ai-orchestration/    Bounded OpenAI calls and validators
   observability/       Logs, hashes, events and metrics
 research/kisan-sahayak/ Source-of-truth research artifacts
+research/sms-live-integration/ Current India telecom/provider research
 docs/                  Build and AI contribution records
 ```
 
@@ -193,9 +195,9 @@ For local Hyperdrive emulation, set the private local variable documented in
 
 ## OpenAI configuration
 
-OpenAI is used for:
+When configured, OpenAI is used for:
 
-- ambiguous intent and language understanding after deterministic parsing;
+- one structured natural-language intent interpretation;
 - plain-language explanation of deterministic `RecoveryOutput`;
 - extraction from visibly watermarked synthetic documents.
 
@@ -207,26 +209,32 @@ OPENAI_MODEL=gpt-5.6
 OPENAI_TIMEOUT_MS=8000
 ```
 
-If the key is absent, times out, returns invalid JSON, introduces a failure ID or
+STOP/HELP/YES/DONE/CHECK bypass the model. If the key is absent, times out,
+returns invalid JSON, introduces a failure ID or
 claim, or crosses an authority boundary, the application uses reviewed
 deterministic copy. Core workflow state never depends on model output.
 
 ## SMS
 
-The complete demo uses `MockSmsProvider` through the SMS simulator.
+The deployed demo uses `MockSmsProvider` through the SMS simulator.
 
 Also included:
 
 - `DevelopmentSimulatorProvider`;
+- selected `SinchSmsProvider` live adapter;
 - normalized inbound message contract;
 - idempotent provider message IDs;
 - monotonic delivery callbacks;
-- webhook signature verification contract;
-- `ProductionSmsProviderPlaceholder`.
+- HMAC/timestamp/nonce webhook verification;
+- one-phone allowlisting and keyed hashing;
+- redacted live browser feed;
+- an isolated Exotel compatibility scaffold that is not enabled.
 
-No real provider is enabled in this repository. Production messaging in India
-requires a chosen provider, sender/DLT/template review, consent, allowlisting and
-legal/operational approval. See [MOCK_INTEGRATIONS.md](MOCK_INTEGRATIONS.md).
+No real provider is enabled in the deployment. The researched same-thread target
+is a Sinch India Extended Short Code; the documented Sinch India long number is
+inbound-only. Production messaging requires DLT/provider approval, consent,
+allowlisting and operational review. See
+[SMS_LIVE_INTEGRATION.md](SMS_LIVE_INTEGRATION.md).
 
 ## Tests and validation
 
@@ -245,6 +253,8 @@ The test suite covers:
 
 - all six fixtures and all `PMK-F001`–`PMK-F015` rules;
 - Hinglish, commands, sensitive input and delivery monotonicity;
+- Hindi-script input, natural follow-ups and two-segment template budgets;
+- live provider normalization, signatures, replay, allowlist and delivery callbacks;
 - bounded AI structured output and invalid-output fallback;
 - adapter and packet boundaries;
 - canonical SMS recovery;
@@ -281,17 +291,17 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for Hyperdrive setup and
 **REAL**
 
 - application, API, workflow engine, database schema, AI adapter, SMS abstraction,
-  case management, tests and deployment.
+  secured live webhook architecture, case management, tests and deployment.
 
 **SYNTHETIC**
 
 - people, identities, PM-KISAN-like records, installment/payment records,
   evidence and case outcomes.
 
-**MOCKED**
+**MOCKED / CURRENT TRANSPORT**
 
 - PM-KISAN status, eKYC, land, bank/NPCI mapper, PFMS/payment and grievance
-  transport.
+  transport; current SMS transport.
 
 **FUTURE / AUTHORIZED PRODUCTION INTEGRATION**
 
@@ -302,14 +312,15 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for Hyperdrive setup and
 
 - This is not an eligibility or payment authority.
 - No live government or bank integration exists.
-- No production SMS provider is enabled.
+- No Indian SMS number/short code is provisioned; live transport remains disabled.
 - Synthetic evidence upload accepts text, JSON and Markdown; image/PDF OCR is
   intentionally outside this prototype.
 - OpenAI live inference requires a server-side key; deterministic fallback is
   complete without one.
 - The hackathon database was claimed and is currently reachable through
   Hyperdrive. A previously exposed role credential is treated as compromised and
-  must be rotated before final release; see `FINAL_VALIDATION.md`.
+  must be rotated before unrestricted release. The owner deferred the coordinated
+  Neon/Hyperdrive rotation on 2026-08-23; see `FINAL_VALIDATION.md`.
 - Public sources do not provide a complete citizen-facing dictionary for every
   status or a guaranteed reprocessing timeline.
 - Maharashtra land guidance is explicitly pilot-scoped.
@@ -319,6 +330,9 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for Hyperdrive setup and
 
 - [SECURITY.md](SECURITY.md)
 - [HACKATHON_COMPLIANCE.md](HACKATHON_COMPLIANCE.md)
+- [SMS_LIVE_INTEGRATION.md](SMS_LIVE_INTEGRATION.md)
+- [AI_EXPERIENCE.md](AI_EXPERIENCE.md)
+- [UI_REDESIGN.md](UI_REDESIGN.md)
 - [MOCK_INTEGRATIONS.md](MOCK_INTEGRATIONS.md)
 - [docs/AI_BUILD_LOG.md](docs/AI_BUILD_LOG.md)
 

@@ -5,17 +5,18 @@ import { SmsSimulator } from "../components/SmsSimulator";
 import { useDemo } from "../context/DemoContext";
 
 export function CasePage({ mode = "plan" }: { mode?: "plan" | "sms" | "packet" }) {
-  const { caseAlias = "KS-42" } = useParams();
+  const { caseAlias: routeCaseAlias } = useParams();
   const { activeCase, selectCase } = useDemo();
+  const caseAlias = routeCaseAlias ?? activeCase?.caseAlias;
 
   useEffect(() => {
-    if (activeCase?.caseAlias !== caseAlias) {
+    if (caseAlias && activeCase?.caseAlias !== caseAlias) {
       void selectCase(caseAlias).catch(() => undefined);
     }
   }, [activeCase?.caseAlias, caseAlias, selectCase]);
 
   useEffect(() => {
-    if (mode === "packet" && activeCase?.caseAlias === caseAlias) {
+    if (mode === "packet" && caseAlias && activeCase?.caseAlias === caseAlias) {
       window.requestAnimationFrame(() =>
         document.getElementById("packet-panel")?.scrollIntoView({ block: "start" }),
       );
@@ -31,7 +32,7 @@ export function CasePage({ mode = "plan" }: { mode?: "plan" | "sms" | "packet" }
             <h1>Continue the synthetic recovery conversation</h1>
             <p>Use DONE, YES and CHECK as separate steps. No real SMS is sent.</p>
           </div>
-          <Link className="button button--secondary" to={`/case/${caseAlias}`}>
+          <Link className="button button--secondary" to="/recovery">
             Open recovery plan
           </Link>
         </header>

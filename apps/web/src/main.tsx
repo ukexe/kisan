@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { DemoProvider } from "./context/DemoContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import "./styles.css";
 
 const root = document.getElementById("root");
@@ -12,10 +13,12 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
-      <DemoProvider>
-        <App />
-      </DemoProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <DemoProvider>
+          <App />
+        </DemoProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   </StrictMode>,
 );
