@@ -136,3 +136,27 @@ The application supports `OPENAI_API_KEY` server-side. In the no-key build:
 The UI truthfully reports `DETERMINISTIC FALLBACK` unless a validated live model
 response was used.
 
+## Consumer-first transformation — 2026-08-22
+
+An OpenAI-based coding agent in Cursor:
+
+- audited the existing repository and research/planning dossier;
+- implemented signed synthetic reviewer sessions and server-side run isolation;
+- changed diagnosis so the first citizen message causes the synthetic workflow;
+- separated `YES` self-report from `CHECK` mocked recheck;
+- connected accepted AI intent classifications to bounded deterministic routing;
+- prevented OpenAI calls for control commands;
+- reduced persisted freeform SMS input to safe summaries;
+- gated escalation packets and entered the synthetic grievance-ready lifecycle;
+- redesigned the public site and mobile consumer recovery journey;
+- added desktop, Pixel-class, 360px, 375px, 390px and 412px browser coverage;
+- debugged accessibility contrast, mobile navigation and canonical workflow tests.
+
+No `OPENAI_API_KEY` was available in the local or deployed environment during
+this transformation. The application model path remains implemented and tested
+with structured test doubles. The final live deployment therefore uses the
+reviewed deterministic fallback unless an authorized key is added and verified.
+
+The standalone Codex CLI is installed. A successful authenticated Codex review
+must not be claimed unless a later entry records the command and findings.
+

@@ -1,6 +1,6 @@
 # Kisan Sahayak
 
-**PM-KISAN Payment Rescue Desk**
+**SMS-first PM-KISAN Recovery Companion**
 
 [Live project](https://kisan-sahayak.ukexe06.workers.dev/) ·
 [Source code](https://github.com/ukexe/kisan)
@@ -14,7 +14,8 @@ SMS problem
   → synthetic case
   → deterministic dependency diagnosis
   → actor-owned tasks
-  → synthetic evidence
+  → office-ready recovery cards
+  → user self-report
   → mocked status recheck
   → payment-ready/credited demo state or draft query packet
 ```
@@ -44,19 +45,27 @@ explains.
 
 The primary fixture is `SYNTH-PMK-001` / `SYNTH-CASE-001` / `KS-42`.
 
-1. Open `/app` and accept the synthetic-demo disclosure.
-2. Send `PM Kisan ka paisa nahi aaya`.
-3. See two independent blockers: `PMK-F001` eKYC and `PMK-F003` bank DBT/NPCI
+1. Open `/login` with the documented synthetic reviewer account.
+2. Open `/app` and accept the synthetic-demo disclosure.
+3. Send `PM Kisan ka paisa nahi aaya`.
+4. See two independent blockers: `PMK-F001` eKYC and `PMK-F003` bank DBT/NPCI
    mapper readiness.
-4. Send `DONE`, then `YES` for the eKYC task.
-5. Observe a user-attestation event followed by a separate `mockEkyc` update.
-6. Repeat for the bank task and `mockBankMapper`.
-7. Run the explicit synthetic payment cycle.
-8. See FTO → sanction → PFMS → bank response → synthetic credit.
-9. Open `KS-93` to generate a draft-only query packet fallback.
+5. Send `DONE`, then `YES`; verify the task is self-reported but eKYC is unchanged.
+6. Send `CHECK` to run the separate mocked eKYC recheck.
+7. Repeat `DONE`, `YES`, `CHECK` for the bank task.
+8. Run the explicit synthetic payment cycle.
+9. See FTO → sanction → PFMS → bank response → synthetic credit.
+10. Use reviewer mode and `KS-93` for the gated draft-only packet fallback.
 
 No database editing, terminal command, real credential or government website is
 needed during the demo.
+
+### Synthetic reviewer access
+
+- Username: `reviewer@kisansahayak.demo`
+- Password: `KISAN-DEMO-2026`
+- These credentials create an isolated synthetic run and have no government,
+  bank or production identity authority.
 
 ## Architecture
 
@@ -245,13 +254,14 @@ The test suite covers:
 
 ## Deployment
 
-The Worker deployment includes the public explanation website at `/`, the
-prototype at `/app`, dashboard routes, API routes and static assets.
+The Worker deployment includes the public explanation website at `/`, synthetic
+reviewer access at `/login`, the consumer prototype at `/app`, API routes and
+static assets. Internal dashboards are not part of the consumer navigation.
 
 Current Cloudflare deployment:
 
 - [Public project website](https://kisan-sahayak.ukexe06.workers.dev/)
-- [Working prototype](https://kisan-sahayak.ukexe06.workers.dev/app)
+- [Reviewer access](https://kisan-sahayak.ukexe06.workers.dev/login)
 - [Health](https://kisan-sahayak.ukexe06.workers.dev/health)
 
 ```bash
@@ -297,8 +307,9 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for Hyperdrive setup and
   intentionally outside this prototype.
 - OpenAI live inference requires a server-side key; deterministic fallback is
   complete without one.
-- The current hackathon database was provisioned through a 72-hour claimable
-  PostgreSQL handoff and must be claimed or replaced for a durable public demo.
+- The hackathon database was claimed and is currently reachable through
+  Hyperdrive. A previously exposed role credential is treated as compromised and
+  must be rotated before final release; see `FINAL_VALIDATION.md`.
 - Public sources do not provide a complete citizen-facing dictionary for every
   status or a guaranteed reprocessing timeline.
 - Maharashtra land guidance is explicitly pilot-scoped.

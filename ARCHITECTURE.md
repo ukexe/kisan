@@ -14,7 +14,8 @@ The controlling principle is:
 
 ```mermaid
 flowchart TD
-  U[Citizen / judge] --> SMS[SMS simulator]
+  U[Citizen / judge] --> AUTH[Synthetic reviewer access]
+  AUTH --> SMS[SMS simulator]
   U --> WEB[Assisted web workspace]
   SMS --> API[Hono API on Cloudflare Worker]
   WEB --> API
@@ -48,7 +49,7 @@ security headers and immutable caching for fingerprinted assets.
 | Case | Problem, tasks, evidence, messages, timeline | Government authority |
 | Adapters | Mock external behavior behind ports | Live unofficial integrations |
 | Persistence | PostgreSQL records and projections | Business decisions |
-| Presentation | Public story, simulator and dashboard | Business rules |
+| Presentation | Public story, reviewer access, simulator and recovery cards | Business rules |
 
 ## Package map
 
@@ -104,8 +105,9 @@ Separate mock adapter event
   → dependency re-evaluation
 ```
 
-The SMS demo may execute the two events in one user-visible action, but the audit
-ledger always records them separately.
+The SMS demo keeps the two events separate in both the user experience and the
+audit ledger. `YES` records self-report only; `CHECK` triggers the mocked status
+recheck.
 
 ## Deterministic diagnosis
 
@@ -219,8 +221,9 @@ conflict.
 The six canonical fixtures remain immutable seed templates. A browser starts an
 obviously synthetic run-scoped case, PM-KISAN-like record, evidence IDs, task IDs,
 case alias and fixture-specific phone hash. This prevents one visitor's SMS/task
-flow from changing another visitor's case. Dashboard views intentionally remain
-an aggregate operator view over synthetic runs.
+flow from changing another visitor's case. The Worker signs reviewer sessions and
+enforces the run ID on case, task and SMS routes. Aggregate dashboard data is
+internal and absent from the consumer navigation.
 
 ## Observability
 

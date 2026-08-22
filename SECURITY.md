@@ -50,14 +50,21 @@ not the original value.
 - idempotency key on mutations;
 - deterministic error codes and safe messages;
 - same-origin deployment and bounded development CORS;
-- run-scoped anonymous cases and fixture-specific synthetic SMS contacts;
+- signed, four-hour synthetic reviewer sessions;
+- server-enforced run-scoped cases and fixture-specific synthetic SMS contacts;
 - server-secret protection for global seed/reset administration;
 - provider-message deduplication;
 - monotonic delivery status.
 
-The public demo is anonymous because every record is synthetic. A production
-operator dashboard would require authentication and role-based access before any
-real-data program could exist.
+The public project website is open. The mutable prototype uses documented
+synthetic reviewer credentials to create a signed isolated run. This is demo
+isolation, not production identity. A real-data program would still require
+strong authentication and role-based access.
+
+Freeform inbound text is processed transiently and persisted as a safe intent
+summary or fixed command. Blocked input stores only the refusal category. Raw
+names, addresses, village text and unmatched prose are not returned in public
+case projections.
 
 ## Model controls
 
@@ -71,6 +78,9 @@ real-data program could exist.
 - authoritative phrase scan;
 - deterministic fallback;
 - no direct database or workflow mutation tool.
+
+If no OpenAI key is configured, reviewed deterministic fallback copy remains the
+complete supported path and the UI must not imply live model use.
 
 No hidden chain-of-thought is stored or displayed.
 

@@ -9,6 +9,10 @@ NPCI, a bank, CSC, State land authority or grievance platform.
 The disclosure is visible on the public site, application shell, SMS templates,
 status cards, packets and documentation.
 
+The judging surface is consumer-first: the public site explains the PM-KISAN
+problem, and the prototype turns one safe message into actor-owned recovery
+cards. Operator dashboards are not part of the consumer navigation.
+
 ## Government-system boundary
 
 No live government system was accessed during implementation or runtime.
@@ -71,6 +75,10 @@ The build was performed with an OpenAI-based coding agent in Cursor. It
 contributed to research synthesis, architecture, implementation, tests,
 debugging, browser validation, security review and documentation.
 
+The transformation also used an OpenAI-based coding agent to implement signed
+reviewer runs, causal SMS diagnosis, separate `YES` and `CHECK` semantics,
+consumer recovery cards, mobile tests and submission documentation.
+
 A standalone Codex CLI was detected and a read-only release review was attempted,
 but it refused to run because no OpenAI API key was available. This repository
 does **not** claim that separate Codex CLI review succeeded. Before submission to
@@ -100,6 +108,10 @@ The public site and application are designed for one Cloudflare Worker:
 - Hyperdrive PostgreSQL binding.
 
 No Cloudflare token is committed or exposed to client code.
+
+Mutable demo routes require a signed synthetic reviewer session. The public
+credentials are demo-only and create an isolated run; they do not represent a
+government or real beneficiary account.
 
 ## Limitations
 
