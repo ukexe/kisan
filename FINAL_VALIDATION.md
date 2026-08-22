@@ -115,6 +115,8 @@ Validation date: 2026-08-22
 3. Authenticate and run standalone Codex review if specifically required.
 4. Record and link the final demo video.
 5. Upgrade local/CI Node 22 runtime to 22.12 or newer.
+6. Push local commits `f362d8b` and `575fadb` to `origin/main` after explicit
+   authorization; the deployed Worker is newer than the public source branch.
 
 ## Public URL
 
