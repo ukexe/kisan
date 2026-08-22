@@ -101,6 +101,7 @@ Representative deployed screenshots:
 
 - Cloudflare Worker: `kisan-sahayak`;
 - public URL: <https://kisan-sahayak.ukexe06.workers.dev/>;
+- runtime implementation commit: `2330817`;
 - code upload version: `482a3446-d1d7-4a80-943d-87f88ae63895`;
 - current secret-change version: `94fc844c-c98b-4083-b7c9-41ce8871c543`;
 - Worker startup time reported by deploy: 41 ms;
