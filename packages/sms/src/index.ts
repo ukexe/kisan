@@ -101,9 +101,19 @@ export const SMS_TEMPLATE_CATALOG = {
       "KS demo: Case {case} ka {task} done mark kare? YES confirm, NO cancel. Yeh self-report hai, official nahi.",
   },
   KS_SMS_DONE_01: {
-    en: "KS demo: {task} marked done in synthetic case {case}. Next: {next}. Reply STATUS to track or DONE after next task.",
+    en: "KS demo: {task} marked done by you in case {case}. This did not update PM-KISAN. Reply CHECK for the mocked demo recheck.",
     "hi-Latn":
-      "KS demo: Synthetic case {case} me {task} done mark hua. Agla: {next}. Track ke liye STATUS bheje.",
+      "KS demo: Case {case} me {task} aapne done mark kiya. PM-KISAN update nahi hua. Mock recheck ke liye CHECK bheje.",
+  },
+  KS_SMS_RECHECK_01: {
+    en: "KS demo: Mocked recheck complete for {task}. Next: {next}. No live government, bank or identity system was checked.",
+    "hi-Latn":
+      "KS demo: {task} ka mocked recheck poora. Agla: {next}. Koi live sarkari, bank ya identity system check nahi hua.",
+  },
+  KS_SMS_RECHECK_NOT_READY_01: {
+    en: "KS demo: No self-reported task is waiting for recheck. Reply DONE after the current offline action or STATUS to track.",
+    "hi-Latn":
+      "KS demo: Recheck ke liye self-reported task nahi hai. Offline action ke baad DONE ya track ke liye STATUS bheje.",
   },
   KS_SMS_STATUS_01: {
     en: "KS demo {case}: {count} blocker(s). Current: {current}. Next: {next}. Reply DONE after the offline task. Not official.",
@@ -148,6 +158,7 @@ export type SmsCommand =
   | "YES"
   | "NO"
   | "DONE"
+  | "CHECK"
   | "STATUS"
   | "OPTION_1"
   | "OPTION_2"
@@ -198,6 +209,9 @@ const commandAliases: Record<string, SmsCommand> = {
   DONE: "DONE",
   HO_GAYA: "DONE",
   COMPLETE: "DONE",
+  CHECK: "CHECK",
+  RECHECK: "CHECK",
+  DOBARA: "CHECK",
   STATUS: "STATUS",
   TRACK: "STATUS",
   ONE: "OPTION_1",
@@ -374,7 +388,7 @@ export interface SmsResolution {
   variables: Record<string, string>;
   eventType: RegisteredEvent;
   pendingTaskId?: string;
-  caseAction?: "MARK_PENDING_TASK_DONE" | "GENERATE_PACKET";
+  caseAction?: "MARK_PENDING_TASK_DONE" | "APPLY_PENDING_TASK_RECHECK" | "GENERATE_PACKET";
   unknownCommandCount: number;
 }
 
@@ -511,14 +525,12 @@ export function resolveSmsCommand(
   if (session.currentSmsState === "KS_SMS_AWAITING_CONFIRMATION") {
     if (parsed.command === "YES" && session.pendingTaskId) {
       const pendingTask = caseState.tasks.find((task) => task.taskId === session.pendingTaskId);
-      const nextTask = nextTaskAfter(caseState, session.pendingTaskId);
       return {
         nextState: "KS_SMS_TASK_MARKED",
         templateId: "KS_SMS_DONE_01",
         variables: {
           task: pendingTask?.title.slice(0, 38) ?? "task",
           case: caseState.caseAlias,
-          next: nextTask?.title.slice(0, 38) ?? "synthetic recheck",
         },
         eventType: "SMS_CONFIRMATION_RECEIVED",
         pendingTaskId: session.pendingTaskId,
@@ -535,6 +547,32 @@ export function resolveSmsCommand(
         unknownCommandCount: 0,
       };
     }
+  }
+
+  if (parsed.command === "CHECK") {
+    if (session.currentSmsState !== "KS_SMS_TASK_MARKED" || !session.pendingTaskId) {
+      return {
+        nextState: "KS_SMS_AWAITING_INTENT",
+        templateId: "KS_SMS_RECHECK_NOT_READY_01",
+        variables: {},
+        eventType: "SMS_COMMAND_PARSED",
+        unknownCommandCount: 0,
+      };
+    }
+    const pendingTask = caseState.tasks.find((task) => task.taskId === session.pendingTaskId);
+    const nextTask = nextTaskAfter(caseState, session.pendingTaskId);
+    return {
+      nextState: "KS_SMS_AWAITING_INTENT",
+      templateId: "KS_SMS_RECHECK_01",
+      variables: {
+        task: pendingTask?.title.slice(0, 38) ?? "task",
+        next: nextTask?.title.slice(0, 38) ?? "check the recovery plan",
+      },
+      eventType: "SMS_COMMAND_PARSED",
+      pendingTaskId: session.pendingTaskId,
+      caseAction: "APPLY_PENDING_TASK_RECHECK",
+      unknownCommandCount: 0,
+    };
   }
 
   if (parsed.command === "DONE") {

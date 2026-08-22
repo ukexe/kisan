@@ -60,6 +60,7 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
     loading,
   } = useDemo();
   const [copied, setCopied] = useState(false);
+  const [pendingConfirmation, setPendingConfirmation] = useState<string>();
 
   if (!activeCase) {
     return (
@@ -96,6 +97,13 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
   const readyToAdvance =
     activeCase.activeFailureIds.length === 0 &&
     activeCase.currentPmkState === "PMK_LIFECYCLE_PREREQUISITES_VERIFIED";
+  const packetReady =
+    activeCase.activeFailureIds.some((failureId) =>
+      ["PMK-F008", "PMK-F009", "PMK-F011", "PMK-F012", "PMK-F014", "PMK-F015"].includes(failureId),
+    ) ||
+    (activeCase.activeFailureIds.length > 0 &&
+      activeCase.tasks.length > 0 &&
+      activeCase.tasks.every((task) => !["OPEN", "IN_PROGRESS"].includes(task.status)));
 
   const readEvidence = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -264,7 +272,7 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
               <div className="diagnosis-card__number">{index + 1}</div>
               <div className="diagnosis-card__content">
                 <header>
-                  <span>{output.failureId}</span>
+                  <span>Issue {index + 1}</span>
                   <h3>{output.blockerLabel}</h3>
                 </header>
                 <p>{output.whatThisMeans}</p>
@@ -376,21 +384,57 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
                     <strong>What to ask</strong>
                     <p>“{task.whatToAsk}”</p>
                   </div>
+                  <div>
+                    <strong>What happens next</strong>
+                    <p>{task.expectedNext}</p>
+                  </div>
+                  <div>
+                    <strong>Do not share here</strong>
+                    <p>Aadhaar, OTP, PIN, password or bank account details.</p>
+                  </div>
                 </div>
                 <footer>
-                  {task.status === "OPEN" && (
-                    <ActionButton onClick={() => void markTaskDone(task.taskId)} disabled={loading}>
-                      <ClipboardCheck size={16} />
-                      Mark done by me
-                    </ActionButton>
-                  )}
+                  {task.status === "OPEN" &&
+                    (pendingConfirmation === task.taskId ? (
+                      <fieldset className="task-confirmation">
+                        <legend className="sr-only">Confirm self-report</legend>
+                        <p>
+                          Record this as completed by you? This does not update PM-KISAN or any
+                          official system.
+                        </p>
+                        <ActionButton
+                          onClick={() => {
+                            setPendingConfirmation(undefined);
+                            void markTaskDone(task.taskId);
+                          }}
+                          disabled={loading}
+                        >
+                          <ClipboardCheck size={16} />
+                          Yes, record my action
+                        </ActionButton>
+                        <ActionButton
+                          variant="ghost"
+                          onClick={() => setPendingConfirmation(undefined)}
+                          disabled={loading}
+                        >
+                          Cancel
+                        </ActionButton>
+                      </fieldset>
+                    ) : (
+                      <ActionButton
+                        onClick={() => setPendingConfirmation(task.taskId)}
+                        disabled={loading}
+                      >
+                        <ClipboardCheck size={16} />I did this
+                      </ActionButton>
+                    ))}
                   {task.status === "MARKED_DONE_BY_USER" && adapterId && (
                     <ActionButton
                       onClick={() => void applyMockTask(task.taskId, adapterId)}
                       disabled={loading}
                     >
                       <RefreshCcw size={16} />
-                      Run mocked status recheck
+                      CHECK mocked status
                     </ActionButton>
                   )}
                   {task.status === "CLOSED" && (
@@ -476,7 +520,7 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
           </div>
         </div>
 
-        <div className="packet-panel">
+        <div className="packet-panel" id="packet-panel">
           <header className="card-header">
             <div>
               <span className="eyebrow">Escalation</span>
@@ -485,15 +529,25 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
             <FileText size={22} aria-hidden="true" />
           </header>
           {!activeCase.packet ? (
-            <>
-              <p>
-                Package the synthetic timeline, tasks, evidence and unresolved blockers for user
-                review. Nothing is submitted.
-              </p>
-              <ActionButton onClick={() => void generatePacket()} disabled={loading}>
-                Generate synthetic draft
-              </ActionButton>
-            </>
+            packetReady ? (
+              <>
+                <p>
+                  This unresolved synthetic case is ready for a factual draft packet. Review it
+                  before using any official channel. Nothing is submitted.
+                </p>
+                <ActionButton onClick={() => void generatePacket()} disabled={loading}>
+                  Generate synthetic draft
+                </ActionButton>
+              </>
+            ) : (
+              <div className="packet-not-ready">
+                <strong>Escalation is not ready yet</strong>
+                <p>
+                  Complete the current recovery actions and run the mocked recheck first. A packet
+                  appears only if the synthetic case remains unresolved.
+                </p>
+              </div>
+            )
           ) : (
             <div className="packet-preview">
               <div className="packet-preview__watermark">{activeCase.packet.packetLabel}</div>

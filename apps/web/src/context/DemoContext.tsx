@@ -1,13 +1,5 @@
 import type { LanguageCode, SmsSession } from "@ks/domain";
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   ApiClientError,
@@ -16,6 +8,9 @@ import {
   type DashboardData,
   type FixtureSummary,
   ksApi,
+  loadReviewerAccess,
+  type ReviewerAccess,
+  storeReviewerAccess,
 } from "../lib/api";
 
 interface DemoContextValue {
@@ -24,10 +19,16 @@ interface DemoContextValue {
   dashboard?: DashboardData;
   activeCase?: CaseDetail;
   session?: SmsSession;
+  reviewer?: ReviewerAccess;
+  authenticated: boolean;
   loading: boolean;
   action: string;
   error: string;
-  initializeDemo: (fixtureId?: string, languageCode?: LanguageCode) => Promise<CaseDetail>;
+  initializeDemo: (
+    fixtureId?: string,
+    languageCode?: LanguageCode,
+    runIdOverride?: string,
+  ) => Promise<CaseDetail>;
   selectCase: (caseIdOrAlias: string) => Promise<CaseDetail>;
   sendMessage: (body: string) => Promise<void>;
   markTaskDone: (taskId: string) => Promise<void>;
@@ -41,20 +42,25 @@ interface DemoContextValue {
   ) => Promise<void>;
   restartConversation: () => Promise<void>;
   switchLanguage: (languageCode: LanguageCode) => Promise<void>;
-  resetDemo: () => Promise<void>;
+  resetDemo: () => Promise<ReviewerAccess>;
   refresh: () => Promise<void>;
   clearError: () => void;
+  login: (username: string, password: string) => Promise<void>;
+  logout: () => void;
 }
 
 const DemoContext = createContext<DemoContextValue | undefined>(undefined);
 
 export function DemoProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
-  const publicRoute = location.pathname === "/" || location.pathname === "/about-safety";
-  const [demoRunId, setDemoRunId] = useState(getDemoRunId);
+  const publicRoute =
+    location.pathname === "/" ||
+    location.pathname === "/about-safety" ||
+    location.pathname === "/login";
+  const [reviewer, setReviewer] = useState<ReviewerAccess | undefined>(loadReviewerAccess);
   const [fixtures, setFixtures] = useState<FixtureSummary[]>([]);
-  const [cases, setCases] = useState<CaseSummary[]>([]);
-  const [dashboard, setDashboard] = useState<DashboardData>();
+  const cases: CaseSummary[] = [];
+  const dashboard: DashboardData | undefined = undefined;
   const [activeCase, setActiveCase] = useState<CaseDetail>();
   const [session, setSession] = useState<SmsSession>();
   const [loading, setLoading] = useState(true);
@@ -71,16 +77,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     setError(message);
   }, []);
 
-  const refreshLists = useCallback(async () => {
-    const [nextCases, nextDashboard] = await Promise.all([ksApi.cases(), ksApi.dashboard()]);
-    setCases(nextCases);
-    setDashboard(nextDashboard);
-  }, []);
-
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      await refreshLists();
       if (activeCase) {
         setActiveCase(await ksApi.case(activeCase.caseId));
       }
@@ -93,10 +92,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       setAction("");
     }
-  }, [activeCase, handleError, refreshLists, session]);
+  }, [activeCase, handleError, session]);
 
   useEffect(() => {
-    if (publicRoute) {
+    if (publicRoute || !reviewer) {
       setLoading(false);
       setAction("");
       return;
@@ -104,15 +103,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     const bootstrap = async () => {
       try {
-        const [nextFixtures, nextCases, nextDashboard] = await Promise.all([
-          ksApi.fixtures(),
-          ksApi.cases(),
-          ksApi.dashboard(),
-        ]);
+        const nextFixtures = await ksApi.fixtures();
         if (!cancelled) {
           setFixtures(nextFixtures);
-          setCases(nextCases);
-          setDashboard(nextDashboard);
         }
       } catch (caught) {
         if (!cancelled) {
@@ -129,26 +122,35 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [handleError, publicRoute]);
+  }, [handleError, publicRoute, reviewer]);
 
   const initializeDemo = useCallback(
-    async (fixtureId = "SYNTH-PMK-001", languageCode: LanguageCode = "hi-Latn") => {
+    async (
+      fixtureId = "SYNTH-PMK-001",
+      languageCode: LanguageCode = "hi-Latn",
+      runIdOverride?: string,
+    ) => {
       setLoading(true);
       setAction("Preparing synthetic case and SMS simulator");
       setError("");
       try {
-        const nextCase = await ksApi.createCase(fixtureId, languageCode, demoRunId);
+        if (!reviewer) {
+          throw new Error("Sign in with the synthetic reviewer account first.");
+        }
+        const runId = runIdOverride ?? reviewer.runId;
+        const nextCase = await ksApi.createCase(fixtureId, languageCode, runId);
         const nextSession = await ksApi.createSmsSession(
           nextCase.caseId,
-          phoneHashFor(demoRunId, fixtureId),
+          phoneHashFor(runId, fixtureId),
           languageCode,
         );
         const detailed = await ksApi.case(nextCase.caseId);
         setActiveCase(detailed);
         setSession(nextSession);
-        await refreshLists();
         return detailed;
       } catch (caught) {
+        setActiveCase(undefined);
+        setSession(undefined);
         handleError(caught);
         throw caught;
       } finally {
@@ -156,7 +158,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         setAction("");
       }
     },
-    [demoRunId, handleError, refreshLists],
+    [handleError, reviewer],
   );
 
   const selectCase = useCallback(
@@ -165,15 +167,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       setAction("Loading synthetic case");
       setError("");
       try {
-        const initial = await ksApi.case(caseIdOrAlias);
-        if (initial.diagnosis.length === 0) {
-          await ksApi.prepareCase(initial.caseId);
-        }
-        const detailed = await ksApi.case(initial.caseId);
+        const detailed = await ksApi.case(caseIdOrAlias);
         setActiveCase(detailed);
         setSession(await ksApi.smsSessionForCase(detailed.caseId));
         return detailed;
       } catch (caught) {
+        setActiveCase(undefined);
+        setSession(undefined);
         handleError(caught);
         throw caught;
       } finally {
@@ -200,12 +200,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           body,
           currentCase?.fixtureId ?? "SYNTH-PMK-001",
           currentSession?.phoneHash ??
-            phoneHashFor(demoRunId, currentCase?.fixtureId ?? "SYNTH-PMK-001"),
+            phoneHashFor(reviewer?.runId ?? "", currentCase?.fixtureId ?? "SYNTH-PMK-001"),
           currentSession?.languageCode ?? "hi-Latn",
         );
         setSession(response.session);
         setActiveCase(await ksApi.case(response.caseState.caseId));
-        await refreshLists();
       } catch (caught) {
         handleError(caught);
       } finally {
@@ -213,7 +212,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         setAction("");
       }
     },
-    [activeCase, demoRunId, handleError, initializeDemo, refreshLists, session],
+    [activeCase, handleError, initializeDemo, reviewer?.runId, session],
   );
 
   const applyCaseMutation = useCallback(
@@ -228,7 +227,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         await mutation(activeCase.caseId);
         setActiveCase(await ksApi.case(activeCase.caseId));
         setSession(await ksApi.smsSessionForCase(activeCase.caseId));
-        await refreshLists();
       } catch (caught) {
         handleError(caught);
       } finally {
@@ -236,7 +234,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         setAction("");
       }
     },
-    [activeCase, handleError, refreshLists],
+    [activeCase, handleError],
   );
 
   const markTaskDone = useCallback(
@@ -250,7 +248,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       try {
         await ksApi.markTaskDone(taskId);
         setActiveCase(await ksApi.case(activeCase.caseId));
-        await refreshLists();
       } catch (caught) {
         handleError(caught);
       } finally {
@@ -258,7 +255,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         setAction("");
       }
     },
-    [activeCase, handleError, refreshLists],
+    [activeCase, handleError],
   );
 
   const applyMockTask = useCallback(
@@ -341,67 +338,79 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     setAction("Starting a fresh isolated synthetic run");
     setError("");
     try {
-      const nextRunId = createDemoRunId();
-      window.localStorage.setItem("ks-synthetic-demo-run", nextRunId);
-      setDemoRunId(nextRunId);
+      const nextReviewer = await ksApi.resetReviewerRun();
+      storeReviewerAccess(nextReviewer);
+      setReviewer(nextReviewer);
       setActiveCase(undefined);
       setSession(undefined);
-      await refreshLists();
+      return nextReviewer;
     } catch (caught) {
       handleError(caught);
     } finally {
       setLoading(false);
       setAction("");
     }
-  }, [handleError, refreshLists]);
+    throw new Error("The synthetic reviewer run could not be reset.");
+  }, [handleError]);
 
-  const value = useMemo<DemoContextValue>(
-    () => ({
-      fixtures,
-      cases,
-      dashboard,
-      activeCase,
-      session,
-      loading,
-      action,
-      error,
-      initializeDemo,
-      selectCase,
-      sendMessage,
-      markTaskDone,
-      applyMockTask,
-      advancePayment,
-      generatePacket,
-      uploadEvidence,
-      restartConversation,
-      switchLanguage,
-      resetDemo,
-      refresh,
-      clearError: () => setError(""),
-    }),
-    [
-      action,
-      activeCase,
-      advancePayment,
-      applyMockTask,
-      cases,
-      dashboard,
-      error,
-      fixtures,
-      generatePacket,
-      initializeDemo,
-      loading,
-      markTaskDone,
-      refresh,
-      resetDemo,
-      restartConversation,
-      selectCase,
-      sendMessage,
-      session,
-      switchLanguage,
-      uploadEvidence,
-    ],
+  const login = useCallback(
+    async (username: string, password: string) => {
+      setLoading(true);
+      setAction("Opening a fresh synthetic reviewer session");
+      setError("");
+      try {
+        const nextReviewer = await ksApi.login(username, password);
+        storeReviewerAccess(nextReviewer);
+        setReviewer(nextReviewer);
+        setActiveCase(undefined);
+        setSession(undefined);
+      } catch (caught) {
+        storeReviewerAccess(undefined);
+        setReviewer(undefined);
+        handleError(caught);
+        throw caught;
+      } finally {
+        setLoading(false);
+        setAction("");
+      }
+    },
+    [handleError],
   );
+
+  const logout = useCallback(() => {
+    storeReviewerAccess(undefined);
+    setReviewer(undefined);
+    setActiveCase(undefined);
+    setSession(undefined);
+  }, []);
+
+  const value: DemoContextValue = {
+    fixtures,
+    cases,
+    dashboard,
+    activeCase,
+    session,
+    reviewer,
+    authenticated: Boolean(reviewer),
+    loading,
+    action,
+    error,
+    initializeDemo,
+    selectCase,
+    sendMessage,
+    markTaskDone,
+    applyMockTask,
+    advancePayment,
+    generatePacket,
+    uploadEvidence,
+    restartConversation,
+    switchLanguage,
+    resetDemo,
+    refresh,
+    login,
+    logout,
+    clearError: () => setError(""),
+  };
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }
@@ -412,21 +421,6 @@ export function useDemo(): DemoContextValue {
     throw new Error("useDemo must be used inside DemoProvider.");
   }
   return context;
-}
-
-function getDemoRunId(): string {
-  const key = "ks-synthetic-demo-run";
-  const existing = window.localStorage.getItem(key);
-  if (existing && /^[A-Z0-9]{16}$/.test(existing)) {
-    return existing;
-  }
-  const created = createDemoRunId();
-  window.localStorage.setItem(key, created);
-  return created;
-}
-
-function createDemoRunId(): string {
-  return crypto.randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase();
 }
 
 function phoneHashFor(runId: string, fixtureId: string): string {

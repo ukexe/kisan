@@ -41,6 +41,10 @@ describe("TEST-SAFETY input firewall", () => {
     expect(
       validateGeneratedCopy("Your payment will definitely arrive tomorrow.").safetyResult,
     ).toBe("BLOCKED");
+    expect(validateGeneratedCopy("You are eligible and we completed your eKYC.").safetyResult).toBe(
+      "BLOCKED",
+    );
+    expect(validateGeneratedCopy("Your grievance was filed.").safetyResult).toBe("BLOCKED");
   });
 
   it("requires a visible synthetic document declaration", () => {

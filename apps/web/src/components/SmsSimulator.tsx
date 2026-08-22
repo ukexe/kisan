@@ -15,7 +15,13 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useDemo } from "../context/DemoContext";
 import { ActionButton, LabelChip } from "./Shared";
 
-const suggestedMessages = ["PM Kisan ka paisa nahi aaya", "STATUS", "DONE", "HELP"] as const;
+const suggestedMessages = [
+  "PM Kisan ka paisa nahi aaya",
+  "DONE",
+  "YES",
+  "CHECK",
+  "STATUS",
+] as const;
 
 export function SmsSimulator({ className = "" }: { className?: string }) {
   const {
@@ -161,6 +167,7 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
       </div>
 
       <div className="sms-quick-actions">
+        <span>Fill message:</span>
         {suggestedMessages.map((suggestion) => (
           <button
             type="button"
@@ -174,6 +181,19 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
       </div>
 
       <footer className="sms-simulator__footer">
+        {session && (
+          <span className="sms-state">
+            {session.currentSmsState === "KS_SMS_AWAITING_CONFIRMATION"
+              ? "Waiting for YES or NO"
+              : session.currentSmsState === "KS_SMS_TASK_MARKED"
+                ? "Self-reported - reply CHECK"
+                : session.currentSmsState === "KS_SMS_STOPPED"
+                  ? "Messages stopped"
+                  : session.currentSmsState === "KS_SMS_EXPIRED"
+                    ? "Session expired"
+                    : "Ready for a message"}
+          </span>
+        )}
         <div className="language-toggle">
           {(["en", "hi-Latn"] as LanguageCode[]).map((language) => (
             <button

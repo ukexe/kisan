@@ -1,13 +1,21 @@
 name: Kisan Sahayak CI
 
+permissions:
+  contents: read
+
 on:
   pull_request:
   push:
     branches: [main]
 
+concurrency:
+  group: kisan-sahayak-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:17
@@ -48,6 +56,7 @@ jobs:
       - run: pnpm db:migrate
       - run: pnpm db:seed
       - run: pnpm check
+      - run: pnpm audit --prod
 
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e

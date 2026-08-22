@@ -16,6 +16,47 @@ export interface ApiEnvelope<T> {
   };
 }
 
+export interface ReviewerAccess {
+  token: string;
+  runId: string;
+  expiresAt: string;
+  username: string;
+  role: "SYNTHETIC_REVIEWER";
+}
+
+const REVIEWER_SESSION_KEY = "ks-reviewer-session";
+
+export function loadReviewerAccess(): ReviewerAccess | undefined {
+  try {
+    const raw = window.sessionStorage.getItem(REVIEWER_SESSION_KEY);
+    if (!raw) {
+      return undefined;
+    }
+    const value = JSON.parse(raw) as Partial<ReviewerAccess>;
+    return typeof value.token === "string" &&
+      typeof value.runId === "string" &&
+      typeof value.expiresAt === "string" &&
+      typeof value.username === "string" &&
+      value.role === "SYNTHETIC_REVIEWER"
+      ? (value as ReviewerAccess)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function storeReviewerAccess(access: ReviewerAccess | undefined): void {
+  try {
+    if (access) {
+      window.sessionStorage.setItem(REVIEWER_SESSION_KEY, JSON.stringify(access));
+    } else {
+      window.sessionStorage.removeItem(REVIEWER_SESSION_KEY);
+    }
+  } catch {
+    // Restricted browser storage leaves the user on the access screen.
+  }
+}
+
 export interface FixtureSummary {
   fixtureId: string;
   caseSeed: string;
@@ -90,7 +131,12 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   let networkError: Error | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      response = await fetch(path, init);
+      const headers = new Headers(init?.headers);
+      const reviewer = loadReviewerAccess();
+      if (reviewer?.token && !headers.has("Authorization")) {
+        headers.set("Authorization", `Bearer ${reviewer.token}`);
+      }
+      response = await fetch(path, { ...init, headers });
       if (response.ok || response.status < 500 || attempt === 1) {
         break;
       }
@@ -155,6 +201,27 @@ function mutation(
 }
 
 export const ksApi = {
+  async login(username: string, password: string): Promise<ReviewerAccess> {
+    return api<ReviewerAccess>("/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+  },
+
+  async reviewerSession(): Promise<{
+    authenticated: true;
+    runId: string;
+    expiresAt: string;
+    role: "KS_REVIEWER";
+  }> {
+    return api("/v1/auth/session");
+  },
+
+  async resetReviewerRun(): Promise<ReviewerAccess> {
+    return api("/v1/auth/reset-run", mutation({ requestLabel: "SYNTHETIC" }, "SYNTHETIC"));
+  },
+
   async fixtures(): Promise<FixtureSummary[]> {
     return (await api<{ fixtures: FixtureSummary[] }>("/v1/demo-fixtures")).fixtures;
   },

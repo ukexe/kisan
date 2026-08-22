@@ -24,6 +24,8 @@
     "KS_FIXTURE_SET": "2026-08-18.v1",
     "KS_REQUIRE_DISCLOSURE": "true",
     "KS_PACKET_FILING_ENABLED": "false",
+    "KS_REVIEWER_USERNAME": "reviewer@kisansahayak.demo",
+    "KS_REVIEWER_PASSWORD": "KISAN-DEMO-2026",
     "OPENAI_MODEL": "gpt-5.6",
     "OPENAI_TIMEOUT_MS": "8000",
     "CORS_ORIGINS": "http://localhost:5173,http://localhost:8787"

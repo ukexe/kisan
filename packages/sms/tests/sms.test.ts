@@ -16,6 +16,8 @@ describe("TEST-SMS deterministic parser", () => {
     ["haan", "YES"],
     ["nahi", "NO"],
     ["done", "DONE"],
+    ["check", "CHECK"],
+    ["recheck", "CHECK"],
     ["status", "STATUS"],
     ["1", "OPTION_1"],
   ])("normalizes %s to %s", (input, expected) => {

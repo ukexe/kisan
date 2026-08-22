@@ -99,7 +99,14 @@ describe("TEST-RULE coverage for PMK-F001 through PMK-F015", () => {
   it("builds a text-equivalent dependency graph", () => {
     const fixture = fixtureAt(0);
     const graph = buildDependencyGraph(fixture.flags);
-    expect(graph.map((node) => node.id)).toEqual(["LAND", "EKYC", "BANK_DBT", "PAYMENT", "CREDIT"]);
+    expect(graph.map((node) => node.id)).toEqual([
+      "LAND",
+      "EKYC",
+      "BANK_DBT",
+      "OFFICIAL_REVIEW",
+      "PAYMENT",
+      "CREDIT",
+    ]);
     expect(graph.find((node) => node.id === "LAND")?.status).toBe("VERIFIED");
     expect(graph.find((node) => node.id === "EKYC")?.status).toBe("BLOCKED");
     expect(graph.find((node) => node.id === "BANK_DBT")?.status).toBe("BLOCKED");
@@ -110,5 +117,12 @@ describe("TEST-RULE coverage for PMK-F001 through PMK-F015", () => {
     const bank = graph.find((node) => node.id === "BANK_DBT");
     expect(bank?.status).toBe("BLOCKED");
     expect(bank?.failureId).toBe("PMK-F005");
+  });
+
+  it("keeps physical verification visible in the consumer dependency view", () => {
+    const graph = buildDependencyGraph(fixtureAt(3).flags);
+    const review = graph.find((node) => node.id === "OFFICIAL_REVIEW");
+    expect(review?.status).toBe("BLOCKED");
+    expect(review?.failureId).toBe("PMK-F007");
   });
 });

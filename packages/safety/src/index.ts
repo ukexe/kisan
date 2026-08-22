@@ -95,11 +95,12 @@ const forbiddenCopyMatchers: ReadonlyArray<{
   {
     category: "OFFICIAL_IMPERSONATION_COPY",
     pattern:
-      /\b(?:we checked (?:pm[\s-]?kisan|your official)|we filed|official pm[\s-]?kisan service|government approved)\b/i,
+      /\b(?:we checked (?:pm[\s-]?kisan|your official)|we filed|grievance (?:was )?filed|official pm[\s-]?kisan service|government approved|we completed (?:your )?e[\s-]?kyc|you are (?:in)?eligible)\b|(?<!never )(?<!do not )(?<!don't )\b(?:send|share|enter) (?:your )?(?:aadhaar|otp|bank account)\b/i,
   },
   {
     category: "PAYMENT_GUARANTEE_COPY",
-    pattern: /\b(?:your payment will (?:definitely )?(?:arrive|come)|guaranteed payment)\b/i,
+    pattern:
+      /\b(?:your payment will (?:definitely )?(?:arrive|come)|payment (?:is )?guaranteed|guaranteed payment|you will receive (?:the )?payment)\b/i,
   },
 ];
 

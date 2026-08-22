@@ -1,151 +1,159 @@
-import { humanizeState } from "@ks/domain";
 import {
-  ArrowDown,
-  ArrowRight,
   Check,
   CircleDot,
   FlaskConical,
-  LockKeyhole,
   MessageSquareText,
   Route,
-  Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DependencyGraph } from "../components/DependencyGraph";
-import { ActionButton, EmptyState, LabelChip } from "../components/Shared";
+import { LabelChip } from "../components/Shared";
 import { SmsSimulator } from "../components/SmsSimulator";
 import { useDemo } from "../context/DemoContext";
 
 export function AppHome() {
-  const { fixtures, activeCase, initializeDemo, loading } = useDemo();
+  const { activeCase } = useDemo();
+  const diagnosed = Boolean(activeCase?.diagnosis.length);
+  const journeyStarted = Boolean(activeCase?.tasks.length || activeCase?.diagnosis.length);
+  const prerequisitesClear =
+    journeyStarted && activeCase?.activeFailureIds.length === 0 && !activeCase.packet;
+  const currentTask = activeCase?.tasks.find((task) => task.status === "OPEN");
 
   return (
-    <div className="app-home">
-      <header className="page-intro">
+    <div className="app-home app-home--consumer">
+      <header className="consumer-hero">
         <div>
-          <span className="eyebrow">Canonical recovery journey</span>
-          <h1>Send one message. See what blocks the payment.</h1>
+          <LabelChip tone="synthetic">INDEPENDENT SYNTHETIC DEMO</LabelChip>
+          <span className="eyebrow">PM-KISAN missing installment</span>
+          <h1>Tell us the problem. Leave with the next safe action.</h1>
           <p>
-            Select a synthetic citizen context, then message the simulator in English, Roman Hindi
-            or Hinglish. No real identity is requested.
+            PM-KISAN provides eligible farmer families Rs. 6,000 a year in three Rs. 2,000
+            installments. This prototype shows how a missing installment can become a simple
+            recovery plan without using real government or personal data.
           </p>
         </div>
-        <div className="journey-pills">
+        <div className="consumer-hero__promise">
           <span>
-            <MessageSquareText size={14} /> SMS
+            <MessageSquareText size={17} /> One message
           </span>
-          <ArrowRight size={14} />
           <span>
-            <Sparkles size={14} /> Understand
+            <Route size={17} /> Clear recovery cards
           </span>
-          <ArrowRight size={14} />
           <span>
-            <Route size={14} /> Recover
+            <ShieldCheck size={17} /> No real identifiers
           </span>
         </div>
       </header>
 
-      <section className="fixture-picker" aria-labelledby="fixture-picker-title">
-        <header>
-          <div>
-            <span className="eyebrow">Synthetic citizen context</span>
-            <h2 id="fixture-picker-title">Choose a deterministic demo case</h2>
-          </div>
-          <small>Use synthetic identities only</small>
-        </header>
-        <div className="fixture-picker__rail">
-          {fixtures.map((fixture, index) => (
-            <button
-              type="button"
-              key={fixture.fixtureId}
-              className={activeCase?.fixtureId === fixture.fixtureId ? "is-active" : ""}
-              onClick={() => void initializeDemo(fixture.fixtureId, fixture.languageCode)}
-              disabled={loading}
-            >
-              <span className="fixture-picker__index">{String(index + 1).padStart(2, "0")}</span>
-              <span>
-                <small>
-                  {fixture.caseAlias} · {fixture.failureIds.join(" + ")}
-                </small>
-                <strong>{fixture.title}</strong>
-                <em>{fixture.summary}</em>
-              </span>
-              {activeCase?.fixtureId === fixture.fixtureId ? (
-                <Check size={17} />
-              ) : (
-                <ArrowRight size={17} />
-              )}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <div className="demo-stage">
-        <SmsSimulator />
-        <section className="live-recovery" aria-labelledby="live-recovery-title">
-          <header className="live-recovery__header">
+      <div className="consumer-stage">
+        <SmsSimulator className="sms-simulator--primary" />
+        <section className="recovery-reveal" aria-labelledby="recovery-reveal-title">
+          <header className="card-header">
             <div>
-              <span className="eyebrow">Backend-owned live state</span>
-              <h2 id="live-recovery-title">Recovery workspace</h2>
+              <span className="eyebrow">Your recovery plan</span>
+              <h2 id="recovery-reveal-title">
+                {prerequisitesClear
+                  ? "Visible prerequisites are clear"
+                  : diagnosed
+                    ? activeCase?.diagnosis.length === 1
+                      ? "1 issue found"
+                      : `${activeCase?.diagnosis.length} separate issues found`
+                    : "Start with one message"}
+              </h2>
             </div>
-            <LabelChip tone="mocked">MOCKED STATUS</LabelChip>
+            <LabelChip tone={diagnosed ? "warning" : "neutral"}>
+              {diagnosed ? "ACTION PLAN READY" : "WAITING FOR MESSAGE"}
+            </LabelChip>
           </header>
-          {!activeCase ? (
-            <EmptyState
-              title="Start the simulator"
-              description="Accept the disclosure and send “PM Kisan ka paisa nahi aaya” to run intent → status → diagnosis → tasks."
-              action={
-                <ActionButton onClick={() => void initializeDemo()} disabled={loading}>
-                  Start canonical demo
-                </ActionButton>
-              }
-            />
+
+          {!journeyStarted ? (
+            <div className="recovery-empty">
+              <MessageSquareText size={29} aria-hidden="true" />
+              <h3>Send "PM Kisan ka paisa nahi aaya"</h3>
+              <p>
+                The case begins neutral. Your first message will trigger the synthetic status check,
+                deterministic diagnosis and recovery cards.
+              </p>
+            </div>
+          ) : prerequisitesClear ? (
+            <div className="recovery-success">
+              <Check size={30} aria-hidden="true" />
+              <h3>The two demo blockers are clear</h3>
+              <p>
+                The separate mocked rechecks cleared eKYC and bank DBT mapping. This is not a
+                payment guarantee; it means the visible prerequisites in this synthetic case are
+                ready for the mocked payment step.
+              </p>
+              <DependencyGraph nodes={activeCase?.dependencyGraph ?? []} compact />
+              <Link
+                className="button button--primary button--full"
+                to={`/case/${activeCase?.caseAlias}`}
+              >
+                Continue to the synthetic payment step
+              </Link>
+            </div>
           ) : (
             <>
-              <div className="live-case-header">
-                <div>
-                  <LabelChip tone="synthetic">{activeCase.caseAlias}</LabelChip>
-                  <h3>{activeCase.fixture.title}</h3>
-                  <p>{activeCase.aiExplanation?.summary ?? "Waiting for the first message."}</p>
-                </div>
-                <div className="live-case-header__state">
-                  <small>PAYMENT</small>
-                  <strong>{humanizeState(activeCase.currentPmkState)}</strong>
-                </div>
+              <div className="magic-summary">
+                <strong>You do not need to decode the PM-KISAN workflow.</strong>
+                <p>
+                  The synthetic case has separate blockers. Complete and recheck each one without
+                  sharing Aadhaar, OTP or bank details here.
+                </p>
               </div>
-              <DependencyGraph nodes={activeCase.dependencyGraph} compact />
-              <div className="live-task-preview">
-                <header>
-                  <span>Next actions</span>
-                  <small>
-                    {activeCase.tasks.filter((task) => task.status === "OPEN").length} open
-                  </small>
-                </header>
-                {activeCase.tasks.slice(0, 3).map((task) => (
-                  <div key={task.taskId}>
-                    <span
-                      className={`task-mini-state task-mini-state--${task.status === "CLOSED" ? "done" : task.status === "MARKED_DONE_BY_USER" ? "pending" : "open"}`}
+
+              <div className="recovery-card-list">
+                {activeCase?.diagnosis.slice(0, 2).map((output, index) => {
+                  const task = activeCase.tasks.find(
+                    (candidate) => candidate.failureId === output.failureId,
+                  );
+                  return (
+                    <article
+                      className={index === 0 ? "recovery-card is-current" : "recovery-card"}
+                      key={output.failureId}
                     >
-                      {task.status === "CLOSED" ? (
-                        <Check size={13} />
-                      ) : task.status === "OPEN" ? (
-                        <LockKeyhole size={13} />
-                      ) : (
-                        <CircleDot size={13} />
-                      )}
-                    </span>
-                    <span>
-                      <strong>{task.title}</strong>
-                      <small>{task.actorId.replace("ACT_", "").replaceAll("_", " ")}</small>
-                    </span>
-                  </div>
-                ))}
+                      <header>
+                        <span className="recovery-card__number">{index + 1}</span>
+                        <div>
+                          <small>{index === 0 ? "DO THIS FIRST" : "THEN DO THIS"}</small>
+                          <h3>{output.blockerLabel}</h3>
+                        </div>
+                        {task?.status === "CLOSED" ? <Check size={19} /> : <CircleDot size={19} />}
+                      </header>
+                      <p>{output.whatThisMeans}</p>
+                      <dl>
+                        <div>
+                          <dt>Who helps</dt>
+                          <dd>{output.actorLabel}</dd>
+                        </div>
+                        <div>
+                          <dt>What to ask</dt>
+                          <dd>"{output.whatToAsk}"</dd>
+                        </div>
+                        <div>
+                          <dt>What not to share here</dt>
+                          <dd>Aadhaar, OTP, PIN, password or bank account details</dd>
+                        </div>
+                      </dl>
+                    </article>
+                  );
+                })}
               </div>
+
+              {currentTask && (
+                <p className="current-task-note">
+                  <Route size={17} />
+                  Current action: <strong>{currentTask.title}</strong>
+                </p>
+              )}
+
+              <DependencyGraph nodes={activeCase?.dependencyGraph ?? []} compact />
               <Link
-                className="button button--secondary button--full"
-                to={`/case/${activeCase.caseAlias}`}
+                className="button button--primary button--full"
+                to={`/case/${activeCase?.caseAlias}`}
               >
-                Open full case workspace <ArrowDown size={16} />
+                Open the full recovery plan
               </Link>
             </>
           )}
@@ -154,21 +162,21 @@ export function AppHome() {
 
       <section className="demo-boundary-strip">
         <div>
+          <Check size={18} />
+          <span>
+            <strong>Real</strong> app, rules, workflow and SMS simulator
+          </span>
+        </div>
+        <div>
           <FlaskConical size={18} />
           <span>
-            <strong>Synthetic</strong> citizens, records, evidence, payments
+            <strong>Synthetic</strong> people, records, evidence and payments
           </span>
         </div>
         <div>
           <CircleDot size={18} />
           <span>
-            <strong>Mocked</strong> PM-KISAN, eKYC, bank, PFMS, land
-          </span>
-        </div>
-        <div>
-          <Check size={18} />
-          <span>
-            <strong>Real</strong> application, API, AI adapter, rules, workflow
+            <strong>Mocked</strong> PM-KISAN, eKYC, bank, PFMS and land systems
           </span>
         </div>
       </section>

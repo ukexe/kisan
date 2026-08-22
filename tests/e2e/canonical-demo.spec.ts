@@ -1,43 +1,61 @@
 import { expect, test } from "@playwright/test";
+import { loginReviewer, startSmsSession } from "./helpers";
 
-test("TEST-DEMO canonical SMS recovery reaches synthetic credit", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name.includes("mobile"), "Canonical flow runs once on desktop.");
+test("TEST-DEMO canonical recovery keeps YES and CHECK separate", async ({ page }) => {
   test.setTimeout(300_000);
+  await loginReviewer(page);
+  await startSmsSession(page);
 
-  await page.goto("/app");
-  const input = page.getByLabel("Synthetic SMS message").first();
-  if (!(await input.isEnabled())) {
-    const start = page
-      .getByRole("button", { name: /Start canonical demo|Accept disclosure & start/ })
-      .first();
-    await expect(start).toBeVisible({ timeout: 30_000 });
-    await start.click();
-  }
-  await expect(input).toBeEnabled({ timeout: 90_000 });
+  const input = page.getByLabel("Synthetic SMS message");
   const sendSms = async (body: string) => {
     await expect(input).toBeEnabled({ timeout: 90_000 });
     await input.fill(body);
-    await page.getByRole("button", { name: "Send synthetic SMS" }).first().click();
+    await page.getByRole("button", { name: "Send synthetic SMS" }).click();
   };
 
   await sendSms("PM Kisan ka paisa nahi aaya");
-  await expect(page.getByText(/2 blocker/i).first()).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByText("PMK-F001").first()).toBeVisible();
-  await expect(page.getByText("PMK-F003").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2 separate issues found" })).toBeVisible({
+    timeout: 90_000,
+  });
+  await expect(page.getByRole("heading", { name: "eKYC needs action" }).first()).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Bank DBT / NPCI mapper is not ready" }).first(),
+  ).toBeVisible();
 
   await sendSms("DONE");
   await expect(page.getByText(/YES confirm/i).last()).toBeVisible({ timeout: 90_000 });
   await sendSms("YES");
-  await expect(page.getByText("eKYC complete").first()).toBeVisible({ timeout: 90_000 });
+  await expect(
+    page.getByText(/did not update PM-KISAN|PM-KISAN update nahi hua/i).last(),
+  ).toBeVisible({
+    timeout: 90_000,
+  });
+  await expect(page.getByText("eKYC needs action").first()).toBeVisible();
+
+  await sendSms("CHECK");
+  await expect(page.getByText(/Mocked recheck complete|mocked recheck poora/i).last()).toBeVisible({
+    timeout: 90_000,
+  });
+  await expect(page.getByRole("heading", { name: "1 issue found" })).toBeVisible({
+    timeout: 90_000,
+  });
+  await expect(
+    page.getByRole("heading", { name: "Bank DBT / NPCI mapper is not ready" }).first(),
+  ).toBeVisible();
 
   await sendSms("DONE");
-  await expect(page.getByText(/YES confirm/i).last()).toBeVisible({ timeout: 90_000 });
   await sendSms("YES");
-  await expect(page.getByText("Visible prerequisites are clear").first()).toBeVisible({
+  await expect(
+    page.getByText(/did not update PM-KISAN|PM-KISAN update nahi hua/i).last(),
+  ).toBeVisible({
+    timeout: 90_000,
+  });
+  await sendSms("CHECK");
+  await expect(page.getByRole("heading", { name: "Visible prerequisites are clear" })).toBeVisible({
     timeout: 90_000,
   });
 
-  await page.getByRole("link", { name: "Open full case workspace" }).click();
+  await page.getByRole("link", { name: "Continue to the synthetic payment step" }).click();
   await expect(page.getByRole("heading", { name: "Actor-owned tasks" })).toBeVisible({
     timeout: 30_000,
   });

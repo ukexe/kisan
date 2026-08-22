@@ -37,7 +37,7 @@ export function Brand({
       </span>
       <span>
         <strong>Kisan Sahayak</strong>
-        {!compact && <small>Payment Rescue Desk</small>}
+        {!compact && <small>PM-KISAN Recovery Companion</small>}
       </span>
     </Link>
   );

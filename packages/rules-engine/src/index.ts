@@ -639,7 +639,7 @@ export function diagnosisSummary(outputs: RecoveryOutput[]): string {
 }
 
 export interface DependencyNode {
-  id: "LAND" | "EKYC" | "BANK_DBT" | "PAYMENT" | "CREDIT";
+  id: "LAND" | "EKYC" | "BANK_DBT" | "OFFICIAL_REVIEW" | "PAYMENT" | "CREDIT";
   label: string;
   status: "VERIFIED" | "BLOCKED" | "PENDING" | "NOT_STARTED" | "COMPLETE";
   detail: string;
@@ -654,8 +654,29 @@ export function buildDependencyGraph(flags: StatusFlags): DependencyNode[] {
   const bankFailureId: FailureId = !mapperReady
     ? "PMK-F003"
     : !accountReady
-      ? "PMK-F005"
+      ? flags.bankAccountStatus === "INVALID" || flags.bankAccountStatus === "WRONG_IFSC"
+        ? "PMK-F004"
+        : "PMK-F005"
       : "PMK-F006";
+  const exclusionConfirmed =
+    flags.exclusionStatus === "CONFIRMED" ||
+    flags.physicalVerificationStatus === "EXCLUSION_CONFIRMED_SYNTHETIC";
+  const physicalReviewPending = flags.physicalVerificationStatus === "PENDING";
+  const stateReviewPending = flags.stateVerificationStatus !== "APPROVED";
+  const reviewStatus: DependencyNode["status"] = exclusionConfirmed
+    ? "BLOCKED"
+    : physicalReviewPending
+      ? "BLOCKED"
+      : stateReviewPending
+        ? "PENDING"
+        : "VERIFIED";
+  const reviewFailureId: FailureId | undefined = exclusionConfirmed
+    ? "PMK-F008"
+    : physicalReviewPending
+      ? "PMK-F007"
+      : stateReviewPending
+        ? "PMK-F013"
+        : undefined;
   return [
     {
       id: "LAND",
@@ -688,19 +709,39 @@ export function buildDependencyGraph(flags: StatusFlags): DependencyNode[] {
       ...(bankReady ? {} : { failureId: bankFailureId }),
     },
     {
+      id: "OFFICIAL_REVIEW",
+      label: "Official verification",
+      status: reviewStatus,
+      detail: exclusionConfirmed
+        ? "Synthetic status shows an exclusion decision requiring official review"
+        : physicalReviewPending
+          ? "Physical verification is still pending"
+          : stateReviewPending
+            ? "State or local verification is still pending"
+            : "State and physical verification steps are clear",
+      ...(reviewFailureId ? { failureId: reviewFailureId } : {}),
+    },
+    {
       id: "PAYMENT",
       label: "Payment",
       status:
         flags.paymentStatus === "CREDITED_SYNTHETIC"
           ? "COMPLETE"
-          : ["BANK_RESPONSE_PENDING", "PFMS_PROCESSING", "FTO_SIGNED", "SANCTION_ISSUED"].includes(
-                flags.paymentStatus,
-              )
+          : [
+                "FTO_PENDING",
+                "BANK_RESPONSE_PENDING",
+                "PFMS_PROCESSING",
+                "FTO_SIGNED",
+                "SANCTION_ISSUED",
+              ].includes(flags.paymentStatus)
             ? "PENDING"
             : ["RETURNED", "REJECTED", "FAILED"].includes(flags.paymentStatus)
               ? "BLOCKED"
               : "NOT_STARTED",
       detail: flags.paymentStatus.toLowerCase().replaceAll("_", " "),
+      ...(["RETURNED", "REJECTED", "FAILED"].includes(flags.paymentStatus)
+        ? { failureId: "PMK-F010" as const }
+        : {}),
     },
     {
       id: "CREDIT",
@@ -717,6 +758,9 @@ export function buildDependencyGraph(flags: StatusFlags): DependencyNode[] {
             ? "Credit not visible in demo story"
             : "Synthetic credit recorded"
           : "Waiting for payment",
+      ...(flags.paymentStatus === "CREDITED_SYNTHETIC" && flags.userVisibleCredit === "NOT_FOUND"
+        ? { failureId: "PMK-F012" as const }
+        : {}),
     },
   ];
 }

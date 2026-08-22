@@ -46,11 +46,33 @@ describe("TEST-E2E-001 canonical SMS recovery", () => {
     expect(diagnosed.caseState.diagnosis).toHaveLength(2);
   });
 
+  it("reduces freeform citizen text to a safe retained summary", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "en");
+    const result = await service.processInboundSms(
+      message(
+        "SIM-SAFE-SUMMARY-001",
+        "My name is Raju from Demo Village and my installment didn't come",
+      ),
+    );
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain("Raju");
+    expect(serialized).not.toContain("Demo Village");
+    expect(result.inbound.body).toContain("payment not received");
+  });
+
   it("moves two independent blockers to a synthetic credited state", async () => {
     const repository = new InMemoryKisanSahayakRepository();
     const service = new KisanSahayakService(repository);
     await service.initialize();
-    await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "hi-Latn");
+    const session = await service.createSmsSession(
+      "SYNTH-CASE-001",
+      "PHONE-HASH-DEMO-01",
+      "hi-Latn",
+    );
+    expect((await service.getCase(session.caseId)).diagnosis).toEqual([]);
 
     const first = await service.processInboundSms(
       message("SIM-IN-0001", "PM Kisan ka paisa nahi aaya"),
@@ -65,9 +87,9 @@ describe("TEST-E2E-001 canonical SMS recovery", () => {
     expect(doneEkyc.outbound.body).toContain("YES");
 
     const confirmEkyc = await service.processInboundSms(message("SIM-IN-0003", "haan"));
-    expect(confirmEkyc.caseState.status.eKycStatus).toBe("DONE");
+    expect(confirmEkyc.caseState.status.eKycStatus).toBe("NOT_DONE");
     expect(confirmEkyc.caseState.status.aadhaarBankStatus).toBe("MAPPER_PENDING");
-    expect(confirmEkyc.caseState.activeFailureIds).toEqual(["PMK-F003"]);
+    expect(confirmEkyc.caseState.activeFailureIds).toEqual(["PMK-F001", "PMK-F003"]);
     expect(
       confirmEkyc.caseState.events.some((event) => event.eventType === "USER_MARKED_TASK_DONE"),
     ).toBe(true);
@@ -75,13 +97,20 @@ describe("TEST-E2E-001 canonical SMS recovery", () => {
       confirmEkyc.caseState.events.some(
         (event) => event.eventType === "OFFICIAL_EKYC_MARKED_COMPLETE_SYNTHETIC",
       ),
-    ).toBe(true);
+    ).toBe(false);
 
-    await service.processInboundSms(message("SIM-IN-0004", "DONE"));
-    const confirmBank = await service.processInboundSms(message("SIM-IN-0005", "YES"));
-    expect(confirmBank.caseState.status.aadhaarBankStatus).toBe("MAPPER_ACTIVE");
-    expect(confirmBank.caseState.activeFailureIds).toEqual([]);
-    expect(confirmBank.caseState.currentPmkState).toBe("PMK_LIFECYCLE_PREREQUISITES_VERIFIED");
+    const recheckedEkyc = await service.processInboundSms(message("SIM-IN-0004", "CHECK"));
+    expect(recheckedEkyc.caseState.status.eKycStatus).toBe("DONE");
+    expect(recheckedEkyc.caseState.activeFailureIds).toEqual(["PMK-F003"]);
+
+    await service.processInboundSms(message("SIM-IN-0005", "DONE"));
+    const confirmBank = await service.processInboundSms(message("SIM-IN-0006", "YES"));
+    expect(confirmBank.caseState.status.aadhaarBankStatus).toBe("MAPPER_PENDING");
+    expect(confirmBank.caseState.activeFailureIds).toEqual(["PMK-F003"]);
+    const recheckedBank = await service.processInboundSms(message("SIM-IN-0007", "CHECK"));
+    expect(recheckedBank.caseState.status.aadhaarBankStatus).toBe("MAPPER_ACTIVE");
+    expect(recheckedBank.caseState.activeFailureIds).toEqual([]);
+    expect(recheckedBank.caseState.currentPmkState).toBe("PMK_LIFECYCLE_PREREQUISITES_VERIFIED");
 
     const completed = await service.advancePayment("SYNTH-CASE-001");
     expect(completed.currentPmkState).toBe("PMK_LIFECYCLE_PAYMENT_CREDITED");
@@ -102,6 +131,7 @@ describe("TEST-E2E-001 canonical SMS recovery", () => {
     const service = new KisanSahayakService(repository);
     await service.initialize();
     await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "en");
+    await service.processInboundSms(message("SIM-DUP-000", "PM Kisan ka paisa nahi aaya"));
     await service.processInboundSms(message("SIM-DUP-001", "DONE"));
     const first = await service.processInboundSms(message("SIM-DUP-002", "YES"));
     const replay = await service.processInboundSms(message("SIM-DUP-002", "YES"));
@@ -120,10 +150,10 @@ describe("TEST-E2E-001 canonical SMS recovery", () => {
     const service = new KisanSahayakService(repository);
     await service.initialize();
     await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "en");
-    for (let index = 0; index < 5; index += 1) {
+    for (let index = 0; index < 12; index += 1) {
       await service.processInboundSms(message(`SIM-RATE-${index}`, "HELP"));
     }
-    await expect(service.processInboundSms(message("SIM-RATE-6", "HELP"))).rejects.toMatchObject({
+    await expect(service.processInboundSms(message("SIM-RATE-13", "HELP"))).rejects.toMatchObject({
       code: "KS_ERR_RATE_LIMITED",
     });
     const stopped = await service.processInboundSms(message("SIM-RATE-STOP", "STOP"));

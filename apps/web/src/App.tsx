@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { ErrorToast, LoadingOverlay } from "./components/Shared";
+import { useDemo } from "./context/DemoContext";
 import { PublicSite } from "./pages/PublicSite";
 
 const AppShell = lazy(() =>
@@ -15,27 +16,11 @@ const AppHome = lazy(() =>
 const CasePage = lazy(() =>
   import("./pages/CasePage").then((module) => ({ default: module.CasePage })),
 );
-const dashboardPages = () => import("./pages/DashboardPages");
-const DashboardOverview = lazy(() =>
-  dashboardPages().then((module) => ({ default: module.DashboardOverview })),
+const ReviewerLogin = lazy(() =>
+  import("./pages/ReviewerLogin").then((module) => ({ default: module.ReviewerLogin })),
 );
-const CasesDashboard = lazy(() =>
-  dashboardPages().then((module) => ({ default: module.CasesDashboard })),
-);
-const WorkflowDashboard = lazy(() =>
-  dashboardPages().then((module) => ({ default: module.WorkflowDashboard })),
-);
-const IntegrationsDashboard = lazy(() =>
-  dashboardPages().then((module) => ({ default: module.IntegrationsDashboard })),
-);
-const AuditDashboard = lazy(() =>
-  dashboardPages().then((module) => ({ default: module.AuditDashboard })),
-);
-const HealthDashboard = lazy(() =>
-  dashboardPages().then((module) => ({ default: module.HealthDashboard })),
-);
-const DemoControlsPage = lazy(() =>
-  dashboardPages().then((module) => ({ default: module.DemoControlsPage })),
+const ReviewerPage = lazy(() =>
+  import("./pages/ReviewerPage").then((module) => ({ default: module.ReviewerPage })),
 );
 
 export default function App() {
@@ -55,28 +40,52 @@ export default function App() {
           <Routes>
             <Route path="/" element={<PublicSite />} />
             <Route path="/about-safety" element={<AboutSafety />} />
-            <Route element={<AppShell />}>
-              <Route path="/app" element={<AppHome />} />
-              <Route path="/demo" element={<AppHome />} />
-              <Route path="/case/:caseAlias" element={<CasePage />} />
-              <Route path="/case/:caseAlias/sms" element={<CasePage />} />
-              <Route path="/case/:caseAlias/packet" element={<CasePage />} />
-              <Route path="/dashboard" element={<DashboardOverview />} />
-              <Route path="/dashboard/cases" element={<CasesDashboard />} />
-              <Route path="/dashboard/cases/:caseAlias" element={<CasePage />} />
-              <Route path="/dashboard/workflows" element={<WorkflowDashboard />} />
-              <Route path="/dashboard/integrations" element={<IntegrationsDashboard />} />
-              <Route path="/dashboard/audit" element={<AuditDashboard />} />
-              <Route path="/dashboard/health" element={<HealthDashboard />} />
-              <Route path="/dashboard/demo-controls" element={<DemoControlsPage />} />
+            <Route path="/login" element={<ReviewerLogin />} />
+            <Route element={<RequireReviewer />}>
+              <Route element={<AppShell />}>
+                <Route path="/app" element={<AppHome />} />
+                <Route path="/demo" element={<ReviewerPage />} />
+                <Route path="/reviewer" element={<ReviewerPage />} />
+                <Route path="/case/:caseAlias" element={<CasePage />} />
+                <Route path="/case/:caseAlias/sms" element={<CasePage mode="sms" />} />
+                <Route path="/case/:caseAlias/packet" element={<CasePage mode="packet" />} />
+              </Route>
             </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       </div>
       <LoadingOverlay />
       <ErrorToast />
     </>
+  );
+}
+
+function RequireReviewer() {
+  const { authenticated } = useDemo();
+  const location = useLocation();
+  return authenticated ? (
+    <Outlet />
+  ) : (
+    <Navigate to="/login" replace state={{ from: location.pathname }} />
+  );
+}
+
+function NotFound() {
+  return (
+    <main className="not-found">
+      <span className="eyebrow">Page not found</span>
+      <h1>That Kisan Sahayak page is not available.</h1>
+      <p>Return to the public project site or sign in to start a fresh synthetic demo.</p>
+      <div>
+        <a className="button button--primary" href="/">
+          Project website
+        </a>
+        <a className="button button--secondary" href="/login">
+          Reviewer access
+        </a>
+      </div>
+    </main>
   );
 }
 
@@ -122,9 +131,11 @@ function RouteMetadata() {
     document.title =
       pathname === "/about-safety"
         ? "Safety and boundaries — Kisan Sahayak"
-        : publicRoute
-          ? "Kisan Sahayak — PM-KISAN Payment Rescue Desk"
-          : "Synthetic demo workspace — Kisan Sahayak";
+        : pathname === "/login"
+          ? "Reviewer access — Kisan Sahayak"
+          : publicRoute
+            ? "Kisan Sahayak — PM-KISAN Recovery Companion"
+            : "Synthetic demo workspace — Kisan Sahayak";
     const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
     robots?.setAttribute(
       "content",

@@ -233,6 +233,7 @@ export const TIMER_IDS = [
 export type TimerId = (typeof TIMER_IDS)[number];
 
 export const ERROR_CODES = [
+  "KS_ERR_AUTH_REQUIRED",
   "KS_ERR_SYNTHETIC_ONLY",
   "KS_ERR_REAL_IDENTIFIER_BLOCKED",
   "KS_ERR_DISCLOSURE_REQUIRED",

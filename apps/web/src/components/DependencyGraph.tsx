@@ -22,7 +22,9 @@ export function DependencyGraph({
   nodes: DependencyNode[];
   compact?: boolean;
 }) {
-  const firstBlocker = nodes.find((node) => node.status === "BLOCKED");
+  const firstAttention = nodes.find(
+    (node) => node.status === "BLOCKED" || node.status === "PENDING",
+  );
   return (
     <section
       className={`dependency-card ${compact ? "dependency-card--compact" : ""}`}
@@ -33,8 +35,11 @@ export function DependencyGraph({
           <span className="eyebrow">Dependency map</span>
           <h3 id="dependency-title">What is blocking the payment?</h3>
         </div>
-        {firstBlocker ? (
-          <LabelChip tone="warning">{firstBlocker.label} blocks progress</LabelChip>
+        {firstAttention ? (
+          <LabelChip tone="warning">
+            {firstAttention.label}{" "}
+            {firstAttention.status === "PENDING" ? "is waiting" : "needs action"}
+          </LabelChip>
         ) : (
           <LabelChip tone="success">Visible prerequisites clear</LabelChip>
         )}
@@ -50,7 +55,6 @@ export function DependencyGraph({
                 <strong>{node.label}</strong>
                 <small>{node.detail}</small>
               </span>
-              {node.failureId && <em>{node.failureId}</em>}
             </div>
             {index < nodes.length - 1 && <ArrowDown className="dependency-arrow" size={20} />}
           </div>
@@ -60,7 +64,6 @@ export function DependencyGraph({
         {nodes.map((node) => (
           <li key={node.id}>
             {node.label}: {node.status}. {node.detail}
-            {node.failureId ? ` Failure ${node.failureId}.` : ""}
           </li>
         ))}
       </ol>

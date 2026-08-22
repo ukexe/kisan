@@ -157,6 +157,13 @@ export const DemoResetRequestSchema = z
   })
   .strict();
 
+export const ReviewerLoginRequestSchema = z
+  .object({
+    username: z.string().min(1).max(80),
+    password: z.string().min(1).max(120),
+  })
+  .strict();
+
 export const InboundSmsRequestSchema = z
   .object({
     requestLabel: z.literal("SYNTHETIC_SMS_SIMULATOR"),

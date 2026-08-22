@@ -11,6 +11,7 @@ import {
   type EvidenceItem,
   type FailureId,
   FIXTURE_VERSION,
+  type IntentResult,
   type KisanSahayakCase,
   type LanguageCode,
   PACKET_WATERMARK,
@@ -38,9 +39,11 @@ import { assertSyntheticDocument, SafetyError } from "@ks/safety";
 import {
   applyMonotonicDeliveryState,
   MockSmsProvider,
+  type ParsedSmsCommand,
   parseSmsCommand,
   renderSmsTemplate,
   resolveSmsCommand,
+  type SmsCommand,
   type SmsTemplateId,
 } from "@ks/sms";
 import { getFixture, listFixtureSummaries, SYNTHETIC_FIXTURES } from "@ks/synthetic-fixtures";
@@ -75,6 +78,7 @@ export interface InboundSmsResult {
 
 export class ServiceError extends Error {
   readonly code:
+    | "KS_ERR_AUTH_REQUIRED"
     | "KS_ERR_FIXTURE_NOT_FOUND"
     | "KS_ERR_CASE_NOT_FOUND"
     | "KS_ERR_TASK_NOT_FOUND"
@@ -328,9 +332,8 @@ export class KisanSahayakService {
     languageCode: LanguageCode,
     preconsented = true,
   ): Promise<SmsSession> {
-    const caseState = preconsented
-      ? await this.prepareCase(caseId, languageCode)
-      : await this.getCase(caseId);
+    const caseState = await this.getCase(caseId);
+    caseState.languageCode = languageCode;
     const existing = await this.repository.getSmsSession(phoneHash);
     if (existing) {
       return existing;
@@ -434,9 +437,7 @@ export class KisanSahayakService {
       "KS_SMS_DISCLOSURE_SENT",
       "KS_SMS_AWAITING_CONSENT",
     ].includes(session.currentSmsState);
-    let caseState = awaitingConsent
-      ? await this.getCase(session.caseId)
-      : await this.prepareCase(session.caseId, input.languageCode);
+    let caseState = await this.getCase(session.caseId);
     const existingInbound = session.messages.find(
       (message) =>
         message.direction === "INBOUND" && message.providerMessageId === input.providerMessageId,
@@ -483,7 +484,7 @@ export class KisanSahayakService {
     ).length;
     if (
       !["STOP", "START"].includes(parsed.command) &&
-      (recentInbound >= 5 || outboundToday >= 10)
+      (recentInbound >= 12 || outboundToday >= 24)
     ) {
       const rateEvent = await createWorkflowEvent({
         caseId: caseState.caseId,
@@ -526,10 +527,17 @@ export class KisanSahayakService {
       },
     }));
 
-    const safeDisplayBody =
-      parsed.safetyResult === "BLOCKED" ? "[Sensitive or live request blocked]" : input.body.trim();
+    const routedParsed = routeAiIntent(parsed, intent.result.intent, intent.result.confidence);
+    if (
+      !awaitingConsent &&
+      caseState.diagnosis.length === 0 &&
+      shouldPrepareCaseFor(routedParsed.command)
+    ) {
+      caseState = await this.prepareCase(session.caseId, input.languageCode);
+    }
     const resolvedIntent =
-      intent.result.intent === "UNKNOWN" ? parsed.command : intent.result.intent;
+      intent.result.intent === "UNKNOWN" ? routedParsed.command : intent.result.intent;
+    const safeDisplayBody = safeInboundSummary(routedParsed, resolvedIntent);
     const inbound: SmsMessage = {
       smsMessageId: `SYNTH-SMS-MSG-${crypto.randomUUID()}`,
       smsSessionId: session.smsSessionId,
@@ -538,14 +546,14 @@ export class KisanSahayakService {
       direction: "INBOUND",
       body: safeDisplayBody,
       parsedIntent: resolvedIntent,
-      languageCode: parsed.languageCode,
+      languageCode: routedParsed.languageCode,
       deliveryState: "DELIVERED",
       safetyResult: parsed.safetyResult === "BLOCKED" ? "BLOCKED" : "PASS",
       createdAt: input.receivedAt ?? this.timestamp(),
     };
     session.messages.push(inbound);
     session.processedProviderMessageIds.push(input.providerMessageId);
-    session.languageCode = input.languageCode ?? parsed.languageCode;
+    session.languageCode = input.languageCode ?? routedParsed.languageCode;
 
     const inboundEvent = await createWorkflowEvent({
       caseId: caseState.caseId,
@@ -553,7 +561,7 @@ export class KisanSahayakService {
       stateMachine: "KS_SMS",
       actorId: "ACT_FARMER_OR_HELPER",
       summary:
-        parsed.safetyResult === "BLOCKED"
+        routedParsed.safetyResult === "BLOCKED"
           ? "Inbound SMS was blocked before persistence or AI processing."
           : `Inbound SMS received; intent ${resolvedIntent} detected.`,
       payload: {
@@ -564,12 +572,12 @@ export class KisanSahayakService {
         intentSource: intent.result.source,
         safetyResult: inbound.safetyResult,
       },
-      redactionStatus: parsed.safetyResult === "BLOCKED" ? "BLOCKED" : "NOT_NEEDED",
+      redactionStatus: routedParsed.safetyResult === "BLOCKED" ? "BLOCKED" : "REDACTED",
       idempotencyKey: `${input.provider}:${input.providerMessageId}:INBOUND`,
     });
     this.appendEvent(caseState, inboundEvent);
 
-    const resolution = resolveSmsCommand(session, parsed, caseState);
+    const resolution = resolveSmsCommand(session, routedParsed, caseState);
     if (resolution.caseAction === "MARK_PENDING_TASK_DONE" && resolution.pendingTaskId) {
       caseState = await this.markTaskDone(
         resolution.pendingTaskId,
@@ -578,6 +586,7 @@ export class KisanSahayakService {
         caseState,
         false,
       );
+    } else if (resolution.caseAction === "APPLY_PENDING_TASK_RECHECK" && resolution.pendingTaskId) {
       caseState = await this.applyTaskMockUpdate(
         caseState.caseId,
         resolution.pendingTaskId,
@@ -591,7 +600,8 @@ export class KisanSahayakService {
     session.currentSmsState = resolution.nextState;
     session.unknownCommandCount = resolution.unknownCommandCount;
     session.pendingTaskId =
-      resolution.nextState === "KS_SMS_AWAITING_CONFIRMATION"
+      resolution.nextState === "KS_SMS_AWAITING_CONFIRMATION" ||
+      resolution.nextState === "KS_SMS_TASK_MARKED"
         ? resolution.pendingTaskId
         : undefined;
     if (resolution.eventType === "SMS_STOP_RECEIVED") {
@@ -620,14 +630,14 @@ export class KisanSahayakService {
       fromState: previousSmsState,
       toState: resolution.nextState,
       actorId: resolution.eventType === "SMS_SENT" ? "ACT_SMS_PROVIDER" : "ACT_FARMER_OR_HELPER",
-      summary: `SMS command ${parsed.command} processed with template ${resolution.templateId}.`,
+      summary: `SMS command ${routedParsed.command} processed with template ${resolution.templateId}.`,
       payload: {
-        command: parsed.command,
+        command: routedParsed.command,
         templateId: resolution.templateId,
         providerMessageId: input.providerMessageId,
-        confidence: parsed.confidence,
+        confidence: routedParsed.confidence,
       },
-      redactionStatus: parsed.safetyResult === "BLOCKED" ? "BLOCKED" : "NOT_NEEDED",
+      redactionStatus: routedParsed.safetyResult === "BLOCKED" ? "BLOCKED" : "REDACTED",
       idempotencyKey: `${input.provider}:${input.providerMessageId}:${resolution.eventType}`,
     });
     this.appendEvent(caseState, commandEvent);
@@ -636,7 +646,7 @@ export class KisanSahayakService {
 
     this.metrics.increment("ks_sms_inbound_total", {
       intent: intent.result.intent,
-      result: parsed.safetyResult,
+      result: routedParsed.safetyResult,
     });
     return {
       duplicate: false,
@@ -948,6 +958,27 @@ export class KisanSahayakService {
     if (caseState.packet) {
       return caseState;
     }
+    if (!isPacketReady(caseState)) {
+      throw new ServiceError(
+        "KS_ERR_INVALID_TRANSITION",
+        "A draft packet is available only after an unresolved or waiting synthetic case.",
+        {
+          currentCaseState: caseState.currentCaseState,
+          activeFailureIds: caseState.activeFailureIds,
+        },
+      );
+    }
+    const escalation = evaluateDependencies(caseState.status, {
+      unresolvedRequested: true,
+      statePilot: caseState.fixture.stateScope?.statePilot,
+      mockBankReturnReason: caseState.fixture.mockBankReturnReason,
+    }).find((output) => output.failureId === "PMK-F015");
+    if (escalation && !caseState.activeFailureIds.includes("PMK-F015")) {
+      caseState.activeFailureIds.push("PMK-F015");
+      caseState.diagnosis.push(escalation);
+    }
+    const previousPmkState = caseState.currentPmkState;
+    caseState.currentPmkState = "PMK_LIFECYCLE_GRIEVANCE_QUERY_READY";
     const queryEvent = await createWorkflowEvent({
       caseId,
       eventType: "QUERY_PACKET_REQUESTED",
@@ -961,6 +992,21 @@ export class KisanSahayakService {
     });
     this.appendEvent(caseState, queryEvent);
     caseState.currentCaseState = "KS_CASE_QUERY_PACKET_READY";
+    this.appendEvent(
+      caseState,
+      await createWorkflowEvent({
+        caseId,
+        eventType: "UNRESOLVED_AFTER_TIMER",
+        stateMachine: "PMK_LIFECYCLE",
+        fromState: previousPmkState,
+        toState: caseState.currentPmkState,
+        actorId: "SYSTEM",
+        summary: "The unresolved synthetic case is ready for a draft query packet.",
+        payload: { filed: false, dataLabel: "MOCKED" },
+        confidence: "PROTOTYPE_SYNTHETIC",
+        idempotencyKey: `${caseId}:packet-ready:${RULE_VERSION}`,
+      }),
+    );
 
     const context = await this.adapterContext(caseState, "mockGrievancePacket", "createDraft");
     const packetResult = await this.adapters.grievance.generateGrievancePacket(caseState, context);
@@ -1145,6 +1191,10 @@ export class KisanSahayakService {
       );
     }
     return session;
+  }
+
+  async getSmsSessionForPhone(phoneHash: string): Promise<SmsSession | undefined> {
+    return this.repository.getSmsSession(phoneHash);
   }
 
   async listSmsSessions(): Promise<SmsSession[]> {
@@ -1608,6 +1658,21 @@ function allPrerequisitesClear(flags: StatusFlags): boolean {
   );
 }
 
+function isPacketReady(caseState: KisanSahayakCase): boolean {
+  if (
+    caseState.activeFailureIds.some((failureId) =>
+      ["PMK-F008", "PMK-F009", "PMK-F011", "PMK-F012", "PMK-F014", "PMK-F015"].includes(failureId),
+    )
+  ) {
+    return true;
+  }
+  return (
+    caseState.activeFailureIds.length > 0 &&
+    caseState.tasks.length > 0 &&
+    caseState.tasks.every((task) => !["OPEN", "IN_PROGRESS"].includes(task.status))
+  );
+}
+
 function adapterForFailure(failureId: FailureId): string {
   const map: Partial<Record<FailureId, string>> = {
     "PMK-F001": "mockEkyc",
@@ -1659,6 +1724,71 @@ function paymentEventSummary(event: RegisteredEvent): string {
     BANK_RESPONSE_SUCCESS: "Mock bank response credited the synthetic installment.",
   };
   return summaries[event] ?? `Mock payment event ${event} applied.`;
+}
+
+function routeAiIntent(
+  parsed: ParsedSmsCommand,
+  intent: IntentResult["intent"],
+  confidence: number,
+): ParsedSmsCommand {
+  if (!["UNKNOWN", "AMBIGUOUS"].includes(parsed.command) || confidence < 0.75) {
+    return parsed;
+  }
+  const commandByIntent: Partial<Record<IntentResult["intent"], SmsCommand>> = {
+    PAYMENT_NOT_RECEIVED: "INTENT_PAYMENT_STOPPED",
+    EKYC_HELP: "INTENT_EKYC",
+    BANK_MAPPING_HELP: "INTENT_BANK_MAPPING",
+    LAND_SEEDING_HELP: "INTENT_LAND_SEEDING",
+    GRIEVANCE_HELP: "INTENT_GRIEVANCE",
+    STATUS: "STATUS",
+    HELP: "HELP",
+  };
+  const command = commandByIntent[intent];
+  return command
+    ? {
+        ...parsed,
+        command,
+        confidence,
+        matchedIntents: [command],
+      }
+    : parsed;
+}
+
+function shouldPrepareCaseFor(command: SmsCommand): boolean {
+  return [
+    "STATUS",
+    "INTENT_PAYMENT_STOPPED",
+    "INTENT_EKYC",
+    "INTENT_BANK_MAPPING",
+    "INTENT_LAND_SEEDING",
+    "INTENT_GRIEVANCE",
+  ].includes(command);
+}
+
+function safeInboundSummary(parsed: ParsedSmsCommand, resolvedIntent: string): string {
+  if (parsed.safetyResult === "BLOCKED") {
+    return "[Sensitive or live request blocked]";
+  }
+  const safeCommands: Partial<Record<SmsCommand, string>> = {
+    STOP: "STOP",
+    START: "START",
+    HELP: "HELP",
+    CALL: "CALL",
+    MENU: "MENU",
+    YES: "YES",
+    NO: "NO",
+    DONE: "DONE",
+    CHECK: "CHECK",
+    STATUS: "STATUS",
+    OPTION_1: "1",
+    OPTION_2: "2",
+    OPTION_3: "3",
+    OPTION_4: "4",
+  };
+  return (
+    safeCommands[parsed.command] ??
+    `[Safe demo summary: ${resolvedIntent.toLowerCase().replaceAll("_", " ")}]`
+  );
 }
 
 export const SERVICE_COPY = {

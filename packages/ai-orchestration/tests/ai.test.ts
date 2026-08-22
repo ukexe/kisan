@@ -29,6 +29,20 @@ describe("TEST-AI bounded intent orchestration", () => {
     expect(calls).toBe(0);
   });
 
+  it("never calls OpenAI for deterministic control commands", async () => {
+    let calls = 0;
+    const result = await resolveServiceIntent("CHECK", {
+      apiKey: "test-only",
+      fetchImpl: async () => {
+        calls += 1;
+        throw new Error("should not be called");
+      },
+    });
+    expect(result.result.intent).toBe("UNKNOWN");
+    expect(result.result.source).toBe("DETERMINISTIC");
+    expect(calls).toBe(0);
+  });
+
   it("accepts a schema-valid OpenAI result after deterministic ambiguity", async () => {
     const result = await resolveServiceIntent("Please guide this benefit remittance issue", {
       apiKey: "test-only",

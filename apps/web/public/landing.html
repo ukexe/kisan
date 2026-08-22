@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#173f35" />
+    <meta
+      name="description"
+      content="Kisan Sahayak turns a missing synthetic PM-KISAN installment into the next safe actor and action."
+    />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <link rel="canonical" href="https://kisan-sahayak.ukexe06.workers.dev/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Kisan Sahayak - PM-KISAN Recovery Companion</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #102f28;
+        --muted: #52675f;
+        --green: #2f745d;
+        --green-soft: #e5f0e9;
+        --paper: #fffdf7;
+        --cream: #f8f3e8;
+        --gold: #f7b955;
+        --line: #d8dfd9;
+        --coral: #b74337;
+        font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.55; }
+      a { color: inherit; text-decoration: none; }
+      a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+      .skip { position: fixed; top: 8px; left: 8px; z-index: 10; padding: 10px 14px; background: white; transform: translateY(-150%); }
+      .skip:focus { transform: none; }
+      .container { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
+      header { border-bottom: 1px solid var(--line); background: rgba(255,253,247,.96); }
+      .nav { display: flex; min-height: 70px; align-items: center; justify-content: space-between; gap: 20px; }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 850; }
+      .mark { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 12px; background: var(--green); color: white; }
+      nav { display: flex; align-items: center; gap: 18px; font-weight: 700; }
+      .button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; padding: 10px 18px; border-radius: 12px; font-weight: 800; }
+      .primary { background: var(--green); color: white; }
+      .secondary { border: 1px solid var(--line); background: white; }
+      .hero { padding: 72px 0 42px; background: radial-gradient(circle at 85% 15%, #fce8bd, transparent 28%), var(--cream); }
+      .hero-grid { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(300px,.8fr); gap: 45px; align-items: center; }
+      .eyebrow { color: var(--green); font-size: .76rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+      h1 { margin: 14px 0 18px; max-width: 760px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.8rem,7vw,5.6rem); line-height: .96; }
+      h1 em { color: var(--green); font-style: normal; }
+      .lead { max-width: 760px; color: var(--muted); font-size: 1.08rem; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }
+      .proof { display: grid; gap: 8px; padding: 0; list-style: none; font-weight: 700; }
+      .phone { padding: 22px; border: 8px solid var(--ink); border-radius: 28px; background: white; box-shadow: 0 24px 60px rgba(16,47,40,.16); }
+      .phone strong { display: block; margin-bottom: 14px; }
+      .bubble { max-width: 90%; margin: 9px 0; padding: 11px 13px; border-radius: 14px; background: var(--green-soft); }
+      .bubble.user { margin-left: auto; background: var(--ink); color: white; }
+      .issue { display: grid; gap: 5px; margin-top: 8px; padding: 10px; border: 1px solid #e6b2a7; border-radius: 11px; color: var(--coral); font-weight: 750; }
+      .disclosure { margin-top: 28px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 13px; background: white; font-size: .9rem; }
+      section { padding: 68px 0; }
+      section.alt { background: var(--cream); }
+      h2 { margin: 8px 0 15px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2rem,5vw,3.7rem); line-height: 1.05; }
+      .section-copy { max-width: 760px; color: var(--muted); }
+      .context { display: grid; grid-template-columns: .45fr 1fr; gap: 35px; align-items: center; }
+      .amount { padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: white; }
+      .amount strong { display: block; font-family: Georgia,serif; font-size: 2.8rem; }
+      .questions, .cards, .steps, .reality { display: grid; gap: 13px; }
+      .questions { grid-template-columns: repeat(5,1fr); margin-top: 26px; }
+      .questions span { padding: 18px 10px; border: 1px solid var(--line); border-radius: 13px; background: white; text-align: center; font-weight: 800; }
+      .magic { background: var(--ink); color: white; }
+      .magic .eyebrow { color: var(--gold); }
+      .magic .section-copy { color: rgba(255,255,255,.78); }
+      .cards { grid-template-columns: repeat(2,1fr); margin-top: 30px; }
+      .card { padding: 22px; border-radius: 17px; background: white; color: var(--ink); }
+      .card small { color: var(--green); font-weight: 900; }
+      .card h3 { margin: 5px 0 12px; font-size: 1.25rem; }
+      .card p { margin: 8px 0; }
+      .steps { grid-template-columns: repeat(5,1fr); margin-top: 30px; }
+      .step { padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: white; }
+      .step b { display: block; margin-bottom: 7px; color: var(--green); }
+      .reality { grid-template-columns: repeat(4,1fr); margin-top: 30px; }
+      .reality article { padding: 20px; border: 1px solid var(--line); border-radius: 15px; background: white; }
+      .reality h3 { margin: 0 0 8px; }
+      .cta { text-align: center; background: var(--green); color: white; }
+      .cta h2 { margin-inline: auto; max-width: 850px; }
+      .cta p { color: white; }
+      .cta .primary { background: white; color: var(--ink); }
+      footer { padding: 32px 0; background: var(--ink); color: white; }
+      .footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px; }
+      @media (max-width: 800px) {
+        .hero-grid, .context { grid-template-columns: 1fr; }
+        .questions, .steps { grid-template-columns: repeat(2,1fr); }
+        .reality { grid-template-columns: repeat(2,1fr); }
+        nav { gap: 10px; font-size: .86rem; }
+      }
+      @media (max-width: 560px) {
+        .nav { align-items: flex-start; flex-direction: column; padding: 14px 0; }
+        nav { width: 100%; overflow-x: auto; padding-bottom: 4px; }
+        .hero { padding-top: 45px; }
+        h1 { font-size: 3.05rem; }
+        .cards, .questions, .steps, .reality { grid-template-columns: 1fr; }
+      }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to main content</a>
+    <header>
+      <div class="container nav">
+        <a class="brand" href="/" aria-label="Kisan Sahayak home"><span class="mark">KS</span>Kisan Sahayak</a>
+        <nav aria-label="Project sections">
+          <a href="#problem">Problem</a><a href="#how-it-works">How it works</a><a href="#trust">Trust</a>
+          <a class="button primary" href="/login">Try Kisan Sahayak</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <span class="eyebrow">Independent hackathon prototype</span>
+            <h1>Do not make citizens learn the system. <em>Make the recovery path clear.</em></h1>
+            <p class="lead">Kisan Sahayak turns a missing synthetic PM-KISAN installment into the next safe actor and action through an SMS-first recovery journey.</p>
+            <div class="actions"><a class="button primary" href="/login">Try Kisan Sahayak</a><a class="button secondary" href="#magic">See the recovery moment</a></div>
+            <ul class="proof"><li>✓ One message to two office-ready recovery cards</li><li>✓ Rules decide; AI understands and explains</li><li>✓ No live government system or real personal data</li></ul>
+          </div>
+          <div class="phone" role="img" aria-label="Illustrative Kisan Sahayak SMS conversation">
+            <strong>Kisan Sahayak - synthetic demo</strong>
+            <div class="bubble user">PM Kisan ka paisa nahi aaya</div>
+            <div class="bubble">I found <b>2 separate issues</b> in demo case KS-42.</div>
+            <div class="issue">1. eKYC needs action</div><div class="issue">2. Bank DBT mapping needs action</div>
+          </div>
+        </div>
+        <div class="container disclosure"><b>Independent hackathon prototype.</b> Not an official government service. Synthetic data only - never enter Aadhaar, OTP, bank, phone, land or real PM-KISAN details.</div>
+      </section>
+      <section class="alt">
+        <div class="container context">
+          <div class="amount"><span class="eyebrow">PM-KISAN in 15 seconds</span><strong>Rs. 6,000 / year</strong><span>Three Rs. 2,000 installments</span></div>
+          <div><h2>A missing installment can involve several separate steps</h2><p class="section-copy">PM-KISAN is an income-support scheme for eligible landholding farmer families. eKYC, land and State verification, bank DBT mapping and payment processing can all affect an installment.</p></div>
+        </div>
+      </section>
+      <section id="problem">
+        <div class="container"><span class="eyebrow">Begin with the citizen</span><h2>The payment is missing. The real question is what to do next.</h2><p class="section-copy">A farmer or family helper should not have to guess between a CSC, bank, local office, waiting, or escalation.</p><div class="questions"><span>Why?</span><span>Who acts?</span><span>Where?</span><span>What do I ask?</span><span>What comes next?</span></div></div>
+      </section>
+      <section class="magic" id="magic">
+        <div class="container"><span class="eyebrow">The new idea</span><h2>One frustrated sentence becomes two recovery cards</h2><p class="section-copy">The model can understand the message. Deterministic rules turn synthetic status into actor-owned action.</p><div class="cards">
+          <article class="card"><small>DO THIS FIRST</small><h3>Complete or check eKYC</h3><p><b>Who:</b> CSC or official eKYC route</p><p><b>Ask:</b> "Please help me complete or verify PM-KISAN eKYC."</p><p><b>Do not share here:</b> Aadhaar, OTP or bank details</p></article>
+          <article class="card"><small>THEN DO THIS</small><h3>Check bank DBT mapping</h3><p><b>Who:</b> Your bank</p><p><b>Ask:</b> "Please verify DBT seeding and the NPCI mapper update."</p><p><b>Do not share here:</b> PIN, OTP or password</p></article>
+        </div></div>
+      </section>
+      <section class="alt" id="how-it-works">
+        <div class="container"><span class="eyebrow">A recovery case, not a chat answer</span><h2>The case keeps the citizen oriented until recheck or escalation</h2><div class="steps"><article class="step"><b>1. Describe</b>Send one safe problem statement.</article><article class="step"><b>2. Understand</b>AI or fallback understands intent.</article><article class="step"><b>3. Diagnose</b>Rules identify blockers and actors.</article><article class="step"><b>4. Act</b>Follow the office-ready checklist.</article><article class="step"><b>5. Recheck</b>A separate mocked recheck changes synthetic state.</article></div></div>
+      </section>
+      <section id="trust">
+        <div class="container"><span class="eyebrow">Radical transparency</span><h2>The government systems are mocked. The recovery workflow is real.</h2><div class="reality"><article><h3>Real</h3>Frontend, API, rules, workflow, SMS simulator and database.</article><article><h3>Synthetic</h3>People, cases, records, evidence and payment outcomes.</article><article><h3>Mocked</h3>PM-KISAN-like status, eKYC, bank mapper, PFMS and land.</article><article><h3>Future only</h3>Authorized APIs, production identity and regulated SMS.</article></div></div>
+      </section>
+      <section class="cta"><div class="container"><h2>Send the message. See the blocker. Leave with the next action.</h2><p>No setup, no government credentials and no real personal data.</p><a class="button primary" href="/login">Try Kisan Sahayak</a></div></section>
+    </main>
+    <footer><div class="container footer"><strong>Kisan Sahayak</strong><span>Independent prototype - no government affiliation</span><a href="https://github.com/ukexe/kisan">Source code</a></div></footer>
+  </body>
+</html>

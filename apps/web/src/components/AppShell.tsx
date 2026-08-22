@@ -1,40 +1,50 @@
 import {
-  Activity,
   ArrowLeft,
-  BriefcaseBusiness,
-  FileClock,
-  Gauge,
-  HeartPulse,
-  LayoutDashboard,
+  FileText,
+  LogOut,
   Menu,
   MessageSquareText,
-  Network,
   RotateCcw,
+  Route,
   ShieldCheck,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
 import { Brand, DisclosureBanner, LabelChip } from "./Shared";
-
-const links = [
-  { to: "/app", label: "SMS workspace", icon: MessageSquareText, end: true },
-  { to: "/dashboard", label: "Overview", icon: Gauge, end: true },
-  { to: "/dashboard/cases", label: "Active cases", icon: BriefcaseBusiness },
-  { to: "/dashboard/workflows", label: "Workflows", icon: Activity },
-  { to: "/dashboard/integrations", label: "Mock integrations", icon: Network },
-  { to: "/dashboard/audit", label: "Audit events", icon: FileClock },
-  { to: "/dashboard/health", label: "System health", icon: HeartPulse },
-  { to: "/dashboard/demo-controls", label: "Demo controls", icon: RotateCcw },
-] as const;
 
 export function AppShell() {
   const [open, setOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
-  const { activeCase, dashboard } = useDemo();
+  const { activeCase, reviewer, logout, resetDemo } = useDemo();
+  const navigate = useNavigate();
+  const links = [
+    { to: "/app", label: "Start / SMS", icon: MessageSquareText, end: true },
+    ...(activeCase
+      ? [
+          { to: `/case/${activeCase.caseAlias}`, label: "Recovery plan", icon: Route },
+          {
+            to: `/case/${activeCase.caseAlias}/sms`,
+            label: "SMS conversation",
+            icon: MessageSquareText,
+          },
+          ...(activeCase.packet
+            ? [
+                {
+                  to: `/case/${activeCase.caseAlias}/packet`,
+                  label: "Draft packet",
+                  icon: FileText,
+                },
+              ]
+            : []),
+        ]
+      : []),
+    { to: "/demo", label: "Reviewer mode", icon: RotateCcw },
+    { to: "/about-safety", label: "Safety and limits", icon: ShieldCheck },
+  ];
 
   useEffect(() => {
     const query = window.matchMedia("(max-width: 900px)");
@@ -111,20 +121,30 @@ export function AppShell() {
         </nav>
         <div className="app-sidebar__status">
           <span>
-            <i />{" "}
-            {dashboard?.repository.ready
-              ? "API connected"
-              : dashboard
-                ? "API unavailable"
-                : "API connecting"}
+            <i /> Signed synthetic run
           </span>
           <span>
-            <i /> {dashboard?.repository.storage.replaceAll("_", " ") ?? "Synthetic storage"}
+            <i /> {reviewer?.runId ?? "No reviewer run"}
           </span>
           <span>
             <i /> Live gov adapters off
           </span>
         </div>
+        <button
+          className="app-sidebar__back"
+          type="button"
+          onClick={() =>
+            void resetDemo().then(() => {
+              closeNavigation();
+              navigate("/app");
+            })
+          }
+        >
+          <RotateCcw size={15} /> Fresh demo run
+        </button>
+        <button className="app-sidebar__back" type="button" onClick={logout}>
+          <LogOut size={15} /> Sign out
+        </button>
         <Link className="app-sidebar__back" to="/">
           <ArrowLeft size={15} /> Project website
         </Link>
@@ -133,7 +153,7 @@ export function AppShell() {
       <div className="app-content" inert={isMobile && open ? true : undefined}>
         <header className="app-topbar">
           <div>
-            <LayoutDashboard size={18} />
+            <Route size={18} />
             <span>
               {activeCase
                 ? `${activeCase.caseAlias} · ${activeCase.fixture.title}`
