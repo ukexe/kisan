@@ -41,6 +41,12 @@ describe("TEST-SMS deterministic parser", () => {
     ["bank dbt mapper", "INTENT_BANK_MAPPING"],
     ["zameen seeding", "INTENT_LAND_SEEDING"],
     ["shikayat help", "INTENT_GRIEVANCE"],
+    ["mobile number change karna hai", "INTENT_MOBILE_UPDATE"],
+    ["naam galat hai", "INTENT_NAME_CORRECTION"],
+    ["naya farmer register karna hai", "INTENT_REGISTRATION"],
+    ["mere gaon ki beneficiary list dekhni hai", "INTENT_BENEFICIARY_LIST"],
+    ["benefit refund karna hai", "INTENT_REFUND"],
+    ["PM KMY pension", "INTENT_PMKMY"],
     ["पीएम किसान का पैसा नहीं आया", "INTENT_PAYMENT_STOPPED"],
     ["bank wala kar diya", "DONE_BANK"],
     ["eKYC ho gaya", "DONE_EKYC"],
@@ -85,6 +91,8 @@ describe("TEST-SMS templates and delivery", () => {
       current: "bank DBT mapping",
       first: "eKYC action",
       second: "bank DBT mapping",
+      service: "mobile number update",
+      path: "/profile/mobile",
     };
     for (const [templateId, template] of Object.entries(SMS_TEMPLATE_CATALOG)) {
       expect(template.en.length).toBeGreaterThan(10);

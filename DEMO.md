@@ -22,38 +22,42 @@ The form starts empty. Type both values manually. These are synthetic public dem
 
 No terminal or database edit is needed during judging.
 
-## Sixty-second version
+## Thirty-second judge test
 
 1. Open the public page:
 
-   > A missing payment status is not a recovery plan.
+   > Everything you need for PM-KISAN. Without figuring out the system.
 
-2. Click **Try Kisan Sahayak**, sign in, and start the conversation.
-3. Send:
+2. Point out **Check payment**, **Register**, **Fix details**, **Grievance**,
+   **Beneficiary list**, **eKYC**, and the independent-prototype disclosure.
+3. Click **Open synthetic demo**, sign in, and type:
 
    ```text
    PM Kisan ka paisa nahi aaya
    ```
 
-4. Show:
-   - the exact phrase;
-   - `Payment not received`;
-   - language source (`Validated AI` or deterministic fallback);
-   - actual check/plan/reply stages;
-   - separate eKYC and bank actions.
+4. The actual Payment Centre opens—not a chatbot—with:
+   - ₹2,000 status card and installment history;
+   - bank/UTR/payment-mode details under disclosure;
+   - a payment-stage tracker;
+   - separate eKYC and bank recovery actions.
 5. End:
 
-   > AI understands the citizen. Deterministic rules own the recovery workflow.
+   > PM-KISAN capabilities are the baseline. Kisan Sahayak makes them easier to find,
+   > understand and recover through.
 
 ## Three-minute primary demo
 
-### 0:00–0:20 — problem
+### 0:00–0:30 — complete service, not a chatbot
 
-> PM-KISAN provides eligible farmer families Rs. 6,000 each year in three
-> Rs. 2,000 installments. When one is missing, the next action may belong to
-> eKYC, a bank, a State/local office, payment processing, or escalation.
+Show the task-first public hub and say:
 
-### 0:20–0:45 — natural message
+> PM-KISAN already offers many services. We redesigned how citizens find,
+> understand and recover through them.
+
+Open the synthetic account. Briefly show Home, Payments, Services, Help and Profile.
+
+### 0:30–0:55 — natural-language service discovery
 
 Send:
 
@@ -61,47 +65,31 @@ Send:
 PM Kisan ka paisa nahi aaya
 ```
 
-The message triggers the real application service: safe interpretation, synthetic status lookup, deterministic diagnosis, task generation, persistence and bounded SMS response.
+The message routes to Payment Centre, triggers safe interpretation, synthetic status
+lookup, deterministic diagnosis, task generation, persistence and a bounded SMS reply.
 
-### 0:45–1:20 — recovery transformation
+### 0:55–1:35 — status becomes recovery
 
 Show:
 
-- `You said`;
-- `Kisan Sahayak understands`;
-- the completed backend stages;
+- installment history and payment stages;
+- technical fields under **View payment details**;
 - eKYC action;
 - bank DBT/NPCI mapping action;
 - who, where, ask, bring, safety and what happens next.
 
-### 1:20–2:05 — truthful completion and recheck
+### 1:35–2:15 — truthful completion and recheck
 
-Send:
+Choose **I did this** on the eKYC card. Explain that this records self-report only;
+it does not update PM-KISAN or eKYC. Then choose **Recheck synthetic case**.
 
-```text
-DONE
-YES
-```
+Repeat for the bank card. The separate deterministic recheck clears only the selected
+synthetic blocker.
 
-`YES` records self-report only. It does not update PM-KISAN or eKYC.
+To demonstrate channel continuity, open **SMS access** and use `DONE`, `YES`, `CHECK`
+or `bank wala kar diya`; the same recovery case and state boundaries apply.
 
-Then:
-
-```text
-CHECK
-```
-
-The separate deterministic synthetic recheck clears only that blocker.
-
-For the second action send:
-
-```text
-bank wala kar diya
-```
-
-The phrase selects the bank task rather than the first task. Recheck explicitly with `CHECK` or answer `haan` to the recheck question.
-
-### 2:05–2:35 — outcome
+### 2:15–2:40 — outcome
 
 Open **Recovery plan** and choose **Continue synthetic example** after both visible prerequisites clear.
 
@@ -109,7 +97,13 @@ Say clearly:
 
 > This is a synthetic payment outcome, not a real payment check or promise.
 
-### 2:35–3:00 — trust
+Advance the payment example one persisted stage at a time to show FTO, sanction,
+PFMS, bank response and synthetic credit.
+
+### 2:40–3:00 — breadth and trust
+
+Open **Services** and briefly show registration, mobile correction receipt,
+grievance drafting, beneficiary map/list, eKYC, Help/Resources and Manage Benefits.
 
 - **Real:** application, Worker, database, language/AI path, rules, workflow, provider abstraction.
 - **Conditional real:** SMS transport only after legitimate provisioning and validation.

@@ -1,7 +1,11 @@
 import type { SmsProvider } from "@ks/adapter-ports";
 import {
+  CitizenLanguageCodeSchema,
+  CitizenRouteRequestSchema,
+  CitizenServiceRequestTransitionSchema,
   CreateCaseRequestSchema,
   CreateSmsSessionRequestSchema,
+  CreateSyntheticServiceRequestSchema,
   DeliveryCallbackRequestSchema,
   DemoResetRequestSchema,
   EvidenceUploadRequestSchema,
@@ -28,6 +32,7 @@ import { MockSmsProvider, SinchSmsProvider } from "@ks/sms";
 import { type Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import { ZodError } from "zod";
+import { type CitizenPortalConfiguration, CitizenPortalService } from "./citizen-portal-service";
 import { PostgresKisanSahayakRepository } from "./postgres-repository";
 import type { KisanSahayakRepository } from "./repository";
 import {
@@ -70,12 +75,15 @@ type AppContext = Context<{ Bindings: AppBindings; Variables: AppVariables }>;
 export interface AppFactoryOptions {
   repository?: KisanSahayakRepository;
   service?: KisanSahayakService;
+  citizenService?: CitizenPortalService;
   serviceConfiguration?: ServiceConfiguration;
+  citizenServiceConfiguration?: CitizenPortalConfiguration;
 }
 
 export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
   const app = new Hono<{ Bindings: AppBindings; Variables: AppVariables }>();
   const injectedService = options.service;
+  const injectedCitizenService = options.citizenService;
 
   const serviceFor = (
     bindings: AppBindings,
@@ -106,6 +114,33 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
       },
       smsProvider,
     });
+  };
+
+  const citizenServiceFor = (bindings: AppBindings): CitizenPortalService => {
+    if (injectedCitizenService) {
+      return injectedCitizenService;
+    }
+    if (options.repository) {
+      return new CitizenPortalService(options.repository, options.citizenServiceConfiguration);
+    }
+    assertSafePrototypeConfig({
+      mode: bindings.KS_MODE,
+      allowLiveGovernmentAdapters: bindings.KS_ALLOW_LIVE_GOVERNMENT_ADAPTERS,
+      allowRealPii: bindings.KS_ALLOW_REAL_PII,
+      smsMode: bindings.KS_SMS_MODE,
+      packetFilingEnabled: bindings.KS_PACKET_FILING_ENABLED,
+    });
+    return new CitizenPortalService(
+      new PostgresKisanSahayakRepository(bindings.HYPERDRIVE.connectionString),
+      {
+        ...options.citizenServiceConfiguration,
+        openAi: {
+          apiKey: bindings.OPENAI_API_KEY,
+          model: bindings.OPENAI_MODEL,
+          timeoutMs: Number(bindings.OPENAI_TIMEOUT_MS),
+        },
+      },
+    );
   };
 
   app.use("*", async (context, next) => {
@@ -287,6 +322,154 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
         username: context.env.KS_REVIEWER_USERNAME,
         role: "SYNTHETIC_REVIEWER",
       }),
+    );
+  });
+
+  app.get("/v1/citizen/bootstrap", async (context) => {
+    const reviewer = await requireReviewer(context);
+    const languageCode = CitizenLanguageCodeSchema.optional().parse(
+      context.req.query("languageCode"),
+    );
+    const citizenService = citizenServiceFor(context.env);
+    const account = await citizenService.bootstrap(reviewer.runId, languageCode);
+    return context.json(
+      successEnvelope(context.get("requestId"), {
+        account,
+        services: citizenService.listServices(),
+      }),
+    );
+  });
+
+  app.get("/v1/citizen/services", async (context) => {
+    await requireReviewer(context);
+    const query = context.req.query("q");
+    if (query && query.length > 240) {
+      throw new ServiceError(
+        "KS_ERR_REQUEST_TOO_LARGE",
+        "Citizen service search is limited to 240 characters.",
+      );
+    }
+    const citizenService = citizenServiceFor(context.env);
+    return context.json(
+      successEnvelope(context.get("requestId"), {
+        services: citizenService.listServices(query),
+        query: query ?? null,
+      }),
+    );
+  });
+
+  app.post("/v1/citizen/route", async (context) => {
+    await requireReviewer(context);
+    requireIdempotencyKey(context.req.header("Idempotency-Key"));
+    const payload = CitizenRouteRequestSchema.parse(await parseJsonBody(context.req.raw));
+    const citizenService = citizenServiceFor(context.env);
+    return context.json(
+      successEnvelope(
+        context.get("requestId"),
+        await citizenService.route(payload.query, payload.languageCode),
+      ),
+    );
+  });
+
+  app.get("/v1/citizen/knowledge", async (context) => {
+    await requireReviewer(context);
+    const citizenService = citizenServiceFor(context.env);
+    return context.json(
+      successEnvelope(context.get("requestId"), {
+        articles: citizenService.getKnowledge(),
+      }),
+    );
+  });
+
+  app.get("/v1/citizen/geography", async (context) => {
+    await requireReviewer(context);
+    const citizenService = citizenServiceFor(context.env);
+    return context.json(successEnvelope(context.get("requestId"), citizenService.getGeography()));
+  });
+
+  app.get("/v1/citizen/contacts", async (context) => {
+    await requireReviewer(context);
+    const citizenService = citizenServiceFor(context.env);
+    return context.json(
+      successEnvelope(context.get("requestId"), {
+        contacts: citizenService.getContacts(),
+      }),
+    );
+  });
+
+  app.get("/v1/citizen/resources", async (context) => {
+    await requireReviewer(context);
+    const citizenService = citizenServiceFor(context.env);
+    return context.json(
+      successEnvelope(context.get("requestId"), {
+        resources: citizenService.getResources(),
+      }),
+    );
+  });
+
+  app.get("/v1/citizen/service-requests", async (context) => {
+    const reviewer = await requireReviewer(context);
+    const citizenService = citizenServiceFor(context.env);
+    return context.json(
+      successEnvelope(context.get("requestId"), {
+        serviceRequests: await citizenService.listServiceRequests(reviewer.runId),
+      }),
+    );
+  });
+
+  app.post("/v1/citizen/service-requests", async (context) => {
+    const reviewer = await requireReviewer(context);
+    const payload = CreateSyntheticServiceRequestSchema.parse(await parseJsonBody(context.req.raw));
+    assertRunResource(payload.accountId, reviewer);
+    const key = requireIdempotencyKey(context.req.header("Idempotency-Key"));
+    const citizenService = citizenServiceFor(context.env);
+    const execution = await citizenService.createServiceRequest(reviewer.runId, payload, key);
+    return context.json(
+      successEnvelope(context.get("requestId"), {
+        serviceRequest: execution.request,
+        replayed: execution.replayed,
+      }),
+      201,
+    );
+  });
+
+  app.get("/v1/citizen/service-requests/:serviceRequestId", async (context) => {
+    const reviewer = await requireReviewer(context);
+    const serviceRequestId = context.req.param("serviceRequestId");
+    assertRunResource(serviceRequestId, reviewer);
+    const citizenService = citizenServiceFor(context.env);
+    return context.json(
+      successEnvelope(context.get("requestId"), {
+        serviceRequest: await citizenService.getServiceRequest(reviewer.runId, serviceRequestId),
+      }),
+    );
+  });
+
+  app.post("/v1/citizen/service-requests/:serviceRequestId/transition", async (context) => {
+    const reviewer = await requireReviewer(context);
+    const serviceRequestId = context.req.param("serviceRequestId");
+    assertRunResource(serviceRequestId, reviewer);
+    const payload = CitizenServiceRequestTransitionSchema.parse(
+      await parseJsonBody(context.req.raw),
+    );
+    const key = requireIdempotencyKey(context.req.header("Idempotency-Key"));
+    const citizenService = citizenServiceFor(context.env);
+    const execution = await citizenService.transitionServiceRequest(
+      reviewer.runId,
+      serviceRequestId,
+      payload.transition,
+      key,
+      payload.note,
+    );
+    return context.json(
+      successEnvelope(
+        context.get("requestId"),
+        {
+          serviceRequest: execution.request,
+          replayed: execution.replayed,
+        },
+        { adapterLabel: "MOCKED" },
+      ),
     );
   });
 
@@ -582,6 +765,29 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
     );
   });
 
+  app.post("/v1/cases/:caseId/advance-payment-step", async (context) => {
+    const reviewer = await requireReviewer(context);
+    assertRunResource(context.req.param("caseId"), reviewer);
+    const payload = await parseJsonBody(context.req.raw);
+    assertSyntheticPayload(payload, "MOCKED");
+    const service = serviceFor(context.env);
+    const key = requireIdempotencyKey(context.req.header("Idempotency-Key"));
+    const caseId = context.req.param("caseId");
+    const execution = await service.executeIdempotent(
+      key,
+      payload,
+      `cases.advance-payment-step:${caseId}`,
+      () => service.advancePaymentStep(caseId),
+    );
+    return context.json(
+      successEnvelope(
+        context.get("requestId"),
+        { caseState: execution.value, replayed: execution.replayed },
+        { adapterLabel: "MOCKED", trace: { caseId } },
+      ),
+    );
+  });
+
   app.post("/v1/cases/:caseId/advance-payment", async (context) => {
     const reviewer = await requireReviewer(context);
     assertRunResource(context.req.param("caseId"), reviewer);
@@ -700,6 +906,7 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
           messages: [],
           stages: [],
           actions: [],
+          serviceRoute: null,
           updatedAt: null,
         }),
       );
@@ -721,6 +928,7 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
           messages: [],
           stages: [],
           actions: [],
+          serviceRoute: null,
           updatedAt: null,
         }),
       );
@@ -749,6 +957,10 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
           next: action.nextAction,
           status: "ACTION_NEEDED",
         })),
+        serviceRoute: liveServiceRoute(
+          [...session.messages].reverse().find((message) => message.direction === "INBOUND")
+            ?.parsedIntent,
+        ),
         updatedAt: messages.at(-1)?.createdAt ?? caseState.updatedAt,
       }),
     );
@@ -1330,6 +1542,79 @@ async function livePhoneHash(phone: string, secret: string): Promise<string> {
   return `PHONE-HASH-DEMO-LIVE-${token}`;
 }
 
+function liveServiceRoute(
+  parsedIntent: string | undefined,
+): { serviceId: string; label: string; path: string } | null {
+  if (!parsedIntent) {
+    return null;
+  }
+  const routes: Record<string, { serviceId: string; label: string; path: string }> = {
+    PAYMENT_NOT_RECEIVED: {
+      serviceId: "PAYMENT_RECOVERY",
+      label: "Payment recovery",
+      path: "/payments",
+    },
+    INTENT_PAYMENT_STOPPED: {
+      serviceId: "PAYMENT_RECOVERY",
+      label: "Payment recovery",
+      path: "/payments",
+    },
+    INTENT_REGISTRATION: {
+      serviceId: "REGISTRATION",
+      label: "New farmer registration",
+      path: "/registration",
+    },
+    INTENT_MOBILE_UPDATE: {
+      serviceId: "MOBILE_CORRECTION",
+      label: "Mobile number update",
+      path: "/profile/mobile",
+    },
+    INTENT_NAME_CORRECTION: {
+      serviceId: "NAME_CORRECTION",
+      label: "Name correction",
+      path: "/profile/name",
+    },
+    INTENT_BENEFICIARY_LIST: {
+      serviceId: "BENEFICIARY_DISCOVERY",
+      label: "Beneficiary discovery",
+      path: "/beneficiaries",
+    },
+    INTENT_EKYC: { serviceId: "EKYC", label: "eKYC Centre", path: "/ekyc" },
+    INTENT_GRIEVANCE: {
+      serviceId: "GRIEVANCE",
+      label: "Grievance Centre",
+      path: "/grievances",
+    },
+    INTENT_REFUND: { serviceId: "REFUND", label: "Benefit refund", path: "/manage/refund" },
+    INTENT_SURRENDER: {
+      serviceId: "SURRENDER",
+      label: "Benefit surrender",
+      path: "/manage/surrender",
+    },
+    INTENT_STATE_TRANSFER: {
+      serviceId: "STATE_TRANSFER_ADDRESS_CORRECTION",
+      label: "Land-location correction",
+      path: "/manage/state-transfer",
+    },
+    INTENT_POINT_OF_CONTACT: {
+      serviceId: "POC",
+      label: "Point of contact",
+      path: "/help/contacts",
+    },
+    INTENT_PMKMY: {
+      serviceId: "PM_KMY",
+      label: "PM-KMY information",
+      path: "/resources/pm-kmy",
+    },
+    INTENT_RESOURCES: {
+      serviceId: "RESOURCES",
+      label: "Guidelines and resources",
+      path: "/resources",
+    },
+  };
+  return routes[parsedIntent] ?? null;
+}
+
 function liveStages(caseState: KisanSahayakCase, session: SmsSession) {
   const latestInbound = [...session.messages]
     .reverse()
@@ -1627,6 +1912,86 @@ const openApiDocument = {
   },
   servers: [{ url: "/", description: "Same-origin prototype API" }],
   paths: {
+    "/v1/citizen/bootstrap": {
+      get: {
+        summary: "Bootstrap the reviewer-run synthetic citizen account",
+        description:
+          "Creates or returns one deterministic, versioned citizen projection owned by the authenticated reviewer run.",
+        security: [{ CitizenReviewer: [] }],
+      },
+    },
+    "/v1/citizen/services": {
+      get: {
+        summary: "List or search the versioned citizen service catalog",
+        description:
+          "Uses bounded deterministic English, Hindi, and Hinglish phrase matching over the static catalog.",
+        security: [{ CitizenReviewer: [] }],
+      },
+    },
+    "/v1/citizen/route": {
+      post: {
+        summary: "Route a safe natural-language phrase to a citizen service",
+        description:
+          "Returns a deterministic service match without calling a live government or AI integration.",
+        security: [{ CitizenReviewer: [] }, { PrototypeBoundary: [] }],
+      },
+    },
+    "/v1/citizen/knowledge": {
+      get: {
+        summary: "Read curated source-dated citizen knowledge articles",
+        description: "Returns versioned guides and FAQs from static synthetic fixtures.",
+        security: [{ CitizenReviewer: [] }],
+      },
+    },
+    "/v1/citizen/geography": {
+      get: {
+        summary: "Read the fictional citizen geography hierarchy",
+        description: "Returns State-to-Village synthetic aliases and aggregate demo counts only.",
+        security: [{ CitizenReviewer: [] }],
+      },
+    },
+    "/v1/citizen/contacts": {
+      get: {
+        summary: "List synthetic points of contact",
+        description: "Returns fictional office, role, and contact tokens without real PII.",
+        security: [{ CitizenReviewer: [] }],
+      },
+    },
+    "/v1/citizen/resources": {
+      get: {
+        summary: "List source-dated citizen resources",
+        description: "Returns curated official links and a clearly marked synthetic demo guide.",
+        security: [{ CitizenReviewer: [] }],
+      },
+    },
+    "/v1/citizen/service-requests": {
+      get: {
+        summary: "List service requests owned by the reviewer run",
+        description: "Returns only synthetic service-request projections for the current run.",
+        security: [{ CitizenReviewer: [] }],
+      },
+      post: {
+        summary: "Create an idempotent demo-only citizen service request",
+        description:
+          "Safety-scans bounded input and records NOT_FILED_IN_PROTOTYPE / SUBMITTED_TO_DEMO only.",
+        security: [{ CitizenReviewer: [] }, { PrototypeBoundary: [] }],
+      },
+    },
+    "/v1/citizen/service-requests/{service_request_id}": {
+      get: {
+        summary: "Read one reviewer-owned citizen service request",
+        description: "Enforces reviewer-run ownership before loading the synthetic projection.",
+        security: [{ CitizenReviewer: [] }],
+      },
+    },
+    "/v1/citizen/service-requests/{service_request_id}/transition": {
+      post: {
+        summary: "Apply an allowed idempotent mock request transition",
+        description:
+          "Appends synthetic timeline and audit entries without changing the never-filed boundary.",
+        security: [{ CitizenReviewer: [] }, { PrototypeBoundary: [] }],
+      },
+    },
     "/v1/demo-fixtures": { get: { summary: "List deterministic synthetic fixtures" } },
     "/v1/demo/reset": {
       post: { summary: "Reset all synthetic fixtures after explicit confirmation" },
@@ -1655,6 +2020,13 @@ const openApiDocument = {
     "/v1/cases/{case_id}/advance-payment": {
       post: { summary: "Run the explicit MOCKED payment timeline" },
     },
+    "/v1/cases/{case_id}/advance-payment-step": {
+      post: {
+        summary: "Advance exactly one persisted MOCKED payment stage",
+        description:
+          "Supports visible FTO, sanction, PFMS, bank-response, and credit transitions without using elapsed fake animation.",
+      },
+    },
     "/v1/sms/sessions": { post: { summary: "Create a synthetic SMS simulator session" } },
     "/v1/sms/inbound": { post: { summary: "Process normalized, idempotent simulator SMS" } },
     "/v1/sms/delivery-callback": {
@@ -1677,6 +2049,12 @@ const openApiDocument = {
         in: "header",
         name: "X-KS-Request-Label",
         description: "Only SYNTHETIC, MOCKED or SYNTHETIC_SMS_SIMULATOR are accepted.",
+      },
+      CitizenReviewer: {
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "Signed synthetic reviewer session",
+        description: "Run-scoped reviewer authentication for citizen resources.",
       },
     },
   },

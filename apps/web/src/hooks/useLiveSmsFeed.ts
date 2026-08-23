@@ -9,6 +9,7 @@ const EMPTY_FEED: LiveSmsFeed = {
   messages: [],
   stages: [],
   actions: [],
+  serviceRoute: null,
   updatedAt: null,
 };
 

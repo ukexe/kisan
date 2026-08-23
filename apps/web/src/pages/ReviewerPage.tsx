@@ -10,13 +10,13 @@ export function ReviewerPage() {
   const startCanonical = async () => {
     const access = await resetDemo();
     await initializeDemo("SYNTH-PMK-001", "hi-Latn", access.runId);
-    navigate("/app");
+    navigate("/conversation");
   };
 
   const startFallback = async () => {
     const access = await resetDemo();
     await initializeDemo("SYNTH-PMK-005", "en", access.runId);
-    navigate("/app");
+    navigate("/conversation");
   };
 
   return (

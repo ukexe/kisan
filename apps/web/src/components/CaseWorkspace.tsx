@@ -93,7 +93,7 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
       <header className="case-hero case-hero--consumer">
         <div>
           <LabelChip tone="synthetic">YOUR SYNTHETIC RECOVERY CASE</LabelChip>
-          <h1>Your payment issue</h1>
+          {embedded ? <h2>Your recovery plan</h2> : <h1>Your payment issue</h1>}
           <p>
             {credited
               ? "The demonstration reached a synthetic credited state. No real payment or government record changed."

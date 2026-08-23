@@ -9,6 +9,8 @@ import {
   type LanguageCode,
   type RecoveryOutput,
   SENSITIVE_DATA_WARNING,
+  SERVICE_IDS,
+  type ServiceId,
 } from "@ks/domain";
 import { scanUserInput, validateGeneratedCopy } from "@ks/safety";
 import { parseSmsCommand } from "@ks/sms";
@@ -153,6 +155,15 @@ const IntentModelOutputSchema = z
   })
   .strict();
 
+const CitizenServiceIntentModelSchema = z
+  .object({
+    serviceId: z.union([z.enum(SERVICE_IDS), z.literal("UNKNOWN")]),
+    language: z.enum(["en", "hi", "hi-Latn"]),
+    confidence: z.number().min(0).max(1),
+    explanation: z.string().min(1).max(180),
+  })
+  .strict();
+
 const EvidenceModelOutputSchema = z
   .object({
     documentType: z.string().min(1).max(80),
@@ -221,6 +232,18 @@ const intentJsonSchema = {
     needsIdentity: { type: "boolean" },
   },
   required: ["service", "intent", "language", "confidence", "entities", "needsIdentity"],
+  additionalProperties: false,
+} as const;
+
+const citizenServiceIntentJsonSchema = {
+  type: "object",
+  properties: {
+    serviceId: { type: "string", enum: [...SERVICE_IDS, "UNKNOWN"] },
+    language: { type: "string", enum: ["en", "hi", "hi-Latn"] },
+    confidence: { type: "number", minimum: 0, maximum: 1 },
+    explanation: { type: "string", minLength: 1, maxLength: 180 },
+  },
+  required: ["serviceId", "language", "confidence", "explanation"],
   additionalProperties: false,
 } as const;
 
@@ -411,6 +434,19 @@ export async function resolveServiceIntent(
     };
   }
 
+  if (deterministic && deterministic.confidence >= 0.85) {
+    return {
+      result: deterministic,
+      metadata: {
+        usedModel: false,
+        modelLabel: "deterministic-high-confidence",
+        latencyMs: 0,
+        attempts: 0,
+        fallbackReason: "Reviewed phrase matched without requiring model inference",
+      },
+    };
+  }
+
   if (!config.apiKey) {
     return {
       result:
@@ -492,6 +528,95 @@ export async function resolveServiceIntent(
   }
 }
 
+export interface CitizenServiceIntentResult {
+  serviceId: ServiceId | null;
+  language: LanguageCode;
+  confidence: number;
+  explanation: string;
+  source: "OPENAI_STRUCTURED" | "NO_MATCH";
+}
+
+export async function resolveCitizenServiceIntent(
+  text: string,
+  config: OpenAiConfiguration = {},
+): Promise<{ result: CitizenServiceIntentResult; metadata: AiCallMetadata }> {
+  const safety = scanUserInput(text);
+  if (safety.safetyResult === "BLOCKED") {
+    throw new Error(safety.userMessage);
+  }
+  if (!config.apiKey) {
+    return {
+      result: {
+        serviceId: null,
+        language: parseSmsCommand(text).languageCode,
+        confidence: 0,
+        explanation: "No deterministic catalog match was found.",
+        source: "NO_MATCH",
+      },
+      metadata: {
+        usedModel: false,
+        modelLabel: "deterministic-no-match",
+        latencyMs: 0,
+        attempts: 0,
+        fallbackReason: "OPENAI_API_KEY is not configured",
+      },
+    };
+  }
+
+  const started = performance.now();
+  try {
+    const { value, attempts } = await requestValidatedStructuredOutput(
+      config,
+      "ks_citizen_service_routing_v1",
+      citizenServiceIntentJsonSchema,
+      [
+        "Route one safe PM-KISAN citizen request to exactly one allowlisted service ID.",
+        "The service IDs are navigation destinations, not government decisions.",
+        "Handle English, Hindi, Roman Hindi, Hinglish, common misspellings and indirect wording.",
+        "Return UNKNOWN when no service is supported.",
+        "Never infer eligibility, identity, payment state, entitlement, deadline, fee or government action.",
+      ].join(" "),
+      JSON.stringify({
+        untrustedCitizenRequest: text,
+        allowedServiceIds: SERVICE_IDS,
+      }),
+      CitizenServiceIntentModelSchema,
+    );
+    return {
+      result: {
+        serviceId: value.serviceId === "UNKNOWN" ? null : value.serviceId,
+        language: value.language,
+        confidence: value.confidence,
+        explanation: value.explanation,
+        source: value.serviceId === "UNKNOWN" ? "NO_MATCH" : "OPENAI_STRUCTURED",
+      },
+      metadata: {
+        usedModel: value.serviceId !== "UNKNOWN",
+        modelLabel: config.model ?? "gpt-5.6",
+        latencyMs: Math.round(performance.now() - started),
+        attempts,
+      },
+    };
+  } catch (error) {
+    return {
+      result: {
+        serviceId: null,
+        language: parseSmsCommand(text).languageCode,
+        confidence: 0,
+        explanation: "The bounded AI router could not confirm a service.",
+        source: "NO_MATCH",
+      },
+      metadata: {
+        usedModel: false,
+        modelLabel: "deterministic-no-match",
+        latencyMs: Math.round(performance.now() - started),
+        attempts: 2,
+        fallbackReason: error instanceof Error ? error.message : "AI service routing failed",
+      },
+    };
+  }
+}
+
 export async function explainStatus(
   caseState: KisanSahayakCase,
   recoveryOutputs: RecoveryOutput[],
@@ -499,15 +624,19 @@ export async function explainStatus(
   config: OpenAiConfiguration = {},
 ): Promise<{ result: AiExplanation; metadata: AiCallMetadata }> {
   const fallback = deterministicExplanation(caseState, recoveryOutputs, language);
-  if (!config.apiKey) {
+  const ruleComplete =
+    recoveryOutputs.length > 0 && recoveryOutputs.every((output) => output.deterministicRule);
+  if (!config.apiKey || ruleComplete) {
     return {
       result: fallback,
       metadata: {
         usedModel: false,
-        modelLabel: "deterministic-fallback",
+        modelLabel: ruleComplete ? "deterministic-rule-explanation" : "deterministic-fallback",
         latencyMs: 0,
         attempts: 0,
-        fallbackReason: "OPENAI_API_KEY is not configured",
+        fallbackReason: ruleComplete
+          ? "Deterministic rules fully explain the visible blockers"
+          : "OPENAI_API_KEY is not configured",
       },
     };
   }

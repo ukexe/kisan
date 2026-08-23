@@ -1,4 +1,10 @@
-import type { KisanSahayakCase, SmsSession, SyntheticFixture } from "@ks/domain";
+import type {
+  KisanSahayakCase,
+  SmsSession,
+  SyntheticCitizenAccount,
+  SyntheticFixture,
+  SyntheticServiceRequest,
+} from "@ks/domain";
 
 export interface StoredIdempotencyResult {
   requestHash: string;
@@ -26,6 +32,14 @@ export interface KisanSahayakRepository {
   getCase(caseId: string): Promise<KisanSahayakCase | undefined>;
   getCaseByAlias(caseAlias: string): Promise<KisanSahayakCase | undefined>;
   saveCase(caseState: KisanSahayakCase): Promise<void>;
+  getCitizenAccount(reviewerRunId: string): Promise<SyntheticCitizenAccount | undefined>;
+  saveCitizenAccount(account: SyntheticCitizenAccount): Promise<void>;
+  listServiceRequests(reviewerRunId: string): Promise<SyntheticServiceRequest[]>;
+  getServiceRequest(
+    reviewerRunId: string,
+    serviceRequestId: string,
+  ): Promise<SyntheticServiceRequest | undefined>;
+  saveServiceRequest(request: SyntheticServiceRequest): Promise<void>;
   getSmsSession(phoneHash: string): Promise<SmsSession | undefined>;
   getSmsSessionById(sessionId: string): Promise<SmsSession | undefined>;
   listSmsSessions(): Promise<SmsSession[]>;
@@ -46,11 +60,15 @@ function clone<T>(value: T): T {
 
 export class InMemoryKisanSahayakRepository implements KisanSahayakRepository {
   private readonly cases = new Map<string, KisanSahayakCase>();
+  private readonly citizenAccounts = new Map<string, SyntheticCitizenAccount>();
+  private readonly serviceRequests = new Map<string, SyntheticServiceRequest>();
   private readonly sessions = new Map<string, SmsSession>();
   private readonly idempotency = new Map<string, StoredIdempotencyResult>();
 
   async reset(): Promise<void> {
     this.cases.clear();
+    this.citizenAccounts.clear();
+    this.serviceRequests.clear();
     this.sessions.clear();
     this.idempotency.clear();
   }
@@ -79,6 +97,34 @@ export class InMemoryKisanSahayakRepository implements KisanSahayakRepository {
 
   async saveCase(caseState: KisanSahayakCase): Promise<void> {
     this.cases.set(caseState.caseId, clone(caseState));
+  }
+
+  async getCitizenAccount(reviewerRunId: string): Promise<SyntheticCitizenAccount | undefined> {
+    const account = this.citizenAccounts.get(reviewerRunId);
+    return account ? clone(account) : undefined;
+  }
+
+  async saveCitizenAccount(account: SyntheticCitizenAccount): Promise<void> {
+    this.citizenAccounts.set(account.reviewerRunId, clone(account));
+  }
+
+  async listServiceRequests(reviewerRunId: string): Promise<SyntheticServiceRequest[]> {
+    return [...this.serviceRequests.values()]
+      .filter((request) => request.reviewerRunId === reviewerRunId)
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+      .map(clone);
+  }
+
+  async getServiceRequest(
+    reviewerRunId: string,
+    serviceRequestId: string,
+  ): Promise<SyntheticServiceRequest | undefined> {
+    const request = this.serviceRequests.get(serviceRequestId);
+    return request?.reviewerRunId === reviewerRunId ? clone(request) : undefined;
+  }
+
+  async saveServiceRequest(request: SyntheticServiceRequest): Promise<void> {
+    this.serviceRequests.set(request.serviceRequestId, clone(request));
   }
 
   async getSmsSession(phoneHash: string): Promise<SmsSession | undefined> {

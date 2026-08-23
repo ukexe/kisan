@@ -41,7 +41,7 @@ export default defineConfig({
         command: [
           "pnpm --filter @ks/web build",
           [
-            "pnpm exec wrangler dev --port 8787",
+            'pnpm exec wrangler dev --config "wrangler.e2e.jsonc" --port 8787',
             `--var "KS_REVIEWER_PASSWORD:${reviewerPassword}"`,
             `--var "DEMO_SESSION_SECRET:${sessionSecret}"`,
             `--var "DEMO_ADMIN_SECRET:${adminSecret}"`,

@@ -30,10 +30,16 @@ export const SMS_TEMPLATE_CATALOG = {
       "Apni problem apne shabdon me bheje, jaise: PM Kisan ka paisa nahi aaya. Aadhaar, OTP, PIN ya bank password na bheje. Rokne ke liye STOP.",
   },
   KS_SMS_HELP_01: {
-    en: "Kisan Sahayak independent demo: describe a payment, eKYC, bank DBT or land issue naturally. Never send Aadhaar, OTP, PIN or password. STOP to stop.",
-    hi: "किसान सहायक डेमो: भुगतान, eKYC, बैंक DBT या जमीन की समस्या लिखें। आधार, OTP, PIN या पासवर्ड न भेजें। रोकने के लिए STOP।",
+    en: "KS demo: ask about payment, registration, mobile/name correction, eKYC, grievance or village list. Never send Aadhaar, OTP, PIN or password. STOP to stop.",
+    hi: "KS डेमो: भुगतान, पंजीकरण, मोबाइल/नाम, eKYC, शिकायत या गांव सूची पूछें। आधार, OTP, PIN/पासवर्ड न भेजें। STOP से रोकें।",
     "hi-Latn":
-      "Kisan Sahayak independent demo: payment, eKYC, bank DBT ya zameen ki problem apne shabdon me bheje. Aadhaar, OTP, PIN/password na bheje. STOP se band.",
+      "KS demo: payment, registration, mobile/naam correction, eKYC, grievance ya gaon list pooche. Aadhaar, OTP, PIN/password na bheje. STOP se band.",
+  },
+  KS_SMS_SERVICE_ROUTE_01: {
+    en: "Understood: {service}. Open that service in the Kisan Sahayak web demo at {path}. No government record was checked or changed.",
+    hi: "समझा: {service}। किसान सहायक वेब डेमो में {path} सेवा खोलें। कोई सरकारी रिकॉर्ड जांचा या बदला नहीं गया।",
+    "hi-Latn":
+      "Samajh gaya: {service}. Kisan Sahayak web demo me {path} khole. Koi sarkari record check ya change nahi hua.",
   },
   KS_SMS_STOP_01: {
     en: "You are unsubscribed from Kisan Sahayak demo SMS. No more reminders. Reply START to opt in again.",
@@ -192,6 +198,16 @@ export type SmsCommand =
   | "INTENT_BANK_MAPPING"
   | "INTENT_LAND_SEEDING"
   | "INTENT_GRIEVANCE"
+  | "INTENT_REGISTRATION"
+  | "INTENT_MOBILE_UPDATE"
+  | "INTENT_NAME_CORRECTION"
+  | "INTENT_BENEFICIARY_LIST"
+  | "INTENT_REFUND"
+  | "INTENT_SURRENDER"
+  | "INTENT_STATE_TRANSFER"
+  | "INTENT_POINT_OF_CONTACT"
+  | "INTENT_PMKMY"
+  | "INTENT_RESOURCES"
   | "SENSITIVE_INPUT"
   | "LIVE_INTEGRATION_REQUEST"
   | "AMBIGUOUS"
@@ -266,6 +282,51 @@ const commandAliases: Record<string, SmsCommand> = {
 };
 
 const intentMatchers: ReadonlyArray<{ command: SmsCommand; pattern: RegExp }> = [
+  {
+    command: "INTENT_MOBILE_UPDATE",
+    pattern:
+      /\b(?:mobile|phone)\b.*\b(?:change|update|badal|naya)\b|\b(?:change|update|badal)\b.*\b(?:mobile|phone)\b|मोबाइल.*(?:बदल|अपडेट)/iu,
+  },
+  {
+    command: "INTENT_NAME_CORRECTION",
+    pattern:
+      /\b(?:name|naam)\b.*\b(?:wrong|galat|correct|sahi|change)\b|\b(?:wrong|galat|correct|sahi)\b.*\b(?:name|naam)\b|नाम.*(?:गलत|सही|सुधार)/iu,
+  },
+  {
+    command: "INTENT_REGISTRATION",
+    pattern:
+      /\b(?:new|naya|farmer|kisan)\b.*\b(?:register|registration|apply)\b|\b(?:register|registration)\b|पंजीकरण|नया\s+किसान/iu,
+  },
+  {
+    command: "INTENT_BENEFICIARY_LIST",
+    pattern:
+      /\b(?:beneficiary|beneficiaries|gaon|village)\b.*\b(?:list|suchi|dekhn|count)\b|\bbeneficiary\s+list\b|लाभार्थी\s+सूची|गांव.*सूची/iu,
+  },
+  {
+    command: "INTENT_REFUND",
+    pattern: /\b(?:refund|repay|return\s+money|paisa\s+wapas)\b|रिफंड|पैसा\s+वापस/iu,
+  },
+  {
+    command: "INTENT_SURRENDER",
+    pattern: /\b(?:surrender|stop\s+benefit|benefit\s+nahi\s+chahiye)\b|लाभ\s+छोड़/iu,
+  },
+  {
+    command: "INTENT_STATE_TRANSFER",
+    pattern:
+      /\b(?:state\s+transfer|wrong\s+(?:state|district)|address\s+correction)\b|राज्य\s+बदल/iu,
+  },
+  {
+    command: "INTENT_POINT_OF_CONTACT",
+    pattern: /\b(?:point\s+of\s+contact|poc|officer|contact\s+help)\b|अधिकारी|संपर्क/iu,
+  },
+  {
+    command: "INTENT_PMKMY",
+    pattern: /\b(?:pm[\s-]?kmy|maan\s+dhan|pension)\b|पेंशन|मानधन/iu,
+  },
+  {
+    command: "INTENT_RESOURCES",
+    pattern: /\b(?:guideline|download|kcc\s+form|circular|resource)\b|दिशानिर्देश|डाउनलोड/iu,
+  },
   {
     command: "INTENT_EKYC",
     pattern: /\b(?:e[\s-]?kyc|kyc)\b|ई[\s-]?केवाईसी/iu,
@@ -784,6 +845,17 @@ export function resolveSmsCommand(
     };
   }
 
+  const serviceRoute = smsServiceRoute(parsed.command);
+  if (serviceRoute) {
+    return {
+      nextState: "KS_SMS_AWAITING_INTENT",
+      templateId: "KS_SMS_SERVICE_ROUTE_01",
+      variables: serviceRoute,
+      eventType: "SMS_COMMAND_PARSED",
+      unknownCommandCount: 0,
+    };
+  }
+
   if (parsed.command === "INTENT_PAYMENT_STOPPED") {
     const noBlockers = caseState.activeFailureIds.length === 0;
     const actions = caseState.diagnosis.map((output) => smsActionLabel(output.failureId));
@@ -862,6 +934,25 @@ export function resolveSmsCommand(
     eventType: "SMS_UNKNOWN_COMMAND",
     unknownCommandCount: nextUnknownCount,
   };
+}
+
+function smsServiceRoute(command: SmsCommand): { service: string; path: string } | undefined {
+  const routes: Partial<Record<SmsCommand, { service: string; path: string }>> = {
+    INTENT_REGISTRATION: { service: "new farmer registration", path: "/registration" },
+    INTENT_MOBILE_UPDATE: { service: "mobile number update", path: "/profile/mobile" },
+    INTENT_NAME_CORRECTION: { service: "name correction", path: "/profile/name" },
+    INTENT_BENEFICIARY_LIST: { service: "village beneficiary list", path: "/beneficiaries" },
+    INTENT_REFUND: { service: "benefit refund", path: "/manage/refund" },
+    INTENT_SURRENDER: { service: "benefit surrender", path: "/manage/surrender" },
+    INTENT_STATE_TRANSFER: {
+      service: "cultivable-land location correction",
+      path: "/manage/state-transfer",
+    },
+    INTENT_POINT_OF_CONTACT: { service: "point of contact", path: "/help/contacts" },
+    INTENT_PMKMY: { service: "PM-KMY information", path: "/resources/pm-kmy" },
+    INTENT_RESOURCES: { service: "guidelines and resources", path: "/resources" },
+  };
+  return routes[command];
 }
 
 function randomId(prefix: string): string {

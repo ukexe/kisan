@@ -186,3 +186,42 @@ The Cursor coding agent:
 No real SMS number/account or OpenAI key was supplied. Therefore neither live
 telecom nor live model execution is claimed by this entry.
 
+## PM-KISAN citizen-experience transformation — 2026-08-23
+
+Cursor agents completed a public, read-only PM-KISAN capability audit and created the
+26 artifacts in `research/pmkisan-redesign/`. No form was submitted, CAPTCHA solved,
+OTP requested, beneficiary report retrieved, authenticated government area accessed,
+or undocumented API inspected.
+
+The implementation:
+
+- repositioned Kisan Sahayak as “PM-KISAN, redesigned around the citizen”;
+- added a task-first public hub and authenticated Home, Payments, Services, Help and
+  Profile navigation;
+- added a run-scoped synthetic citizen projection, six installments, notifications,
+  service catalog, knowledge, resources, fictional geography and contacts;
+- added one audited generic request workflow for registration, corrections, grievance,
+  eKYC, refund, surrender, revocation and narrow location correction;
+- preserved `NOT_FILED_IN_PROTOTYPE`, synthetic-only validation and reviewer-run
+  ownership in PostgreSQL migration `0004`;
+- embedded the existing deterministic recovery engine in Payment Centre;
+- added one-stage-at-a-time mock payment progression while retaining the canonical
+  compatibility completion path;
+- expanded SMS parsing and fixed templates to registration, mobile/name correction,
+  beneficiary discovery, refund, surrender, location correction, POC, PM-KMY and
+  resources;
+- added optional bounded AI routing only after reviewed phrases and deterministic
+  catalog search fail;
+- short-circuited reviewed high-confidence phrases and fully deterministic status
+  explanations to reduce latency and avoid unnecessary model calls;
+- added a redacted live-SMS service-route projection and authenticated browser bridge;
+- rejected decorative 3D and used a lazy, keyboard-operable schematic 2D map with a
+  list/table equivalent;
+- expanded unit, API, browser, accessibility, mobile, language, theme and performance
+  validation.
+
+AI remains non-authoritative. It can select an allowlisted service, explain structured
+synthetic state, or assist bounded drafting; it cannot decide eligibility, payment,
+entitlement, official action or government status. Live government integration and
+live SMS remain disabled.
+

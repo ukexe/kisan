@@ -10,7 +10,7 @@ test("TEST-DEMO unresolved KS-93 produces only a gated unfiled packet", async ({
   }
   await page.getByRole("link", { name: "Reviewer tools" }).click();
   await page.getByRole("button", { name: /Start packet fallback/i }).click();
-  await expect(page).toHaveURL(/\/app$/);
+  await expect(page).toHaveURL(/\/conversation$/);
 
   const input = page.getByLabel("Type a message");
   await expect(input).toBeEnabled({ timeout: 90_000 });

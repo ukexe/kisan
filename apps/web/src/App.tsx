@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { ErrorToast, LoadingOverlay } from "./components/Shared";
 import { useDemo } from "./context/DemoContext";
-import { PublicSite } from "./pages/PublicSite";
+import { PublicServiceHub } from "./pages/PublicServiceHub";
 
 const AppShell = lazy(() =>
   import("./components/AppShell").then((module) => ({ default: module.AppShell })),
@@ -12,6 +12,68 @@ const AboutSafety = lazy(() =>
 );
 const AppHome = lazy(() =>
   import("./pages/AppHome").then((module) => ({ default: module.AppHome })),
+);
+const CitizenHomePage = lazy(() =>
+  import("./pages/CitizenHomePage").then((module) => ({ default: module.CitizenHomePage })),
+);
+const ServicesPage = lazy(() =>
+  import("./pages/ServicesPage").then((module) => ({ default: module.ServicesPage })),
+);
+const PaymentsPage = lazy(() =>
+  import("./pages/PaymentsPage").then((module) => ({ default: module.PaymentsPage })),
+);
+const ProfilePage = lazy(() =>
+  import("./pages/ProfilePages").then((module) => ({ default: module.ProfilePage })),
+);
+const CorrectionPage = lazy(() =>
+  import("./pages/ProfilePages").then((module) => ({ default: module.CorrectionPage })),
+);
+const GrievancePage = lazy(() =>
+  import("./pages/GrievancePage").then((module) => ({ default: module.GrievancePage })),
+);
+const RegistrationPage = lazy(() =>
+  import("./pages/RegistrationPages").then((module) => ({ default: module.RegistrationPage })),
+);
+const RegistrationStatusPage = lazy(() =>
+  import("./pages/RegistrationPages").then((module) => ({
+    default: module.RegistrationStatusPage,
+  })),
+);
+const BeneficiaryPage = lazy(() =>
+  import("./pages/BeneficiaryPage").then((module) => ({ default: module.BeneficiaryPage })),
+);
+const EkycPage = lazy(() =>
+  import("./pages/EkycPage").then((module) => ({ default: module.EkycPage })),
+);
+const HelpPage = lazy(() =>
+  import("./pages/HelpResourcePages").then((module) => ({ default: module.HelpPage })),
+);
+const ContactsPage = lazy(() =>
+  import("./pages/HelpResourcePages").then((module) => ({ default: module.ContactsPage })),
+);
+const ResourcesPage = lazy(() =>
+  import("./pages/HelpResourcePages").then((module) => ({ default: module.ResourcesPage })),
+);
+const PmKmyPage = lazy(() =>
+  import("./pages/HelpResourcePages").then((module) => ({ default: module.PmKmyPage })),
+);
+const ManageBenefitsPage = lazy(() =>
+  import("./pages/ManageBenefitsPages").then((module) => ({
+    default: module.ManageBenefitsPage,
+  })),
+);
+const ManageBenefitFlowPage = lazy(() =>
+  import("./pages/ManageBenefitsPages").then((module) => ({
+    default: module.ManageBenefitFlowPage,
+  })),
+);
+const RevocationStatusPage = lazy(() =>
+  import("./pages/ManageBenefitsPages").then((module) => ({
+    default: module.RevocationStatusPage,
+  })),
+);
+const SmsAccessPage = lazy(() =>
+  import("./pages/SmsAccessPage").then((module) => ({ default: module.SmsAccessPage })),
 );
 const CasePage = lazy(() =>
   import("./pages/CasePage").then((module) => ({ default: module.CasePage })),
@@ -38,12 +100,30 @@ export default function App() {
           }
         >
           <Routes>
-            <Route path="/" element={<PublicSite />} />
+            <Route path="/" element={<PublicServiceHub />} />
             <Route path="/about-safety" element={<AboutSafety />} />
             <Route path="/login" element={<ReviewerLogin />} />
             <Route element={<RequireReviewer />}>
               <Route element={<AppShell />}>
-                <Route path="/app" element={<AppHome />} />
+                <Route path="/app" element={<CitizenHomePage />} />
+                <Route path="/payments" element={<PaymentsPage />} />
+                <Route path="/services" element={<ServicesPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/profile/:kind" element={<CorrectionPage />} />
+                <Route path="/grievances" element={<GrievancePage />} />
+                <Route path="/registration" element={<RegistrationPage />} />
+                <Route path="/registration/status" element={<RegistrationStatusPage />} />
+                <Route path="/beneficiaries" element={<BeneficiaryPage />} />
+                <Route path="/ekyc" element={<EkycPage />} />
+                <Route path="/help" element={<HelpPage />} />
+                <Route path="/help/contacts" element={<ContactsPage />} />
+                <Route path="/resources" element={<ResourcesPage />} />
+                <Route path="/resources/pm-kmy" element={<PmKmyPage />} />
+                <Route path="/manage" element={<ManageBenefitsPage />} />
+                <Route path="/manage/revocation-status" element={<RevocationStatusPage />} />
+                <Route path="/manage/:action" element={<ManageBenefitFlowPage />} />
+                <Route path="/sms" element={<SmsAccessPage />} />
+                <Route path="/conversation" element={<AppHome />} />
                 <Route path="/demo" element={<ReviewerPage />} />
                 <Route path="/reviewer" element={<ReviewerPage />} />
                 <Route path="/recovery" element={<CasePage />} />
@@ -129,14 +209,30 @@ function RouteMetadata() {
   const { pathname } = useLocation();
   useEffect(() => {
     const publicRoute = pathname === "/" || pathname === "/about-safety";
+    const titles: Record<string, string> = {
+      "/app": "My PM-KISAN — Kisan Sahayak",
+      "/payments": "Payments — Kisan Sahayak",
+      "/services": "Services — Kisan Sahayak",
+      "/profile": "Profile and corrections — Kisan Sahayak",
+      "/grievances": "Grievance Centre — Kisan Sahayak",
+      "/registration": "Synthetic registration — Kisan Sahayak",
+      "/beneficiaries": "Beneficiary discovery — Kisan Sahayak",
+      "/ekyc": "eKYC Centre — Kisan Sahayak",
+      "/help": "Help and guidance — Kisan Sahayak",
+      "/resources": "Resources — Kisan Sahayak",
+      "/manage": "Manage benefits — Kisan Sahayak",
+      "/sms": "SMS access — Kisan Sahayak",
+    };
     document.title =
       pathname === "/about-safety"
         ? "Safety and boundaries — Kisan Sahayak"
         : pathname === "/login"
           ? "Reviewer access — Kisan Sahayak"
-          : publicRoute
-            ? "Kisan Sahayak — PM-KISAN Recovery Companion"
-            : "Your recovery conversation — Kisan Sahayak";
+          : titles[pathname]
+            ? titles[pathname]
+            : publicRoute
+              ? "Kisan Sahayak — PM-KISAN redesigned around the citizen"
+              : "PM-KISAN service — Kisan Sahayak";
     const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
     robots?.setAttribute(
       "content",

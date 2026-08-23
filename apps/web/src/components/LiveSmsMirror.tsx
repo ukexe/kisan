@@ -112,6 +112,16 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
               )}
             </ol>
           </div>
+          {feed.serviceRoute && (
+            <div className="live-service-route" role="status">
+              <Radio size={18} aria-hidden="true" />
+              <div>
+                <small>RELEVANT SERVICE CONTEXT</small>
+                <strong>{feed.serviceRoute.label}</strong>
+                <span>{feed.serviceRoute.path}</span>
+              </div>
+            </div>
+          )}
           {feed.actions.length > 0 && (
             <div className="live-actions">
               <strong>Recovery plan from the received SMS</strong>

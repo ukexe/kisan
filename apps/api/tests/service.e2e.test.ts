@@ -128,6 +128,47 @@ describe("TEST-E2E-001 canonical SMS recovery", () => {
     expect(reopened.activeFailureIds).toEqual([]);
   });
 
+  it("persists one visible mock payment stage per explicit step", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    let caseState = await service.prepareCase("SYNTH-CASE-001", "en");
+    for (const task of caseState.tasks) {
+      await service.markTaskDone(task.taskId, "test-harness");
+      caseState = await service.applyTaskMockUpdate(caseState.caseId, task.taskId);
+    }
+    expect(caseState.currentPmkState).toBe("PMK_LIFECYCLE_PREREQUISITES_VERIFIED");
+
+    const states: string[] = [];
+    for (let step = 0; step < 6; step += 1) {
+      caseState = await service.advancePaymentStep(caseState.caseId);
+      states.push(caseState.currentPmkState);
+    }
+    expect(states).toEqual([
+      "PMK_LIFECYCLE_FTO_PENDING",
+      "PMK_LIFECYCLE_FTO_SIGNED_BY_STATE",
+      "PMK_LIFECYCLE_SANCTION_ORDER_ISSUED",
+      "PMK_LIFECYCLE_PFMS_PAYMENT_PROCESSING",
+      "PMK_LIFECYCLE_BANK_RESPONSE_PENDING",
+      "PMK_LIFECYCLE_PAYMENT_CREDITED",
+    ]);
+    expect(caseState.status.paymentStatus).toBe("CREDITED_SYNTHETIC");
+    expect(
+      caseState.events
+        .filter((event) => event.payload.staged === true)
+        .map((event) => event.eventType),
+    ).toEqual(
+      expect.arrayContaining([
+        "PAYMENT_CYCLE_OPENED",
+        "FTO_SIGNED",
+        "SANCTION_ORDER_ISSUED",
+        "PAYMENT_FILE_SENT",
+        "BANK_RESPONSE_WAITING",
+        "BANK_RESPONSE_SUCCESS",
+      ]),
+    );
+  });
+
   it("maps a natural bank follow-up to the bank task and keeps recheck explicit", async () => {
     const repository = new InMemoryKisanSahayakRepository();
     const service = new KisanSahayakService(repository);
@@ -167,6 +208,20 @@ describe("TEST-E2E-001 canonical SMS recovery", () => {
     expect(result.languageCode).toBe("hi");
     expect(result.outbound.body).toContain("सिंथेटिक");
     expect(result.outbound.body).not.toMatch(/\b1\s+payment\b/i);
+  });
+
+  it("routes a non-payment SMS to the matching citizen service context", async () => {
+    const repository = new InMemoryKisanSahayakRepository();
+    const service = new KisanSahayakService(repository);
+    await service.initialize();
+    await service.createSmsSession("SYNTH-CASE-001", "PHONE-HASH-DEMO-01", "hi-Latn");
+    const result = await service.processInboundSms(
+      message("SIM-SERVICE-ROUTE-001", "mobile number change karna hai"),
+    );
+    expect(result.parsedIntent).toBe("INTENT_MOBILE_UPDATE");
+    expect(result.outbound.body).toContain("mobile number update");
+    expect(result.outbound.body).toContain("/profile/mobile");
+    expect(result.caseState.diagnosis).toEqual([]);
   });
 
   it("does not apply duplicate inbound confirmation twice", async () => {

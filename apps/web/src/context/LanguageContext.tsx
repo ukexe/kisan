@@ -1,0 +1,218 @@
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+
+export type UiLanguage = "en" | "hi" | "hi-Latn";
+
+type CopyKey =
+  | "nav.home"
+  | "nav.payments"
+  | "nav.services"
+  | "nav.help"
+  | "nav.profile"
+  | "nav.manage"
+  | "nav.sms"
+  | "nav.safety"
+  | "common.synthetic"
+  | "common.prototype"
+  | "common.actionNeeded"
+  | "common.completed"
+  | "common.underReview"
+  | "common.next"
+  | "common.details"
+  | "common.continue"
+  | "common.back"
+  | "common.search"
+  | "common.viewAll"
+  | "common.notOfficial"
+  | "home.eyebrow"
+  | "home.title"
+  | "home.description"
+  | "home.searchLabel"
+  | "home.searchHint"
+  | "home.attention"
+  | "home.onTrack"
+  | "services.title"
+  | "services.description"
+  | "payments.title"
+  | "payments.description"
+  | "help.title"
+  | "profile.title";
+
+const COPY: Record<UiLanguage, Record<CopyKey, string>> = {
+  en: {
+    "nav.home": "Home",
+    "nav.payments": "Payments",
+    "nav.services": "Services",
+    "nav.help": "Help",
+    "nav.profile": "Profile",
+    "nav.manage": "Manage benefits",
+    "nav.sms": "SMS access",
+    "nav.safety": "Safety and limits",
+    "common.synthetic": "Synthetic demo",
+    "common.prototype": "Independent prototype",
+    "common.actionNeeded": "Action needed",
+    "common.completed": "Completed",
+    "common.underReview": "Under review",
+    "common.next": "Next action",
+    "common.details": "View details",
+    "common.continue": "Continue",
+    "common.back": "Back",
+    "common.search": "Search",
+    "common.viewAll": "View all",
+    "common.notOfficial": "Not an official government service",
+    "home.eyebrow": "My PM-KISAN",
+    "home.title": "Everything you need, in one place",
+    "home.description":
+      "Find a service, understand your synthetic status, and recover when something goes wrong.",
+    "home.searchLabel": "How can we help?",
+    "home.searchHint": "Ask in your own words, for example “PM Kisan ka paisa nahi aaya”.",
+    "home.attention": "Your payment needs attention",
+    "home.onTrack": "Your payments are on track",
+    "services.title": "PM-KISAN services",
+    "services.description": "Choose a task or describe what you need.",
+    "payments.title": "Your PM-KISAN payments",
+    "payments.description":
+      "Status first, explanation second, technical details when you need them.",
+    "help.title": "Help and guidance",
+    "profile.title": "Your synthetic profile",
+  },
+  hi: {
+    "nav.home": "होम",
+    "nav.payments": "भुगतान",
+    "nav.services": "सेवाएँ",
+    "nav.help": "मदद",
+    "nav.profile": "प्रोफ़ाइल",
+    "nav.manage": "लाभ प्रबंधन",
+    "nav.sms": "एसएमएस सुविधा",
+    "nav.safety": "सुरक्षा और सीमाएँ",
+    "common.synthetic": "सिंथेटिक डेमो",
+    "common.prototype": "स्वतंत्र प्रोटोटाइप",
+    "common.actionNeeded": "कार्रवाई ज़रूरी",
+    "common.completed": "पूरा हुआ",
+    "common.underReview": "समीक्षा में",
+    "common.next": "अगला कदम",
+    "common.details": "विवरण देखें",
+    "common.continue": "आगे बढ़ें",
+    "common.back": "वापस",
+    "common.search": "खोजें",
+    "common.viewAll": "सभी देखें",
+    "common.notOfficial": "यह आधिकारिक सरकारी सेवा नहीं है",
+    "home.eyebrow": "मेरा पीएम-किसान",
+    "home.title": "आपकी ज़रूरत की हर सेवा, एक जगह",
+    "home.description": "सेवा खोजें, अपनी सिंथेटिक स्थिति समझें और समस्या होने पर अगला कदम जानें।",
+    "home.searchLabel": "हम आपकी कैसे मदद करें?",
+    "home.searchHint": "अपनी भाषा में पूछें, जैसे “पीएम किसान का पैसा नहीं आया”।",
+    "home.attention": "आपके भुगतान पर कार्रवाई ज़रूरी है",
+    "home.onTrack": "आपके भुगतान सही दिशा में हैं",
+    "services.title": "पीएम-किसान सेवाएँ",
+    "services.description": "कोई काम चुनें या अपनी ज़रूरत लिखें।",
+    "payments.title": "आपके पीएम-किसान भुगतान",
+    "payments.description": "पहले स्थिति, फिर आसान समझ, और ज़रूरत पर तकनीकी विवरण।",
+    "help.title": "मदद और मार्गदर्शन",
+    "profile.title": "आपकी सिंथेटिक प्रोफ़ाइल",
+  },
+  "hi-Latn": {
+    "nav.home": "Home",
+    "nav.payments": "Payment",
+    "nav.services": "Sevaayein",
+    "nav.help": "Madad",
+    "nav.profile": "Profile",
+    "nav.manage": "Benefits sambhalein",
+    "nav.sms": "SMS access",
+    "nav.safety": "Safety aur limits",
+    "common.synthetic": "Synthetic demo",
+    "common.prototype": "Independent prototype",
+    "common.actionNeeded": "Action zaroori",
+    "common.completed": "Poora hua",
+    "common.underReview": "Review mein",
+    "common.next": "Agla kadam",
+    "common.details": "Details dekhein",
+    "common.continue": "Aage badhein",
+    "common.back": "Wapas",
+    "common.search": "Search",
+    "common.viewAll": "Sab dekhein",
+    "common.notOfficial": "Yeh official government service nahi hai",
+    "home.eyebrow": "Mera PM-KISAN",
+    "home.title": "PM-KISAN ki har zaroori seva, ek jagah",
+    "home.description":
+      "Seva dhoondhein, synthetic status samjhein, aur dikkat ho to agla kadam paayein.",
+    "home.searchLabel": "Hum kaise madad karein?",
+    "home.searchHint": "Apne shabdon mein poochhein, jaise “PM Kisan ka paisa nahi aaya”.",
+    "home.attention": "Aapke payment par action zaroori hai",
+    "home.onTrack": "Aapke payments track par hain",
+    "services.title": "PM-KISAN sevaayein",
+    "services.description": "Kaam chunein ya apni zaroorat likhein.",
+    "payments.title": "Aapke PM-KISAN payments",
+    "payments.description": "Pehle status, phir seedhi samajh, aur zaroorat par technical details.",
+    "help.title": "Madad aur guidance",
+    "profile.title": "Aapki synthetic profile",
+  },
+};
+
+interface LanguageContextValue {
+  language: UiLanguage;
+  setLanguage: (language: UiLanguage) => void;
+  t: (key: CopyKey) => string;
+}
+
+const LanguageContext = createContext<LanguageContextValue | undefined>(undefined);
+const STORAGE_KEY = "ks-language-preference";
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [language, setLanguageState] = useState<UiLanguage>(() => {
+    try {
+      const stored = window.localStorage.getItem(STORAGE_KEY);
+      return stored === "hi" || stored === "hi-Latn" || stored === "en" ? stored : "en";
+    } catch {
+      return "en";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.lang = language === "hi" ? "hi" : "en";
+    document.documentElement.dataset.language = language;
+  }, [language]);
+
+  const value = useMemo<LanguageContextValue>(
+    () => ({
+      language,
+      setLanguage: (next) => {
+        setLanguageState(next);
+        try {
+          window.localStorage.setItem(STORAGE_KEY, next);
+        } catch {
+          // The selected language still applies for this page when storage is unavailable.
+        }
+      },
+      t: (key) => COPY[language][key],
+    }),
+    [language],
+  );
+
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+}
+
+export function useLanguage(): LanguageContextValue {
+  const context = useContext(LanguageContext);
+  if (!context) {
+    throw new Error("useLanguage must be used inside LanguageProvider.");
+  }
+  return context;
+}
+
+export function LanguageToggle({ compact = false }: { compact?: boolean }) {
+  const { language, setLanguage } = useLanguage();
+  return (
+    <label className={`language-toggle ${compact ? "language-toggle--compact" : ""}`}>
+      <span>{language === "hi" ? "भाषा" : "Language"}</span>
+      <select
+        value={language}
+        onChange={(event) => setLanguage(event.target.value as UiLanguage)}
+        aria-label="Language"
+      >
+        <option value="en">English</option>
+        <option value="hi">हिन्दी</option>
+        <option value="hi-Latn">Hinglish</option>
+      </select>
+    </label>
+  );
+}

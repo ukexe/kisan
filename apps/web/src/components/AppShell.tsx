@@ -1,16 +1,25 @@
 import {
   ArrowLeft,
+  CircleHelp,
+  HandCoins,
+  Home,
   LogOut,
   Menu,
   MessageSquareText,
+  PanelsTopLeft,
   RotateCcw,
   Route,
   ShieldCheck,
+  Smartphone,
+  UserRound,
+  WalletCards,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
+import { LanguageToggle, useLanguage } from "../context/LanguageContext";
+import { LiveSmsRouteBridge } from "./LiveSmsRouteBridge";
 import { Brand, DisclosureBanner, LabelChip } from "./Shared";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -20,11 +29,22 @@ export function AppShell() {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const { activeCase, logout, resetDemo } = useDemo();
+  const { language, t } = useLanguage();
   const navigate = useNavigate();
-  const links = [
-    { to: "/app", label: "Conversation", icon: MessageSquareText, end: true },
+  const location = useLocation();
+  const primaryLinks = [
+    { to: "/app", label: t("nav.home"), icon: Home, end: true },
+    { to: "/payments", label: t("nav.payments"), icon: WalletCards },
+    { to: "/services", label: t("nav.services"), icon: PanelsTopLeft },
+    { to: "/help", label: t("nav.help"), icon: CircleHelp },
+    { to: "/profile", label: t("nav.profile"), icon: UserRound },
+  ];
+  const secondaryLinks = [
     ...(activeCase ? [{ to: "/recovery", label: "Recovery plan", icon: Route }] : []),
-    { to: "/about-safety", label: "Safety and limits", icon: ShieldCheck },
+    { to: "/manage", label: t("nav.manage"), icon: HandCoins },
+    { to: "/conversation", label: "Conversation", icon: MessageSquareText },
+    { to: "/sms", label: t("nav.sms"), icon: Smartphone },
+    { to: "/about-safety", label: t("nav.safety"), icon: ShieldCheck },
   ];
 
   useEffect(() => {
@@ -59,6 +79,7 @@ export function AppShell() {
 
   return (
     <div className="app-shell">
+      <LiveSmsRouteBridge />
       <a className="skip-link" href="#app-main-content">
         Skip to main content
       </a>
@@ -90,10 +111,10 @@ export function AppShell() {
       >
         <header>
           <Brand inverse />
-          <LabelChip tone="synthetic">DEMO MODE</LabelChip>
+          <LabelChip tone="synthetic">CITIZEN DEMO</LabelChip>
         </header>
-        <nav aria-label="Application">
-          {links.map((item) => {
+        <nav aria-label="Primary application navigation">
+          {primaryLinks.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -102,6 +123,18 @@ export function AppShell() {
                 end={"end" in item ? item.end : false}
                 onClick={closeNavigation}
               >
+                <Icon size={18} aria-hidden="true" />
+                {item.label}
+              </NavLink>
+            );
+          })}
+        </nav>
+        <div className="app-sidebar__section-label">More</div>
+        <nav aria-label="Secondary application navigation">
+          {secondaryLinks.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink key={item.to} to={item.to} onClick={closeNavigation}>
                 <Icon size={18} aria-hidden="true" />
                 {item.label}
               </NavLink>
@@ -143,9 +176,10 @@ export function AppShell() {
         <header className="app-topbar">
           <div>
             <Route size={18} />
-            <span>{activeCase ? "Your recovery case" : "Kisan Sahayak"}</span>
+            <span>{topbarLabel(location.pathname)}</span>
           </div>
           <div>
+            <LanguageToggle compact />
             <ThemeToggle />
             <LabelChip tone="success" icon={<ShieldCheck size={13} />}>
               SYNTHETIC DEMO
@@ -153,10 +187,48 @@ export function AppShell() {
           </div>
         </header>
         <DisclosureBanner compact />
+        {language !== "en" && (
+          <div className="language-mode-note" role="status">
+            {language === "hi"
+              ? "हिन्दी सरल-भाषा मोड चालू है। आधिकारिक और तकनीकी लेबल सटीकता के लिए अंग्रेज़ी में भी दिख सकते हैं।"
+              : "Hinglish simple-language mode on hai. Accuracy ke liye official aur technical labels English mein bhi dikh sakte hain."}
+          </div>
+        )}
         <main id="app-main-content" className="app-main" tabIndex={-1}>
           <Outlet />
         </main>
       </div>
     </div>
   );
+}
+
+function topbarLabel(pathname: string): string {
+  if (pathname.startsWith("/payments") || pathname === "/recovery") {
+    return "Payment Centre";
+  }
+  if (pathname.startsWith("/registration")) {
+    return "Registration";
+  }
+  if (pathname.startsWith("/profile")) {
+    return "Profile and corrections";
+  }
+  if (pathname.startsWith("/grievances")) {
+    return "Grievance Centre";
+  }
+  if (pathname.startsWith("/beneficiaries")) {
+    return "Beneficiary discovery";
+  }
+  if (pathname.startsWith("/help") || pathname.startsWith("/resources")) {
+    return "Help and resources";
+  }
+  if (pathname.startsWith("/manage")) {
+    return "Manage benefits";
+  }
+  if (pathname.startsWith("/sms") || pathname.startsWith("/conversation")) {
+    return "SMS access";
+  }
+  if (pathname.startsWith("/services")) {
+    return "All services";
+  }
+  return "My PM-KISAN";
 }

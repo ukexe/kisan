@@ -12,13 +12,13 @@ test("TEST-DOC launch page explains PM-KISAN and opens reviewer access", async (
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: /Tell Kisan Sahayak what went wrong/i,
+      name: /Everything you need for PM-KISAN/i,
     }),
   ).toBeVisible();
-  await expect(page.getByText(/Three Rs. 2,000 installments/i)).toBeVisible();
-  await expect(page.getByText(/AI understands; rules decide/i)).toBeVisible();
+  await expect(page.getByText(/Status → reason → responsible actor → next action/i)).toBeVisible();
+  await expect(page.getByText(/AI may understand; deterministic rules decide/i)).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Say the problem, not the menu number" }),
+    page.getByRole("heading", { name: "Start with your task, not a department" }),
   ).toBeVisible();
 
   const howItWorks = page.getByRole("link", { name: "How it works" }).first();
@@ -39,13 +39,13 @@ test("TEST-DOC launch page explains PM-KISAN and opens reviewer access", async (
   await howItWorks.click();
   await expect(
     page.getByRole("heading", {
-      name: "One conversation, one truthful workflow",
+      name: "Find it. Understand it. Recover through it.",
     }),
   ).toBeVisible();
 
-  await page.getByRole("link", { name: "Try Kisan Sahayak" }).first().click();
+  await page.getByRole("link", { name: "Open the complete synthetic service" }).click();
   await expect(
-    page.getByRole("heading", { name: "Try the PM-KISAN recovery journey" }),
+    page.getByRole("heading", { name: "Open the redesigned PM-KISAN citizen experience" }),
   ).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveValue("");
   await expect(page.getByLabel("Password")).toHaveValue("");
@@ -63,15 +63,12 @@ test("TEST-DOC public interaction understands Hindi and theme preference persist
   page,
 }) => {
   await page.goto("/");
-  const message = page.getByLabel("Tell Kisan Sahayak what went wrong");
+  const message = page.getByLabel("How can we help?");
   await message.fill("पीएम किसान का पैसा नहीं आया");
-  await page.getByRole("button", { name: "Understand this message" }).click();
+  await page.getByRole("button", { name: "Find my service" }).click();
   await expect(
-    page
-      .getByRole("region", { name: "Say the problem, not the menu number" })
-      .getByText("Payment not received", { exact: true }),
+    page.getByRole("heading", { name: "Open the redesigned PM-KISAN citizen experience" }),
   ).toBeVisible();
-  await expect(page.getByText(/Hindi · deterministic public preview/i)).toBeVisible();
 
   await page.getByLabel("Color theme").selectOption("dark");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

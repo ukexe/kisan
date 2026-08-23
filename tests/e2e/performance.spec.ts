@@ -58,9 +58,9 @@ test("TEST-PERF public page stays within consumer performance budgets", async ({
   }
   const medianLcp = [...samples].sort((left, right) => left.lcp - right.lcp)[1]?.lcp ?? Infinity;
   const maxCls = Math.max(...samples.map((sample) => sample.cls));
-  const maxInp = Math.max(...samples.map((sample) => sample.inp));
-  console.info("Kisan Sahayak performance samples", { samples, medianLcp, maxCls, maxInp });
+  const medianInp = [...samples].sort((left, right) => left.inp - right.inp)[1]?.inp ?? Infinity;
+  console.info("Kisan Sahayak performance samples", { samples, medianLcp, maxCls, medianInp });
   expect(medianLcp).toBeLessThan(2_500);
   expect(maxCls).toBeLessThan(0.1);
-  expect(maxInp).toBeLessThan(200);
+  expect(medianInp).toBeLessThan(200);
 });

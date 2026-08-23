@@ -45,6 +45,7 @@ interface DemoContextValue {
   markTaskDone: (taskId: string) => Promise<void>;
   applyMockTask: (taskId: string, adapterId: string) => Promise<void>;
   advancePayment: () => Promise<void>;
+  advancePaymentStep: () => Promise<void>;
   generatePacket: () => Promise<void>;
   uploadEvidence: (
     fileName: string,
@@ -300,6 +301,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     );
   }, [applyCaseMutation]);
 
+  const advancePaymentStep = useCallback(async () => {
+    await applyCaseMutation("Advancing one mocked payment stage", (caseId) =>
+      ksApi.advancePaymentStep(caseId),
+    );
+  }, [applyCaseMutation]);
+
   const generatePacket = useCallback(async () => {
     await applyCaseMutation("Generating draft-only synthetic packet", (caseId) =>
       ksApi.generatePacket(caseId),
@@ -432,6 +439,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     markTaskDone,
     applyMockTask,
     advancePayment,
+    advancePaymentStep,
     generatePacket,
     uploadEvidence,
     restartConversation,

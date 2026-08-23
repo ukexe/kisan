@@ -1,6 +1,6 @@
 import { ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Brand, DisclosureBanner, LabelChip } from "../components/Shared";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { useDemo } from "../context/DemoContext";
@@ -8,6 +8,7 @@ import { useDemo } from "../context/DemoContext";
 export function ReviewerLogin() {
   const { login, loading, error, clearError } = useDemo();
   const navigate = useNavigate();
+  const location = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
@@ -16,7 +17,27 @@ export function ReviewerLogin() {
     clearError();
     try {
       await login(username, password);
-      navigate("/app");
+      const requested =
+        location.state &&
+        typeof location.state === "object" &&
+        "from" in location.state &&
+        typeof location.state.from === "string" &&
+        location.state.from.startsWith("/") &&
+        !location.state.from.startsWith("/login")
+          ? location.state.from
+          : "/app";
+      navigate(requested, {
+        replace: true,
+        state:
+          location.state && typeof location.state === "object" && "query" in location.state
+            ? {
+                assistance: {
+                  serviceId: "serviceId" in location.state ? location.state.serviceId : undefined,
+                  query: location.state.query,
+                },
+              }
+            : undefined,
+      });
     } catch {
       // The shared error alert presents the safe message.
     }
@@ -34,10 +55,10 @@ export function ReviewerLogin() {
       <main id="reviewer-login" className="reviewer-access__main" tabIndex={-1}>
         <section className="reviewer-access__intro">
           <LabelChip tone="synthetic">SYNTHETIC REVIEWER ACCESS</LabelChip>
-          <h1>Try the PM-KISAN recovery journey</h1>
+          <h1>Open the redesigned PM-KISAN citizen experience</h1>
           <p>
-            Tell Kisan Sahayak what went wrong in your own words. This account opens an isolated
-            synthetic run and never signs in to PM-KISAN.
+            Explore payments, registration, corrections, grievance, beneficiary discovery, help, and
+            the recovery engine in one isolated synthetic run. This never signs in to PM-KISAN.
           </p>
           <DisclosureBanner />
         </section>
@@ -50,7 +71,7 @@ export function ReviewerLogin() {
             <LockKeyhole size={23} aria-hidden="true" />
             <div>
               <span className="eyebrow">Reviewer account</span>
-              <h2>Open a fresh demo run</h2>
+              <h2>Open a complete citizen demo</h2>
             </div>
           </div>
           <label htmlFor="reviewer-username">Username</label>
@@ -88,7 +109,7 @@ export function ReviewerLogin() {
             </p>
           )}
           <button className="button button--primary button--full" type="submit" disabled={loading}>
-            {loading ? "Opening demo..." : "Enter Kisan Sahayak"}
+            {loading ? "Opening demo..." : "Enter redesigned service"}
             <ArrowRight size={17} aria-hidden="true" />
           </button>
         </form>

@@ -485,6 +485,11 @@ describe("TEST-API synthetic HTTP contract", () => {
             ),
             stages: z.array(z.object({ key: z.string(), label: z.string() })),
             actions: z.array(z.object({ title: z.string(), who: z.string() })),
+            serviceRoute: z.object({
+              serviceId: z.string(),
+              label: z.string(),
+              path: z.string(),
+            }),
           }),
         })
         .parse(await feed.json()).result;
@@ -492,6 +497,11 @@ describe("TEST-API synthetic HTTP contract", () => {
       expect(feedPayload.messages.at(-1)?.body).toContain("Synthetic check");
       expect(feedPayload.messages.at(-1)?.deliveryState).toBe("DELIVERED");
       expect(feedPayload.actions).toHaveLength(2);
+      expect(feedPayload.serviceRoute).toEqual({
+        serviceId: "PAYMENT_RECOVERY",
+        label: "Payment recovery",
+        path: "/payments",
+      });
       expect(feedPayload.stages.map((stage) => stage.key)).toEqual(
         expect.arrayContaining(["received", "understood", "checked", "plan", "reply"]),
       );

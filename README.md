@@ -1,23 +1,22 @@
 # Kisan Sahayak
 
-**SMS-first PM-KISAN Recovery Companion**
+**PM-KISAN, redesigned around the citizen**
 
 [Live project](https://kisan-sahayak.ukexe06.workers.dev/) ·
 [Source code](https://github.com/ukexe/kisan)
 
-Kisan Sahayak is an independent hackathon prototype that turns a stopped or missing
-**synthetic** PM-KISAN installment into a clear recovery workflow:
+Kisan Sahayak is an independent hackathon prototype that rebuilds the public PM-KISAN
+citizen experience with synthetic data, working mock services, contextual AI, and the
+original deterministic payment-recovery engine:
 
 ```text
-SMS problem
-  → intent and language
-  → synthetic case
-  → deterministic dependency diagnosis
-  → actor-owned tasks
-  → office-ready recovery cards
-  → user self-report
-  → mocked status recheck
-  → payment-ready/credited demo state or draft query packet
+discover a service → complete a synthetic task → understand status → recover a problem
+         │                    │                       │                  │
+         └──────── task-first PM-KISAN citizen service layer ─────────┘
+                                      │
+                 contextual AI + deterministic workflow + mock backend
+                                      │
+                       web experience + alternate SMS channel
 ```
 
 > **Independent hackathon prototype — not an official government service.**
@@ -26,6 +25,18 @@ SMS problem
 > payment in this repository is synthetic.
 
 ## What problem it solves
+
+PM-KISAN already exposes registration, status, correction, beneficiary, grievance,
+help, refund, surrender and resource capabilities. The redesigned product reduces the
+cognitive work required to find and understand them:
+
+- consumer home, Payment Centre, Profile/Correction Centre, Grievance Centre and Help;
+- synthetic registration and self/CSC status;
+- fictional aggregate beneficiary hierarchy with accessible map/list views;
+- eKYC guidance, refund, surrender/revocation, State/District location correction;
+- source-dated FAQ, KCC, mobile-app, PM-KMY, circular and outreach resources;
+- English, Hindi and Hinglish navigation with accurate official labels preserved;
+- natural-language routing into the actual service context instead of a generic chatbot.
 
 A payment status is not a recovery plan. A citizen still needs to know:
 
@@ -46,16 +57,17 @@ explains.
 The primary fixture is `SYNTH-PMK-001` / `SYNTH-CASE-001` / `KS-42`.
 
 1. Open `/login` with the documented synthetic reviewer account.
-2. Open `/app` and start the synthetic conversation.
-3. Send `PM Kisan ka paisa nahi aaya`.
+2. On `/app`, type `PM Kisan ka paisa nahi aaya` into **How can we help?**
+3. See Payment Centre open automatically with installment history and raw details.
 4. See two independent blockers: `PMK-F001` eKYC and `PMK-F003` bank DBT/NPCI
    mapper readiness.
-5. Send `DONE`, then `YES`; verify the task is self-reported but eKYC is unchanged.
-6. Send `CHECK` to run the separate mocked eKYC recheck.
-7. Send `bank wala kar diya`; verify the bank step is only self-reported, then
-   send `CHECK` (or answer `haan` to the explicit recheck prompt).
-8. Run the explicit synthetic payment cycle.
-9. See FTO → sanction → PFMS → bank response → synthetic credit.
+5. Use **I did this**, then run the separate mocked recheck.
+6. Repeat for the bank task; self-report and external-state simulation remain separate.
+7. Advance FTO → sanction → PFMS → bank response → synthetic credit one persisted
+   stage at a time, or use the compatibility completion control.
+8. Open Registration, Correction, Grievance, Beneficiary Discovery and Manage Benefits
+   to show working requests, receipts and status timelines.
+9. Open SMS access for the equivalent feature-phone journey.
 10. Use reviewer mode and `KS-93` for the gated draft-only packet fallback.
 
 No database editing, terminal command, real credential or government website is
@@ -71,24 +83,21 @@ needed during the demo.
 ## Architecture
 
 ```text
-Citizen / judge
-      │
-      ▼
-SMS / web conversation ── SmsProvider port
-      │
-      ▼
-Cloudflare Worker / Hono API
-      │
-      ├── Safety gate
-      ├── Conversation engine
-      ├── OpenAI structured-output adapter + deterministic fallback
-      ├── Deterministic rules engine
-      ├── Case + workflow state machines
-      ├── Mock PM-KISAN/eKYC/land/bank/PFMS adapters
-      └── Draft packet builder
-               │
-               ▼
+Public service hub / citizen account / SMS
+                    │
+                    ▼
+       Cloudflare Worker / Hono API
+                    │
+       ┌────────────┴────────────┐
+       ▼                         ▼
+CitizenPortalService      Recovery case service
+service catalog           deterministic rules
+generic requests          actor-owned tasks
+knowledge/geography       recheck/payment/packet
+       └────────────┬────────────┘
+                    ▼
         PostgreSQL via Hyperdrive
+   synthetic projections + audit history
 ```
 
 The React SPA and API are deployed as one Cloudflare Worker with static assets.
@@ -264,9 +273,11 @@ The test suite covers:
 
 ## Deployment
 
-The Worker deployment includes the public explanation website at `/`, synthetic
-reviewer access at `/login`, the consumer prototype at `/app`, API routes and
-static assets. Internal dashboards are not part of the consumer navigation.
+The Worker deployment includes the public citizen-service hub at `/`, synthetic
+reviewer access at `/login`, consumer home at `/app`, Payments, Services, Profile,
+Registration, Grievance, Beneficiary Discovery, eKYC, Help, Resources, Manage
+Benefits, SMS routes, the `/v1/citizen/*` API, existing recovery APIs and static
+assets. Internal dashboards are not part of consumer navigation.
 
 Current Cloudflare deployment:
 
@@ -296,12 +307,13 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for Hyperdrive setup and
 **SYNTHETIC**
 
 - people, identities, PM-KISAN-like records, installment/payment records,
-  evidence and case outcomes.
+  registration/correction/grievance/manage-benefit requests, fictional geography,
+  contacts, notifications, evidence and case outcomes.
 
 **MOCKED / CURRENT TRANSPORT**
 
 - PM-KISAN status, eKYC, land, bank/NPCI mapper, PFMS/payment and grievance
-  transport; current SMS transport.
+  transport; citizen-service verification/review; current SMS transport.
 
 **FUTURE / AUTHORIZED PRODUCTION INTEGRATION**
 

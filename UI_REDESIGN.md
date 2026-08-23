@@ -4,26 +4,28 @@ Status date: 2026-08-23
 
 ## Outcome
 
-Kisan Sahayak now leads with the citizen task:
+Kisan Sahayak is now a complete synthetic redesign of the PM-KISAN citizen
+experience. It leads with:
 
-> How can we help? Tell us what happened in your own words.
+> Everything you need for PM-KISAN. Without figuring out the system.
 
-The main journey no longer leads with fixtures, SMS menu numbers, audit events, rule IDs, run IDs, database details or government-like state names.
+The recovery engine remains the differentiator, embedded inside Payments rather than
+presented as the whole product. The main journey no longer leads with fixtures, SMS
+menu numbers, audit events, rule IDs, run IDs, database details or administrative
+portal structure.
 
 ## Public story
 
-The public page follows one narrative:
+The public page now behaves as a citizen service hub:
 
 ```text
-Missing installment problem
-  -> natural SMS insight
-  -> interactive language preview
-  -> shared SMS/web workflow
-  -> live-SMS mirror or honest fallback
-  -> AI/rules boundary
-  -> concrete recovery cards
-  -> real-versus-synthetic disclosure
-  -> try it
+How can we help?
+  -> payment / registration / corrections / grievance / beneficiary / eKYC
+  -> natural-language service routing
+  -> status card and next action
+  -> phone-to-web continuity
+  -> source-dated help and resources
+  -> real / synthetic / mocked / future disclosure
 ```
 
 Direct `/` and client-side `/` now use the same React page. The duplicate static landing page was removed.
@@ -32,26 +34,32 @@ Direct `/` and client-side `/` now use the same React page. The duplicate static
 
 Primary navigation:
 
-- Conversation
-- Recovery plan
-- Safety and limits
+- Home
+- Payments
+- Services
+- Help
+- Profile
 
-Reviewer tools, reset and sign-out remain secondary.
+Recovery, Manage Benefits, SMS and Safety remain contextual/secondary. Reviewer tools,
+reset and sign-out remain outside primary citizen navigation.
 
-The app hides internal case/run IDs and uses `/recovery` for the primary recovery URL.
+The consumer routes include `/payments`, `/services`, `/profile`, `/registration`,
+`/grievances`, `/beneficiaries`, `/ekyc`, `/help`, `/resources`, `/manage` and `/sms`.
+The legacy conversation remains at `/conversation`; `/recovery` remains a focused
+recovery URL.
 
-The conversation shows:
+The citizen home shows:
 
-- phone-like message history;
-- a visible `Type a message` label;
-- natural example prompts;
-- English, Hindi and Hinglish;
-- interpretation source;
-- backend-derived stages;
-- action cards.
+- returning synthetic account state and notifications;
+- universal English/Hindi/Hinglish service discovery;
+- latest ₹2,000 installment and attention state;
+- open actions and popular services;
+- persistent language, case and request continuity.
 
-The full recovery plan shows:
+Payments and recovery show:
 
+- six-installment history and raw KYS-style fields;
+- payment dependency/stage tracker;
 - why the action matters;
 - who can help;
 - where to go;
@@ -62,7 +70,13 @@ The full recovery plan shows:
 - truthful self-report and separate recheck;
 - gated draft escalation.
 
-Secondary detail is collapsed to reduce mobile density. The audit trail and technical rule metadata remain available in backend contracts but are absent from the citizen route.
+Registration, mobile/name/missing-information corrections, grievance, eKYC, refund,
+surrender/revocation and narrow State/District location correction produce working
+synthetic requests, receipts, timelines and never-filed status. Beneficiary discovery
+uses a lazy original schematic map with a complete list/table equivalent.
+
+Secondary detail is collapsed to reduce mobile density. Audit/rule metadata remains
+available in backend contracts but is absent from primary citizen routes.
 
 ## Login
 
@@ -80,7 +94,8 @@ The reviewer password is a Worker secret, not a Wrangler variable.
 
 ## Design system
 
-The previous 5,000-line override stylesheet was replaced with a smaller semantic-token system:
+The previous override stack was replaced with semantic base/recovery tokens in
+`styles.css` and a separate citizen-service layer in `portal.css`:
 
 - surfaces, text, borders and status colours;
 - spacing scale;
@@ -88,7 +103,8 @@ The previous 5,000-line override stylesheet was replaced with a smaller semantic
 - typography hierarchy;
 - buttons, inputs, cards, tags and alerts;
 - navigation and mobile controls;
-- recovery and message components.
+- recovery and message components;
+- service pages, forms, status/case cards, map/list, resources and receipts.
 
 Cards use content-driven grids and `minmax(0, 1fr)`. No desktop card is allowed to collapse into a narrow text sliver.
 
@@ -114,7 +130,14 @@ Validated widths:
 - 1280
 - 1440+
 
-Controls target at least 44 CSS pixels where practical. The UI includes skip links, visible labels, keyboard focus, reduced-motion support, semantic headings, `role="log"` for messages, `role="status"` for self-report, and text labels in addition to colour.
+Controls target at least 44 CSS pixels where practical. The UI includes skip links,
+visible labels, linked error summaries, keyboard focus, reduced-motion support,
+semantic headings, `role="log"` for messages, status announcements, non-drag map
+controls, complete table equivalents and text labels in addition to colour.
+
+English, Hindi and Hinglish modes preserve navigation and service context. Hindi sets
+the document language to `hi`; a visible translation-status notice distinguishes
+plain-language UI from official/technical labels retained in English for accuracy.
 
 ## Research basis
 

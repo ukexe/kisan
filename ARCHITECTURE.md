@@ -2,8 +2,9 @@
 
 ## Design goal
 
-The system is a recovery engine for a synthetic stopped-installment journey. It is
-not a status scraper and not an LLM-controlled government assistant.
+The system is a complete synthetic PM-KISAN citizen-service redesign with an embedded
+recovery engine for stopped-installment journeys. It is not a status scraper, official
+portal integration, or LLM-controlled government assistant.
 
 The controlling principle is:
 
@@ -15,14 +16,20 @@ The controlling principle is:
 ```mermaid
 flowchart TD
   U[Citizen / judge] --> AUTH[Synthetic reviewer access]
+  U --> PUBLIC[Public task-first service hub]
   AUTH --> SMS[SMS simulator]
+  AUTH --> PORTAL[Citizen account and service pages]
   U --> LIVE[Allowlisted live SMS if provisioned]
-  U --> WEB[Consumer web conversation]
+  PUBLIC --> SEARCH[Natural-language service routing]
+  PORTAL --> SEARCH
   SMS --> API[Hono API on Cloudflare Worker]
   LIVE --> VERIFY[Provider signature / replay / allowlist]
   VERIFY --> API
-  WEB --> API
+  SEARCH --> API
   API --> SAFE[SafetyGate]
+  API --> CITIZEN[CitizenPortalService]
+  CITIZEN --> REQUESTS[Generic synthetic service requests]
+  CITIZEN --> CATALOG[Services knowledge geography resources]
   SAFE --> CONV[Conversation engine]
   CONV --> AI[OpenAI structured-output adapter]
   CONV --> CASE[Case service]
@@ -32,6 +39,8 @@ flowchart TD
   PORTS --> MOCK[MOCKED PM-KISAN / eKYC / land / bank / PFMS]
   CASE --> PACKET[Draft-only packet builder]
   CASE --> DB[(PostgreSQL)]
+  REQUESTS --> DB
+  CATALOG --> FIXTURES[Versioned synthetic fixtures]
   DB --> HD[Cloudflare Hyperdrive]
   WF --> AUDIT[Append-only events]
 ```
@@ -47,12 +56,13 @@ security headers and immutable caching for fingerprinted assets.
 | Conversation | Session, expected reply, command context | Payment state mutation |
 | AI | Intent, language, explanation, synthetic extraction | Eligibility, payment or workflow authority |
 | Domain | Canonical IDs and data types | HTTP or storage |
+| Citizen service | Account projection, catalog, generic requests, receipts, route context | Official filing or identity verification |
 | Rules | Dependency diagnosis and task facts | Free-form model decisions |
 | Workflow | Guarded state transitions and side effects | Hidden external calls |
 | Case | Problem, tasks, evidence, messages, timeline | Government authority |
 | Adapters | Mock external behavior behind ports | Live unofficial integrations |
 | Persistence | PostgreSQL records and projections | Business decisions |
-| Presentation | Public story, reviewer access, simulator and recovery cards | Business rules |
+| Presentation | Public hub, consumer service pages, map/list, simulator and recovery cards | Business rules |
 
 ## Package map
 
@@ -71,6 +81,24 @@ security headers and immutable caching for fingerprinted assets.
 - `@ks/packet-builder`: safe packet from structured case facts.
 - `@ks/db-schema`: Drizzle tables and migrations.
 - `@ks/observability`: safe logs, hashes, metrics and workflow events.
+
+## Citizen portal layer
+
+`CitizenPortalService` bootstraps one deterministic account per signed reviewer run.
+It exposes:
+
+- 19 PM-KISAN service definitions and multilingual search phrases;
+- six-installment synthetic payment history;
+- source-dated knowledge and resource catalogs;
+- fictional State → District → Sub-District → Block → Village aggregates;
+- synthetic points of contact;
+- one discriminated service-request model for registration, corrections, grievance,
+  eKYC, refund, surrender, revocation and narrow State/District location correction.
+
+Every request is stored with `SUBMITTED_TO_DEMO`,
+`NOT_FILED_IN_PROTOTYPE`, a demo receipt, timeline, audit history, optimistic version
+and reviewer-run ownership. Static catalogs stay in versioned fixtures; mutable account
+and request projections use PostgreSQL tables added by migration `0004`.
 
 ## State-machine separation
 

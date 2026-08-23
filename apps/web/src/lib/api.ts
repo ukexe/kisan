@@ -123,6 +123,11 @@ export interface LiveSmsFeed {
     next: string;
     status: string;
   }>;
+  serviceRoute: {
+    serviceId: string;
+    label: string;
+    path: string;
+  } | null;
   updatedAt: string | null;
 }
 
@@ -396,6 +401,15 @@ export const ksApi = {
     return (
       await api<{ caseState: KisanSahayakCase }>(
         `/v1/cases/${encodeURIComponent(caseId)}/advance-payment`,
+        mutation({ requestLabel: "MOCKED" }, "MOCKED"),
+      )
+    ).caseState;
+  },
+
+  async advancePaymentStep(caseId: string): Promise<KisanSahayakCase> {
+    return (
+      await api<{ caseState: KisanSahayakCase }>(
+        `/v1/cases/${encodeURIComponent(caseId)}/advance-payment-step`,
         mutation({ requestLabel: "MOCKED" }, "MOCKED"),
       )
     ).caseState;

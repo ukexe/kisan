@@ -1,3 +1,4 @@
+import { CitizenPortalService } from "../src/citizen-portal-service";
 import { PostgresKisanSahayakRepository } from "../src/postgres-repository";
 import { KisanSahayakService } from "../src/service";
 
@@ -42,5 +43,45 @@ describe.skipIf(!databaseUrl)("TEST-DB PostgreSQL persistence", () => {
       await secondRepository.reserveIdempotencyResult(key, "test:case-two", "request-hash-two"),
     ).toEqual({ state: "MISMATCH" });
     expect((await secondRepository.health()).ready).toBe(true);
+  }, 120_000);
+
+  it("persists run-owned citizen account and service-request projections", async () => {
+    const runId = "CITIZENRUNABCDEF";
+    const firstRepository = new PostgresKisanSahayakRepository(connectionString);
+    await firstRepository.reset();
+    const firstService = new CitizenPortalService(firstRepository, {
+      now: () => new Date("2026-08-23T10:30:00.000Z"),
+    });
+    const account = await firstService.bootstrap(runId);
+    const created = await firstService.createServiceRequest(
+      runId,
+      {
+        requestLabel: "SYNTHETIC",
+        accountId: account.accountId,
+        type: "GRIEVANCE",
+        serviceId: "GRIEVANCE",
+        safePayload: {
+          category: "PAYMENT_DELAY",
+          subject: "Synthetic PostgreSQL payment delay",
+          description: "The mock installment remains in a synthetic pending stage.",
+        },
+      },
+      "citizen-postgres:create",
+    );
+
+    const secondRepository = new PostgresKisanSahayakRepository(connectionString);
+    expect(await secondRepository.getCitizenAccount(runId)).toMatchObject({
+      accountId: account.accountId,
+      reviewerRunId: runId,
+      dataLabel: "SYNTHETIC",
+    });
+    expect(
+      await secondRepository.getServiceRequest(runId, created.request.serviceRequestId),
+    ).toMatchObject({
+      status: "SUBMITTED_TO_DEMO",
+      filedStatus: "NOT_FILED_IN_PROTOTYPE",
+      submissionChannel: "SUBMITTED_TO_DEMO",
+    });
+    expect(await secondRepository.listServiceRequests(runId)).toHaveLength(1);
   }, 120_000);
 });

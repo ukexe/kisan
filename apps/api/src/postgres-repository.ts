@@ -17,8 +17,10 @@ import {
   smsSessions,
   smsWebhookEvents,
   sourceClaimRefs,
+  syntheticCitizenAccounts,
   syntheticPersonas,
   syntheticPmkRecords,
+  syntheticServiceRequests,
   taskStatusHistory,
   workflowEvents,
 } from "@ks/db-schema";
@@ -27,7 +29,9 @@ import {
   type KisanSahayakCase,
   RULE_VERSION,
   type SmsSession,
+  type SyntheticCitizenAccount,
   type SyntheticFixture,
+  type SyntheticServiceRequest,
 } from "@ks/domain";
 import { sha256 } from "@ks/observability";
 import { and, count, desc, eq, inArray, lt } from "drizzle-orm";
@@ -41,6 +45,8 @@ import type {
 
 const TABLES_FOR_RESET = [
   "task_status_history",
+  "synthetic_service_requests",
+  "synthetic_citizen_accounts",
   "sms_webhook_events",
   "sms_messages",
   "sms_sessions",
@@ -532,6 +538,97 @@ export class PostgresKisanSahayakRepository implements KisanSahayakRepository {
           });
       }
     });
+  }
+
+  async getCitizenAccount(reviewerRunId: string): Promise<SyntheticCitizenAccount | undefined> {
+    const [row] = await this.database
+      .select({ projection: syntheticCitizenAccounts.accountProjection })
+      .from(syntheticCitizenAccounts)
+      .where(eq(syntheticCitizenAccounts.reviewerRunId, reviewerRunId))
+      .limit(1);
+    return row ? structuredClone(row.projection) : undefined;
+  }
+
+  async saveCitizenAccount(account: SyntheticCitizenAccount): Promise<void> {
+    await this.database
+      .insert(syntheticCitizenAccounts)
+      .values({
+        accountId: account.accountId,
+        reviewerRunId: account.reviewerRunId,
+        dataLabel: "SYNTHETIC",
+        schemaVersion: account.schemaVersion,
+        projectionVersion: account.version,
+        accountProjection: account,
+        createdAt: account.createdAt,
+        updatedAt: account.updatedAt,
+      })
+      .onConflictDoUpdate({
+        target: syntheticCitizenAccounts.accountId,
+        set: {
+          schemaVersion: account.schemaVersion,
+          projectionVersion: account.version,
+          accountProjection: account,
+          updatedAt: account.updatedAt,
+        },
+      });
+  }
+
+  async listServiceRequests(reviewerRunId: string): Promise<SyntheticServiceRequest[]> {
+    const rows = await this.database
+      .select({ projection: syntheticServiceRequests.requestProjection })
+      .from(syntheticServiceRequests)
+      .where(eq(syntheticServiceRequests.reviewerRunId, reviewerRunId))
+      .orderBy(desc(syntheticServiceRequests.updatedAt));
+    return rows.map((row) => structuredClone(row.projection));
+  }
+
+  async getServiceRequest(
+    reviewerRunId: string,
+    serviceRequestId: string,
+  ): Promise<SyntheticServiceRequest | undefined> {
+    const [row] = await this.database
+      .select({ projection: syntheticServiceRequests.requestProjection })
+      .from(syntheticServiceRequests)
+      .where(
+        and(
+          eq(syntheticServiceRequests.reviewerRunId, reviewerRunId),
+          eq(syntheticServiceRequests.serviceRequestId, serviceRequestId),
+        ),
+      )
+      .limit(1);
+    return row ? structuredClone(row.projection) : undefined;
+  }
+
+  async saveServiceRequest(request: SyntheticServiceRequest): Promise<void> {
+    await this.database
+      .insert(syntheticServiceRequests)
+      .values({
+        serviceRequestId: request.serviceRequestId,
+        accountId: request.accountId,
+        reviewerRunId: request.reviewerRunId,
+        dataLabel: "SYNTHETIC",
+        schemaVersion: request.schemaVersion,
+        projectionVersion: request.version,
+        requestType: request.type,
+        serviceId: request.serviceId,
+        status: request.status,
+        filingStatus: request.filedStatus,
+        submissionChannel: request.submissionChannel,
+        idempotencyKey: request.idempotencyKey,
+        requestProjection: request,
+        createdAt: request.createdAt,
+        updatedAt: request.updatedAt,
+      })
+      .onConflictDoUpdate({
+        target: syntheticServiceRequests.serviceRequestId,
+        set: {
+          schemaVersion: request.schemaVersion,
+          projectionVersion: request.version,
+          status: request.status,
+          requestProjection: request,
+          updatedAt: request.updatedAt,
+        },
+      });
   }
 
   async getSmsSession(phoneHash: string): Promise<SmsSession | undefined> {

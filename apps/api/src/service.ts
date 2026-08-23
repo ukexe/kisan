@@ -880,6 +880,120 @@ export class KisanSahayakService {
     return caseState;
   }
 
+  async advancePaymentStep(caseId: string): Promise<KisanSahayakCase> {
+    const caseState = await this.getCase(caseId);
+    if (!allPrerequisitesClear(caseState.status)) {
+      throw new ServiceError(
+        "KS_ERR_INVALID_TRANSITION",
+        "The mock payment run cannot start while visible prerequisites remain blocked.",
+        { activeFailureIds: caseState.activeFailureIds },
+      );
+    }
+
+    if (caseState.currentPmkState === "PMK_LIFECYCLE_PREREQUISITES_VERIFIED") {
+      caseState.currentPmkState = "PMK_LIFECYCLE_FTO_PENDING";
+      caseState.status.paymentStatus = "FTO_PENDING";
+      this.appendEvent(
+        caseState,
+        await createWorkflowEvent({
+          caseId,
+          eventType: "PAYMENT_CYCLE_OPENED",
+          stateMachine: "PMK_LIFECYCLE",
+          fromState: "PMK_LIFECYCLE_PREREQUISITES_VERIFIED",
+          toState: "PMK_LIFECYCLE_FTO_PENDING",
+          actorId: "ACT_DACFW_PMK_PROGRAM",
+          summary: "Synthetic payment cycle opened as one persisted stage.",
+          payload: { adapterId: "mockPfmsPayment", staged: true },
+          idempotencyKey: `${caseId}:mockPfmsPayment:PAYMENT_CYCLE_OPENED:staged:${FIXTURE_VERSION}`,
+        }),
+      );
+      caseState.updatedAt = this.timestamp();
+      await this.repository.saveCase(caseState);
+      return this.getCase(caseId);
+    }
+
+    const nextByState: Partial<
+      Record<
+        KisanSahayakCase["currentPmkState"],
+        { event: RegisteredEvent; status: StatusFlags["paymentStatus"] }
+      >
+    > = {
+      PMK_LIFECYCLE_FTO_PENDING: { event: "FTO_SIGNED", status: "FTO_SIGNED" },
+      PMK_LIFECYCLE_FTO_SIGNED_BY_STATE: {
+        event: "SANCTION_ORDER_ISSUED",
+        status: "SANCTION_ISSUED",
+      },
+      PMK_LIFECYCLE_SANCTION_ORDER_ISSUED: {
+        event: "PAYMENT_FILE_SENT",
+        status: "PFMS_PROCESSING",
+      },
+      PMK_LIFECYCLE_PFMS_PAYMENT_PROCESSING: {
+        event: "BANK_RESPONSE_WAITING",
+        status: "BANK_RESPONSE_PENDING",
+      },
+      PMK_LIFECYCLE_BANK_RESPONSE_PENDING: {
+        event: "BANK_RESPONSE_SUCCESS",
+        status: "CREDITED_SYNTHETIC",
+      },
+    };
+    const next = nextByState[caseState.currentPmkState];
+    if (!next) {
+      if (caseState.currentPmkState === "PMK_LIFECYCLE_PAYMENT_CREDITED") {
+        return caseState;
+      }
+      throw new ServiceError(
+        "KS_ERR_INVALID_TRANSITION",
+        `No staged mock payment transition is available from ${caseState.currentPmkState}.`,
+      );
+    }
+
+    const context = await this.adapterContext(caseState, "mockPfmsPayment", `staged:${next.event}`);
+    const transition = await this.adapters.payment.transitionState(
+      caseState.currentPmkState,
+      next.event,
+      context,
+    );
+    caseState.currentPmkState = transition.result.toState;
+    caseState.status.paymentStatus = next.status;
+    this.appendEvent(
+      caseState,
+      await createWorkflowEvent({
+        caseId,
+        eventType: next.event,
+        stateMachine: "PMK_LIFECYCLE",
+        fromState: transition.result.fromState,
+        toState: transition.result.toState,
+        actorId: next.event === "BANK_RESPONSE_SUCCESS" ? "ACT_BANK_NPCI" : "ACT_PFMS",
+        summary: paymentEventSummary(next.event),
+        payload: { adapterId: "mockPfmsPayment", dataLabel: "MOCKED", staged: true },
+        evidenceRefs: ["06:C-PMK-004"],
+        confidence: "PROTOTYPE_SYNTHETIC",
+        idempotencyKey: context.idempotencyKey,
+      }),
+    );
+
+    if (caseState.currentPmkState === "PMK_LIFECYCLE_PAYMENT_CREDITED") {
+      caseState.activeFailureIds = [];
+      caseState.resolvedFailureIds = [
+        ...new Set([...caseState.resolvedFailureIds, ...caseState.fixture.activeFailureIds]),
+      ];
+      caseState.tasks = caseState.tasks.map((task) => ({ ...task, status: "CLOSED" }));
+      caseState.currentCaseState = "KS_CASE_WAITING_OFFICIAL_PROCESSING";
+      caseState.diagnosis = [];
+      caseState.aiExplanation = (
+        await explainStatus(caseState, [], caseState.languageCode, this.openAi)
+      ).result;
+    }
+    caseState.updatedAt = this.timestamp();
+    await this.repository.saveCase(caseState);
+    if (caseState.currentPmkState === "PMK_LIFECYCLE_PAYMENT_CREDITED") {
+      await this.notifyCaseSessions(caseState, "KS_SMS_CREDITED_01", {
+        case: caseState.caseAlias,
+      });
+    }
+    return this.getCase(caseId);
+  }
+
   async advancePayment(caseId: string): Promise<KisanSahayakCase> {
     const caseState = await this.getCase(caseId);
     if (!allPrerequisitesClear(caseState.status)) {

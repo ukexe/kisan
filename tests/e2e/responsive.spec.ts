@@ -6,8 +6,8 @@ for (const width of [360, 375, 390, 412]) {
     test.skip(testInfo.project.name !== "desktop-chromium", "Viewport matrix runs once.");
     await page.setViewportSize({ width, height: 820 });
     await loginReviewer(page);
-    const start = page.getByRole("button", { name: /Start conversation/i });
-    await expect(start).toBeVisible();
+    const payment = page.getByRole("link", { name: /Open Payment Centre/i });
+    await expect(payment).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1,
     );

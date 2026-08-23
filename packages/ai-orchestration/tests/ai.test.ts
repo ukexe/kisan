@@ -1,4 +1,8 @@
-import { interpretSyntheticEvidence, resolveServiceIntent } from "../src";
+import {
+  interpretSyntheticEvidence,
+  resolveCitizenServiceIntent,
+  resolveServiceIntent,
+} from "../src";
 
 function jsonResponse(value: unknown): Response {
   return new Response(
@@ -15,7 +19,7 @@ function jsonResponse(value: unknown): Response {
 }
 
 describe("TEST-AI bounded intent orchestration", () => {
-  it("uses one structured AI interpretation for natural language when configured", async () => {
+  it("keeps reviewed high-confidence phrases deterministic even when AI is configured", async () => {
     let calls = 0;
     const result = await resolveServiceIntent("PM Kisan ka paisa nahi aaya", {
       apiKey: "test-only",
@@ -32,8 +36,9 @@ describe("TEST-AI bounded intent orchestration", () => {
       },
     });
     expect(result.result.intent).toBe("PAYMENT_NOT_RECEIVED");
-    expect(result.result.source).toBe("OPENAI_STRUCTURED");
-    expect(calls).toBe(1);
+    expect(result.result.source).toBe("DETERMINISTIC");
+    expect(result.metadata.modelLabel).toBe("deterministic-high-confidence");
+    expect(calls).toBe(0);
   });
 
   it("uses the deterministic natural-language fallback when no key is configured", async () => {
@@ -92,6 +97,33 @@ describe("TEST-AI bounded intent orchestration", () => {
     expect(result.result.intent).toBe("UNKNOWN");
     expect(result.result.source).toBe("FALLBACK_MENU");
     expect(result.metadata.fallbackReason).toBeTruthy();
+  });
+});
+
+describe("TEST-AI citizen service routing", () => {
+  it("routes an indirect request only to an allowlisted citizen service", async () => {
+    const result = await resolveCitizenServiceIntent("I need to change how the demo contacts me", {
+      apiKey: "test-only",
+      fetchImpl: async () =>
+        jsonResponse({
+          serviceId: "MOBILE_CORRECTION",
+          language: "en",
+          confidence: 0.88,
+          explanation: "The citizen is asking to change a contact channel.",
+        }),
+    });
+    expect(result.result).toMatchObject({
+      serviceId: "MOBILE_CORRECTION",
+      source: "OPENAI_STRUCTURED",
+    });
+    expect(result.metadata.usedModel).toBe(true);
+  });
+
+  it("returns no match without credentials instead of inventing a route", async () => {
+    const result = await resolveCitizenServiceIntent("Please help with an unclear matter");
+    expect(result.result.serviceId).toBeNull();
+    expect(result.result.source).toBe("NO_MATCH");
+    expect(result.metadata.usedModel).toBe(false);
   });
 });
 

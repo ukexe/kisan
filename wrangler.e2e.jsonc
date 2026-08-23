@@ -1,0 +1,33 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "kisan-sahayak-e2e",
+  "main": "./apps/api/src/e2e-worker.ts",
+  "compatibility_date": "2026-08-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./apps/web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "vars": {
+    "KS_MODE": "prototype",
+    "KS_ALLOW_LIVE_GOVERNMENT_ADAPTERS": "false",
+    "KS_ALLOW_REAL_PII": "false",
+    "KS_SMS_MODE": "simulator",
+    "KS_FIXTURE_SET": "2026-08-18.v1",
+    "KS_REQUIRE_DISCLOSURE": "true",
+    "KS_PACKET_FILING_ENABLED": "false",
+    "KS_REVIEWER_USERNAME": "reviewer@kisansahayak.demo",
+    "OPENAI_MODEL": "gpt-5.6",
+    "OPENAI_TIMEOUT_MS": "8000",
+    "SMS_PROVIDER": "mock",
+    "SMS_LIVE_ENABLED": "false",
+    "SMS_PUBLIC_NUMBER": "",
+    "SMS_FROM_NUMBER": "",
+    "CORS_ORIGINS": "http://localhost:5173,http://localhost:8787"
+  },
+  "observability": {
+    "enabled": false
+  }
+}

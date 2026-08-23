@@ -1,4 +1,9 @@
-import type { KisanSahayakCase, SmsSession } from "@ks/domain";
+import type {
+  KisanSahayakCase,
+  SmsSession,
+  SyntheticCitizenAccount,
+  SyntheticServiceRequest,
+} from "@ks/domain";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -74,6 +79,88 @@ export const syntheticPmkRecords = pgTable(
     check(
       "synthetic_pmk_pilot_warning_check",
       sql`${table.statePilot} IS DISTINCT FROM 'MH' OR ${table.pilotWarning} = 'Maharashtra pilot only - do not generalize nationally.'`,
+    ),
+  ],
+);
+
+export const syntheticCitizenAccounts = pgTable(
+  "synthetic_citizen_accounts",
+  {
+    accountId: text("account_id").primaryKey(),
+    reviewerRunId: text("reviewer_run_id").notNull(),
+    dataLabel: text("data_label").notNull().default("SYNTHETIC"),
+    schemaVersion: text("schema_version").notNull(),
+    projectionVersion: integer("projection_version").notNull().default(1),
+    accountProjection: jsonb("account_projection").$type<SyntheticCitizenAccount>().notNull(),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    uniqueIndex("synthetic_citizen_accounts_run_unique").on(table.reviewerRunId),
+    index("synthetic_citizen_accounts_run_version_idx").on(
+      table.reviewerRunId,
+      table.schemaVersion,
+    ),
+    check("synthetic_citizen_accounts_data_label_check", sql`${table.dataLabel} = 'SYNTHETIC'`),
+    check(
+      "synthetic_citizen_accounts_id_check",
+      sql`${table.accountId} LIKE 'SYNTH-CITIZEN-ACCOUNT-RUN-%'`,
+    ),
+    check(
+      "synthetic_citizen_accounts_run_check",
+      sql`${table.reviewerRunId} ~ '^[A-Z0-9]{12,16}$'`,
+    ),
+  ],
+);
+
+export const syntheticServiceRequests = pgTable(
+  "synthetic_service_requests",
+  {
+    serviceRequestId: text("service_request_id").primaryKey(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => syntheticCitizenAccounts.accountId),
+    reviewerRunId: text("reviewer_run_id").notNull(),
+    dataLabel: text("data_label").notNull().default("SYNTHETIC"),
+    schemaVersion: text("schema_version").notNull(),
+    projectionVersion: integer("projection_version").notNull().default(1),
+    requestType: text("request_type").notNull(),
+    serviceId: text("service_id").notNull(),
+    status: text("status").notNull(),
+    filingStatus: text("filing_status").notNull().default("NOT_FILED_IN_PROTOTYPE"),
+    submissionChannel: text("submission_channel").notNull().default("SUBMITTED_TO_DEMO"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestProjection: jsonb("request_projection").$type<SyntheticServiceRequest>().notNull(),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    uniqueIndex("synthetic_service_requests_run_idempotency_unique").on(
+      table.reviewerRunId,
+      table.idempotencyKey,
+    ),
+    index("synthetic_service_requests_run_version_idx").on(
+      table.reviewerRunId,
+      table.schemaVersion,
+    ),
+    index("synthetic_service_requests_run_status_idx").on(table.reviewerRunId, table.status),
+    index("synthetic_service_requests_account_idx").on(table.accountId),
+    check("synthetic_service_requests_data_label_check", sql`${table.dataLabel} = 'SYNTHETIC'`),
+    check(
+      "synthetic_service_requests_id_check",
+      sql`${table.serviceRequestId} LIKE 'SYNTH-SERVICE-REQUEST-RUN-%'`,
+    ),
+    check(
+      "synthetic_service_requests_filing_check",
+      sql`${table.filingStatus} = 'NOT_FILED_IN_PROTOTYPE'`,
+    ),
+    check(
+      "synthetic_service_requests_submission_check",
+      sql`${table.submissionChannel} = 'SUBMITTED_TO_DEMO'`,
+    ),
+    check(
+      "synthetic_service_requests_run_check",
+      sql`${table.reviewerRunId} ~ '^[A-Z0-9]{12,16}$'`,
     ),
   ],
 );
@@ -581,6 +668,8 @@ export const apiIdempotencyKeys = pgTable(
 export const allTables = {
   syntheticPersonas,
   syntheticPmkRecords,
+  syntheticCitizenAccounts,
+  syntheticServiceRequests,
   ruleVersions,
   kisanSahayakCases,
   pmkInstallments,

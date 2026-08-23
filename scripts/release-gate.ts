@@ -27,13 +27,28 @@ const sourceFiles = [
 ].filter((path) => !path.endsWith("release-gate.ts"));
 
 const governmentUrl = /https?:\/\/[^\s"'`]*(?:pmkisan|uidai|pfms|npci|cpgrams|(?:^|\.)gov\.in)/i;
+const readOnlyOfficialSourceFiles = new Set([
+  "apps/web/src/components/PortalShared.tsx",
+  "apps/web/src/lib/citizenApi.ts",
+  "apps/web/src/lib/portalCatalog.ts",
+  "apps/web/src/pages/HelpResourcePages.tsx",
+  "packages/synthetic-fixtures/src/citizen.ts",
+]);
+const liveGovernmentCall =
+  /(?:fetch\s*\(|axios(?:\.[a-z]+)?\s*\()\s*["'`]https?:\/\/[^"'`]*(?:pmkisan|uidai|pfms|npci|cpgrams|gov\.in)/i;
+const governmentFormAction =
+  /(?:action|formAction)\s*=\s*["'`]https?:\/\/[^"'`]*(?:pmkisan|uidai|pfms|npci|cpgrams|gov\.in)/i;
 const secret =
   /\b(?:sk|npg|ghp|xox[baprs])_[A-Za-z0-9_-]{12,}\b|github_pat_[A-Za-z0-9_]{20,}|\bAKIA[0-9A-Z]{16}\b/;
 for (const path of sourceFiles) {
   const text = await readFile(path, "utf8");
   const name = relative(root, path);
-  if (governmentUrl.test(text)) {
+  const normalizedName = name.replaceAll("\\", "/");
+  if (governmentUrl.test(text) && !readOnlyOfficialSourceFiles.has(normalizedName)) {
     failures.push(`Active source contains a live government URL: ${name}`);
+  }
+  if (liveGovernmentCall.test(text) || governmentFormAction.test(text)) {
+    failures.push(`Active source attempts a live government request or submission: ${name}`);
   }
   if (secret.test(text)) {
     failures.push(`Active source contains a credential-like value: ${name}`);
