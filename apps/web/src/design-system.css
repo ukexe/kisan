@@ -3117,7 +3117,7 @@ body {
 
 .portal-hero {
   overflow: visible;
-  padding: clamp(3.2rem, 7vw, 6.2rem) 0 clamp(2.4rem, 5vw, 4rem);
+  padding: clamp(7rem, 10vw, 8.5rem) 0 clamp(2.4rem, 5vw, 4rem);
   background:
     radial-gradient(circle at 88% 12%, var(--color-accent-warm-soft), transparent 18rem),
     radial-gradient(circle at 74% 84%, var(--color-primary-soft), transparent 25rem),
@@ -3590,7 +3590,7 @@ body {
   }
 
   .portal-hero {
-    padding-block: 2.8rem 2.3rem;
+    padding-block: 6.3rem 2.3rem;
   }
 
   .portal-hero__copy h1 {
