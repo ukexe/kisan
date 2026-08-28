@@ -16,6 +16,7 @@ test("TEST-CITIZEN registration, beneficiary map, and help are functional", asyn
     page.getByRole("heading", { level: 1, name: "Register without decoding the portal" }),
   ).toBeVisible();
   await page.getByRole("button", { name: /Next: State and land/i }).click();
+  await expect(page.getByText("Step 2 of 5", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Next: Contact and consent/i }).click();
   await page
     .getByRole("checkbox", { name: /I consent to this synthetic demo registration/i })

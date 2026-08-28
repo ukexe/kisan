@@ -25,6 +25,8 @@ test("TEST-ROUTES every consumer route reflows at 390px", async ({ page }, testI
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await loginReviewer(page);
+  await expect(page.locator("#app-sidebar")).toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator("#app-sidebar")).toBeHidden();
 
   const routes = [
     "/app",

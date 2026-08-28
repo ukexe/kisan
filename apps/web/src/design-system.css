@@ -1425,6 +1425,10 @@ dd {
   box-shadow: none;
 }
 
+.app-sidebar[hidden] {
+  display: none;
+}
+
 .app-sidebar header {
   margin-bottom: 1rem;
 }
@@ -1855,6 +1859,18 @@ dd {
   border-color: var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface-soft);
+}
+
+.fy-ekyc-card > span.is-review {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.fy-ekyc-card > div > strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .embedded-recovery {

@@ -74,8 +74,10 @@ export function PaymentsPage() {
 
   const latest = account.installments[0];
   const blockers = activeCase?.diagnosis ?? [];
+  const recoveryCredited = activeCase?.currentPmkState === "PMK_LIFECYCLE_PAYMENT_CREDITED";
   const actionNeeded =
-    latest?.status === "ACTION_NEEDED" || account.eKyc.status !== "DONE" || blockers.length > 0;
+    !recoveryCredited &&
+    (latest?.status === "ACTION_NEEDED" || account.eKyc.status !== "DONE" || blockers.length > 0);
   const accountSteps =
     latest?.stages.map((stage) => ({
       id: stage.id,
@@ -146,15 +148,23 @@ export function PaymentsPage() {
       >
         <StatusCaseCard
           amount="₹2,000"
-          status={actionNeeded ? "ACTION NEEDED" : installmentStatus(latest)}
+          status={
+            recoveryCredited
+              ? "SYNTHETIC CREDITED OUTCOME"
+              : actionNeeded
+                ? "ACTION NEEDED"
+                : installmentStatus(latest)
+          }
           statusTone={actionNeeded ? "warning" : "success"}
           why={
-            blockers.length
-              ? `The deterministic recovery engine found ${blockers.length} separate prerequisite${blockers.length === 1 ? "" : "s"} in the synthetic account.`
-              : (latest?.reason ??
-                (account.eKyc.status !== "DONE"
-                  ? "The account snapshot shows eKYC still needs attention before later stages."
-                  : "The visible synthetic stages show the current position of this installment."))
+            recoveryCredited
+              ? "The recovery simulation reached a credited outcome. The original account snapshot below is intentionally not rewritten."
+              : blockers.length
+                ? `The deterministic recovery engine found ${blockers.length} separate prerequisite${blockers.length === 1 ? "" : "s"} in the synthetic account.`
+                : (latest?.reason ??
+                  (account.eKyc.status !== "DONE"
+                    ? "The account snapshot shows eKYC still needs attention before later stages."
+                    : "The visible synthetic stages show the current position of this installment."))
           }
           actions={
             actionNeeded ? (
@@ -262,13 +272,26 @@ export function PaymentsPage() {
 
         <ServicePanel title="Financial-year eKYC" eyebrow="Status prerequisite" id="fy-ekyc-title">
           <div className="fy-ekyc-card">
-            <ShieldStatus done={account.eKyc.status === "DONE"} />
+            <ShieldStatus
+              state={
+                recoveryCredited
+                  ? "snapshot"
+                  : account.eKyc.status === "DONE"
+                    ? "done"
+                    : "attention"
+              }
+            />
             <div>
-              <strong>{account.eKyc.financialYear}</strong>
+              <strong>
+                {account.eKyc.financialYear}{" "}
+                {recoveryCredited && <LabelChip tone="neutral">ORIGINAL SNAPSHOT</LabelChip>}
+              </strong>
               <p>
-                {account.eKyc.status === "DONE"
-                  ? "Completed in this synthetic account."
-                  : "Action needed before the payment path can continue."}
+                {recoveryCredited
+                  ? "The original account snapshot remains pending. It is separate from the completed recovery simulation above."
+                  : account.eKyc.status === "DONE"
+                    ? "Completed in this synthetic account."
+                    : "Action needed before the payment path can continue."}
               </p>
             </div>
             <Link to="/ekyc">
@@ -373,10 +396,18 @@ function recoveryPaymentSteps(state: string, blockerCount: number) {
   ];
 }
 
-function ShieldStatus({ done }: { done: boolean }) {
+function ShieldStatus({ state }: { state: "done" | "attention" | "snapshot" }) {
   return (
-    <span className={done ? "is-done" : "is-attention"}>
-      {done ? <Check size={19} aria-hidden="true" /> : <Landmark size={19} aria-hidden="true" />}
+    <span
+      className={state === "done" ? "is-done" : state === "snapshot" ? "is-review" : "is-attention"}
+    >
+      {state === "done" ? (
+        <Check size={19} aria-hidden="true" />
+      ) : state === "snapshot" ? (
+        <Clock3 size={19} aria-hidden="true" />
+      ) : (
+        <Landmark size={19} aria-hidden="true" />
+      )}
     </span>
   );
 }

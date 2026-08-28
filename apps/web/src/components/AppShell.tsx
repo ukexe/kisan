@@ -105,6 +105,7 @@ export function AppShell() {
         aria-label="Application navigation and account actions"
         aria-hidden={isMobile && !open}
         inert={isMobile && !open ? true : undefined}
+        hidden={isMobile && !open}
       >
         <header>
           <Brand inverse to="/app" tagline="Your synthetic PM-KISAN guide" />

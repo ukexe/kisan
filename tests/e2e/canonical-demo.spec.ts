@@ -71,7 +71,7 @@ test("TEST-DEMO canonical recovery keeps YES and CHECK separate", async ({ page 
   });
 
   await page.getByRole("link", { name: "See what happens next" }).click();
-  await expect(page.getByRole("heading", { name: "2 clear actions" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Recovery actions completed" })).toBeVisible({
     timeout: 30_000,
   });
   await page.getByRole("button", { name: "Show the synthetic payment outcome" }).click();

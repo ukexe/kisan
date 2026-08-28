@@ -337,7 +337,7 @@ export function SyntheticServiceFlow({
           {activeGroup && (
             <header className="flow-question-intro">
               <span className="eyebrow">
-                Step {groupIndex + 1} of {groups?.length}
+                Step {groupIndex + 1} of {(groups?.length ?? 0) + 2}
               </span>
               <h2 ref={groupHeadingRef} tabIndex={-1}>
                 {activeGroup.label}

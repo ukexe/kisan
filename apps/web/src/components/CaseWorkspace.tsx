@@ -36,6 +36,8 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
     activeCase.activeFailureIds.length === 0 &&
     activeCase.currentPmkState === "PMK_LIFECYCLE_PREREQUISITES_VERIFIED";
   const credited = activeCase.currentPmkState === "PMK_LIFECYCLE_PAYMENT_CREDITED";
+  const allActionsComplete =
+    activeCase.tasks.length > 0 && activeCase.tasks.every((task) => task.status === "CLOSED");
   const packetReady =
     activeCase.activeFailureIds.some((failureId) =>
       ["PMK-F008", "PMK-F009", "PMK-F011", "PMK-F012", "PMK-F014", "PMK-F015"].includes(failureId),
@@ -121,14 +123,20 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
       <section className="workspace-section recovery-plan-section" aria-labelledby="tasks-title">
         <header className="card-header">
           <div>
-            <span className="eyebrow">Your next steps</span>
+            <span className="eyebrow">
+              {credited || allActionsComplete ? "Recovery actions" : "Your next steps"}
+            </span>
             <h2 id="tasks-title">
-              {activeCase.tasks.length > 0
-                ? `${activeCase.tasks.length} clear ${activeCase.tasks.length === 1 ? "action" : "actions"}`
-                : "No citizen action is open"}
+              {credited || allActionsComplete
+                ? "Recovery actions completed"
+                : activeCase.tasks.length > 0
+                  ? `${activeCase.tasks.length} clear ${activeCase.tasks.length === 1 ? "action" : "actions"}`
+                  : "No citizen action is open"}
             </h2>
           </div>
-          <LabelChip tone="neutral">ONE STEP AT A TIME</LabelChip>
+          <LabelChip tone={credited || allActionsComplete ? "success" : "neutral"}>
+            {credited || allActionsComplete ? "ALL STEPS RECHECKED" : "ONE STEP AT A TIME"}
+          </LabelChip>
         </header>
 
         <div className="task-list task-list--consumer">
