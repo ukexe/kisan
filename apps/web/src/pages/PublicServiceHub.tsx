@@ -300,28 +300,16 @@ export function PublicServiceHub() {
                     data-service-family={serviceFamily(service.category)}
                     key={service.id}
                     to="/login"
-                    state={{
-                      from: service.path,
-                      serviceId: service.id,
-                      ...(query.trim() ? { query: query.trim() } : {}),
-                    }}
+                    state={{ from: service.path, serviceId: service.id }}
                   >
-                    <div className="portal-service-card__visual">
-                      <ServiceIllustration
-                        kind={illustrationFor(service.id)}
-                        title={`${localized(service.title, language)} service illustration`}
-                      />
-                    </div>
-                    <div className="portal-service-card__copy">
+                    <span>
+                      <Icon size={23} aria-hidden="true" />
+                    </span>
+                    <div>
                       <h2>{localized(service.title, language)}</h2>
                       <p>{localized(service.description, language)}</p>
                     </div>
-                    <span className="portal-service-card__action">
-                      <span>
-                        <Icon size={16} aria-hidden="true" /> Open guided task
-                      </span>
-                      <ArrowRight size={18} aria-hidden="true" />
-                    </span>
+                    <ArrowRight size={18} aria-hidden="true" />
                   </Link>
                 );
               })}
@@ -543,18 +531,6 @@ function serviceFamily(category: PortalCategory): string {
   if (category === "PROFILE") return "profile";
   if (category === "GRIEVANCE") return "grievance";
   if (category === "DISCOVERY") return "discovery";
-  return "help";
-}
-
-function illustrationFor(serviceId: PortalServiceId): ServiceIllustrationKind {
-  if (serviceId === "PAYMENT_STATUS" || serviceId === "PAYMENT_RECOVERY") return "payment";
-  if (serviceId === "REGISTRATION" || serviceId === "SELF_REGISTRATION_STATUS")
-    return "registration";
-  if (["MOBILE_UPDATE", "NAME_CORRECTION", "MISSING_INFORMATION", "EKYC"].includes(serviceId))
-    return "profile";
-  if (serviceId === "GRIEVANCE") return "grievance";
-  if (serviceId === "BENEFICIARY_LIST" || serviceId === "STATE_TRANSFER") return "location";
-  if (serviceId === "SMS_ACCESS") return "sms";
   return "help";
 }
 
