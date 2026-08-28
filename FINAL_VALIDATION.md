@@ -100,14 +100,15 @@ beneficiary map. The opt-in visual suite passed after the final snapshot update.
 - Cloudflare Worker: `kisan-sahayak`;
 - public URL: <https://kisan-sahayak.ukexe06.workers.dev/>;
 - Wrangler 4.127.1 authentication: passed;
-- runtime implementation commit: `eb54403`;
-- final code upload version: `167b255e-9e88-44e1-a24f-a48d6e850f47`;
-- Worker startup time reported by deploy: 92 ms;
+- runtime implementation commit: `3eefd56`;
+- final code upload version: `1bff20cd-2d9f-4f89-aa45-ee4793ffe5ff`;
+- Worker startup time reported by deploy: 74 ms;
 - PostgreSQL through Hyperdrive: ready;
 - `/ready`: passed with live government adapters and packet filing disabled;
 - `/health`: passed with simulator SMS and synthetic-only data;
 - deployed desktop smoke/accessibility matrix: 16 passed;
 - deployed mobile-360 public and canonical recovery journey: 3 passed.
+- final post-judge recovery completion smoke: passed on the deployed Worker.
 
 Configured secret names:
 

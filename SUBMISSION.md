@@ -17,9 +17,9 @@ Its primary interface is natural language:
 - Public website: <https://kisan-sahayak.ukexe06.workers.dev/>
 - Reviewer access: <https://kisan-sahayak.ukexe06.workers.dev/login>
 - Source: <https://github.com/ukexe/kisan>
-- Runtime implementation commit: `eb54403`
+- Runtime implementation commit: `3eefd56`
 - Health: <https://kisan-sahayak.ukexe06.workers.dev/health>
-- Current Worker version: `167b255e-9e88-44e1-a24f-a48d6e850f47`
+- Current Worker version: `1bff20cd-2d9f-4f89-aa45-ee4793ffe5ff`
 
 ## Reviewer access
 
