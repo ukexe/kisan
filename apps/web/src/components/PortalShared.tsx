@@ -53,12 +53,15 @@ export function ServicePageHeader({
 function headerIllustration(eyebrow: string, title: string): ServiceIllustrationKind {
   const value = `${eyebrow} ${title}`.toLocaleLowerCase("en-IN");
   if (value.includes("payment") || value.includes("recovery")) return "payment";
+  if (value.includes("registration") || value.includes("register")) return "registration";
+  if (value.includes("grievance") || value.includes("complaint")) return "grievance";
   if (value.includes("beneficiary") || value.includes("location") || value.includes("village"))
     return "location";
+  if (value.includes("sms") || value.includes("message")) return "sms";
   if (value.includes("help") || value.includes("resource") || value.includes("contact"))
     return "help";
-  if (value.includes("profile") || value.includes("correction") || value.includes("farmer"))
-    return "welcome";
+  if (value.includes("profile") || value.includes("correction")) return "profile";
+  if (value.includes("farmer")) return "welcome";
   return "documents";
 }
 

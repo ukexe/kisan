@@ -4,8 +4,13 @@ import {
   CheckCircle2,
   ClipboardList,
   FileText,
+  MapPin,
+  MessagesSquare,
   Scale,
   Sparkles,
+  UserPlus,
+  UserRound,
+  WalletCards,
 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -22,11 +27,59 @@ import { useCitizen } from "../context/CitizenContext";
 import { useLanguage } from "../context/LanguageContext";
 import { formatDisplayDate } from "../lib/format";
 
+type GrievanceCategory =
+  | "SYNTH-PAYMENT-NOT-RECEIVED"
+  | "SYNTH-PROFILE-ISSUE"
+  | "SYNTH-REGISTRATION-DELAY"
+  | "SYNTH-LAND-ISSUE"
+  | "SYNTH-OTHER-QUERY";
+
+const grievanceCategories = [
+  {
+    id: "SYNTH-PAYMENT-NOT-RECEIVED",
+    label: "Payment",
+    description: "A payment is missing, returned, or waiting.",
+    icon: WalletCards,
+  },
+  {
+    id: "SYNTH-PROFILE-ISSUE",
+    label: "Profile",
+    description: "A name, mobile, or account detail is wrong.",
+    icon: UserRound,
+  },
+  {
+    id: "SYNTH-REGISTRATION-DELAY",
+    label: "Registration",
+    description: "A new or pending registration needs review.",
+    icon: UserPlus,
+  },
+  {
+    id: "SYNTH-LAND-ISSUE",
+    label: "Land",
+    description: "A fictional land-location detail is involved.",
+    icon: MapPin,
+  },
+  {
+    id: "SYNTH-OTHER-QUERY",
+    label: "Other",
+    description: "The problem does not fit these common choices.",
+    icon: MessagesSquare,
+  },
+] as const satisfies ReadonlyArray<{
+  id: GrievanceCategory;
+  label: string;
+  description: string;
+  icon: typeof WalletCards;
+}>;
+
 export function GrievancePage() {
   const { account, requestsFor, error, refreshCitizen } = useCitizen();
   const { t } = useLanguage();
   const [appropriate, setAppropriate] = useState<"YES" | "NO" | "UNSURE">();
   const [drafted, setDrafted] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<GrievanceCategory>(
+    "SYNTH-PAYMENT-NOT-RECEIVED",
+  );
   const existing = requestsFor("GRIEVANCE");
   const openExisting = existing.find((request) =>
     ["READY_FOR_REVIEW", "MOCK_VERIFIED", "SUBMITTED_TO_DEMO", "UNDER_SYNTHETIC_REVIEW"].includes(
@@ -95,6 +148,34 @@ export function GrievancePage() {
             <a href="#grievance-history">View this request</a>
           </div>
         )}
+
+        <ServicePanel title="What went wrong?" eyebrow="Choose the closest topic">
+          <div className="grievance-category-grid">
+            {grievanceCategories.map((category) => {
+              const Icon = category.icon;
+              const selected = selectedCategory === category.id;
+              return (
+                <button
+                  type="button"
+                  key={category.id}
+                  className={selected ? "is-selected" : ""}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setSelectedCategory(category.id);
+                    setDrafted(false);
+                  }}
+                >
+                  <span>
+                    <Icon size={23} aria-hidden="true" />
+                  </span>
+                  <strong>{category.label}</strong>
+                  <small>{category.description}</small>
+                  {selected && <CheckCircle2 size={18} aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+        </ServicePanel>
 
         <ServicePanel title="Is a grievance the right next step?" eyebrow="Start here">
           <div className="appropriateness-check">
@@ -190,11 +271,7 @@ export function GrievancePage() {
               {drafted && (
                 <div className="generated-draft-preview" role="status">
                   <small>STRUCTURED FROM SYNTHETIC CASE FACTS</small>
-                  <p>
-                    “My synthetic April–July installment remains unresolved after the eKYC and bank
-                    DBT steps were reviewed. Please review the attached demo timeline and confirm
-                    the next official action.”
-                  </p>
+                  <p>“{grievanceDraft(selectedCategory)}”</p>
                   <span>Assisted draft · requires user review · no official submission</span>
                 </div>
               )}
@@ -202,7 +279,7 @@ export function GrievancePage() {
 
             <ServicePanel title="Prepare the grievance" eyebrow="Synthetic workflow">
               <SyntheticServiceFlow
-                key={drafted ? "drafted" : "manual"}
+                key={`${drafted ? "drafted" : "manual"}-${selectedCategory}`}
                 serviceId="GRIEVANCE"
                 requestType="GRIEVANCE"
                 reviewTitle="Review the grievance case"
@@ -217,7 +294,7 @@ export function GrievancePage() {
                     help: "The deterministic case suggests a category; you remain in control of the demo selection.",
                     type: "select",
                     required: true,
-                    defaultValue: "SYNTH-PAYMENT-NOT-RECEIVED",
+                    defaultValue: selectedCategory,
                     options: [
                       {
                         label: "Synthetic payment not received",
@@ -225,9 +302,14 @@ export function GrievancePage() {
                       },
                       { label: "Synthetic eKYC issue", value: "SYNTH-EKYC-ISSUE" },
                       {
+                        label: "Synthetic profile issue",
+                        value: "SYNTH-PROFILE-ISSUE",
+                      },
+                      {
                         label: "Synthetic registration delay",
                         value: "SYNTH-REGISTRATION-DELAY",
                       },
+                      { label: "Synthetic land issue", value: "SYNTH-LAND-ISSUE" },
                       { label: "Other demo query", value: "SYNTH-OTHER-QUERY" },
                     ],
                   },
@@ -238,8 +320,8 @@ export function GrievancePage() {
                     type: "textarea",
                     required: true,
                     defaultValue: drafted
-                      ? "My synthetic April–July installment remains unresolved after the eKYC and bank DBT steps were reviewed. Please review the demo timeline and confirm the next action."
-                      : "Synthetic payment issue remains after the documented demo steps.",
+                      ? grievanceDraft(selectedCategory)
+                      : `Synthetic ${selectedCategoryLabel(selectedCategory).toLowerCase()} issue remains after the documented demo steps.`,
                   },
                   {
                     name: "evidence",
@@ -297,8 +379,8 @@ export function GrievancePage() {
         <ServicePanel title="Linked case context" eyebrow="No need to start over">
           <DetailList
             items={[
-              { label: "Synthetic account", value: account.accountId },
-              { label: "Registration", value: account.profile.registrationReference },
+              { label: "Synthetic account", value: "Demo farmer account linked" },
+              { label: "Registration", value: "Available in the same isolated demo" },
               {
                 label: "Payment period",
                 value: account.installments[0]
@@ -320,4 +402,24 @@ function grievanceStatusLabel(status: string): string {
   if (status === "UNDER_SYNTHETIC_REVIEW") return "Under demo review";
   if (status === "SUBMITTED_TO_DEMO") return "Saved to demo";
   return status.replaceAll("_", " ").toLowerCase();
+}
+
+function selectedCategoryLabel(category: GrievanceCategory): string {
+  return grievanceCategories.find((item) => item.id === category)?.label ?? "service";
+}
+
+function grievanceDraft(category: GrievanceCategory): string {
+  const drafts: Record<GrievanceCategory, string> = {
+    "SYNTH-PAYMENT-NOT-RECEIVED":
+      "My synthetic April–July installment remains unresolved after the eKYC and bank DBT steps were reviewed. Please review the demo timeline and confirm the next action.",
+    "SYNTH-PROFILE-ISSUE":
+      "A synthetic profile detail remains incorrect after I reviewed the available correction route. Please review the demo request and confirm the next action.",
+    "SYNTH-REGISTRATION-DELAY":
+      "My synthetic registration remains under review after the documented wait and recheck. Please review the demo timeline and confirm the next action.",
+    "SYNTH-LAND-ISSUE":
+      "A fictional cultivable-land location issue remains after I reviewed the available correction route. Please confirm the next demo action.",
+    "SYNTH-OTHER-QUERY":
+      "My synthetic service issue remains unresolved after I reviewed the available guidance. Please review the demo context and confirm the next action.",
+  };
+  return drafts[category];
 }

@@ -4,6 +4,7 @@ import {
   CircleAlert,
   Clock3,
   FilePenLine,
+  Landmark,
   Languages,
   MapPin,
   ShieldAlert,
@@ -18,6 +19,7 @@ import {
   ServicePageLayout,
   ServicePanel,
 } from "../components/PortalShared";
+import { ServiceIllustration } from "../components/ServiceIllustration";
 import { ActionButton, LabelChip } from "../components/Shared";
 import { type SyntheticFlowField, SyntheticServiceFlow } from "../components/SyntheticServiceFlow";
 import { useCitizen } from "../context/CitizenContext";
@@ -58,29 +60,95 @@ export function ProfilePage() {
       />
       <ServicePageLayout aside={<PrototypeBoundaryCard />}>
         <ServicePanel title="Profile summary" eyebrow="My PM-KISAN">
-          <div className="profile-summary-card">
-            <span>
-              <UserRound size={24} aria-hidden="true" />
-            </span>
+          <div className="profile-identity-hero">
+            <div className="profile-identity-hero__visual">
+              <ServiceIllustration
+                kind="profile"
+                title="An illustrated farmer profile with an edit pencil"
+              />
+            </div>
             <div>
               <small>SYNTHETIC BENEFICIARY</small>
               <h2>Demo farmer</h2>
-              <p>{account.profile.displayName}</p>
+              <p>Illustrated profile for this isolated demo</p>
+              <LabelChip tone="success">DEMO ACCOUNT ACTIVE</LabelChip>
             </div>
-            <LabelChip tone="success">DEMO ACCOUNT ACTIVE</LabelChip>
           </div>
-          <DetailList
-            items={[
-              { label: "Identity token", value: account.profile.identityToken },
-              { label: "Mobile", value: account.profile.mobileAlias },
-              { label: "Bank", value: account.profile.bankAlias },
-              {
-                label: "Location",
-                value: `${account.profile.village}, ${account.profile.district}`,
-              },
-              { label: "Preferred language", value: account.profile.languageCode },
-            ]}
-          />
+          <div className="profile-detail-grid">
+            <article data-profile-detail="name">
+              <span>
+                <UserRound size={20} aria-hidden="true" />
+              </span>
+              <div>
+                <small>Name</small>
+                <strong>Demo farmer</strong>
+                <p>Your visible synthetic profile name.</p>
+              </div>
+              <Link to="/profile/name">
+                Correct <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </article>
+            <article data-profile-detail="mobile">
+              <span>
+                <Smartphone size={20} aria-hidden="true" />
+              </span>
+              <div>
+                <small>Mobile</small>
+                <strong>{account.profile.mobileAlias}</strong>
+                <p>A safe alias—never a real phone number.</p>
+              </div>
+              <Link to="/profile/mobile">
+                Change <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </article>
+            <article data-profile-detail="location">
+              <span>
+                <MapPin size={20} aria-hidden="true" />
+              </span>
+              <div>
+                <small>Farm location</small>
+                <strong>
+                  {account.profile.village}, {account.profile.district}
+                </strong>
+                <p>Fictional geography used only in this demo.</p>
+              </div>
+              <Link to="/profile/missing">
+                Review <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </article>
+            <article data-profile-detail="bank">
+              <span>
+                <Landmark size={20} aria-hidden="true" />
+              </span>
+              <div>
+                <small>Bank setup</small>
+                <strong>{account.profile.bankAlias}</strong>
+                <p>Synthetic account label; no bank is connected.</p>
+              </div>
+              <Link to="/payments">
+                Check payment <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </article>
+            <article data-profile-detail="language">
+              <span>
+                <Languages size={20} aria-hidden="true" />
+              </span>
+              <div>
+                <small>Preferred language</small>
+                <strong>{account.profile.languageCode}</strong>
+                <p>Change the interface language from the header.</p>
+              </div>
+            </article>
+          </div>
+          <details className="profile-technical-details">
+            <summary>View demo data boundaries</summary>
+            <DetailList
+              items={[
+                { label: "Identity", value: "Bundled synthetic identity only" },
+                { label: "Registration", value: "Linked within this isolated demo account" },
+              ]}
+            />
+          </details>
         </ServicePanel>
 
         <ServicePanel title="Fix my details" eyebrow="Choose a correction">
@@ -391,7 +459,7 @@ export function CorrectionPage() {
               <small>WHAT IS RECORDED</small>
               <DetailList
                 items={[
-                  { label: "Name", value: account.profile.displayName },
+                  { label: "Name", value: "Demo farmer" },
                   { label: "Mobile", value: account.profile.mobileAlias },
                   { label: "Identity", value: account.profile.identityToken },
                   {

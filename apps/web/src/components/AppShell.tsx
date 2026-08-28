@@ -30,17 +30,19 @@ export function AppShell() {
   const { language, t } = useLanguage();
   const location = useLocation();
   const primaryLinks = [
-    { to: "/app", label: t("nav.home"), icon: Home, end: true },
-    { to: "/payments", label: t("nav.payments"), icon: WalletCards },
-    { to: "/services", label: t("nav.services"), icon: PanelsTopLeft },
-    { to: "/help", label: t("nav.help"), icon: CircleHelp },
-    { to: "/profile", label: t("nav.profile"), icon: UserRound },
+    { to: "/app", label: t("nav.home"), icon: Home, end: true, accent: "home" },
+    { to: "/payments", label: t("nav.payments"), icon: WalletCards, accent: "payments" },
+    { to: "/services", label: t("nav.services"), icon: PanelsTopLeft, accent: "services" },
+    { to: "/help", label: t("nav.help"), icon: CircleHelp, accent: "help" },
+    { to: "/profile", label: t("nav.profile"), icon: UserRound, accent: "profile" },
   ];
   const secondaryLinks = [
-    ...(activeCase ? [{ to: "/recovery", label: "Recovery plan", icon: Route }] : []),
-    { to: "/manage", label: t("nav.manage"), icon: HandCoins },
-    { to: "/sms", label: t("nav.sms"), icon: Smartphone },
-    { to: "/about-safety", label: t("nav.safety"), icon: ShieldCheck },
+    ...(activeCase
+      ? [{ to: "/recovery", label: "Recovery plan", icon: Route, accent: "payments" }]
+      : []),
+    { to: "/manage", label: t("nav.manage"), icon: HandCoins, accent: "services" },
+    { to: "/sms", label: t("nav.sms"), icon: Smartphone, accent: "help" },
+    { to: "/about-safety", label: t("nav.safety"), icon: ShieldCheck, accent: "home" },
   ];
 
   useEffect(() => {
@@ -135,7 +137,7 @@ export function AppShell() {
         role={isMobile && open ? "dialog" : undefined}
       >
         <header>
-          <Brand inverse to="/app" tagline="Your synthetic PM-KISAN guide" />
+          <Brand to="/app" tagline="Your PM-KISAN guide" />
           <LabelChip tone="synthetic">CITIZEN DEMO</LabelChip>
         </header>
         <nav aria-label="Primary application navigation">
@@ -146,6 +148,7 @@ export function AppShell() {
                 key={item.to}
                 to={item.to}
                 end={"end" in item ? item.end : false}
+                data-nav-accent={item.accent}
                 onClick={closeNavigation}
               >
                 <Icon size={18} aria-hidden="true" />
@@ -159,7 +162,12 @@ export function AppShell() {
           {secondaryLinks.map((item) => {
             const Icon = item.icon;
             return (
-              <NavLink key={item.to} to={item.to} onClick={closeNavigation}>
+              <NavLink
+                key={item.to}
+                to={item.to}
+                data-nav-accent={item.accent}
+                onClick={closeNavigation}
+              >
                 <Icon size={18} aria-hidden="true" />
                 {item.label}
               </NavLink>
@@ -217,7 +225,12 @@ export function AppShell() {
         {primaryLinks.map((item) => {
           const Icon = item.icon;
           return (
-            <NavLink key={item.to} to={item.to} end={"end" in item ? item.end : false}>
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={"end" in item ? item.end : false}
+              data-nav-accent={item.accent}
+            >
               <Icon size={19} aria-hidden="true" />
               <span>{item.label}</span>
             </NavLink>

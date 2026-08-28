@@ -1,17 +1,21 @@
 import {
   AlertCircle,
   ArrowRight,
+  CheckCircle2,
   ClipboardList,
+  Clock3,
   FilePenLine,
   HelpCircle,
   Landmark,
   ListTree,
+  MapPin,
   Menu,
   MessageSquareText,
   Search,
   ShieldCheck,
   Sparkles,
   UserPlus,
+  WalletCards,
   X,
 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -249,16 +253,54 @@ export function PublicServiceHub() {
               )}
             </div>
 
-            <aside className="hero-service-scene" aria-label={copy.paymentExample}>
+            <aside
+              className="hero-service-scene"
+              data-phase={interpretationPhase.toLowerCase()}
+              aria-label={copy.paymentExample}
+            >
               <ServiceIllustration
-                kind="welcome"
-                title="A farmer using Kisan Sahayak beside fields"
+                kind={routeHint ? serviceVisual(routeHint.id) : "welcome"}
+                title="A farmer using Kisan Sahayak to find the right public service"
               />
               <div className="hero-service-scene__status">
-                <LabelChip tone="warning">{copy.actionNeeded}</LabelChip>
-                <strong>₹2,000 payment needs attention</strong>
-                <span>{copy.completeEkyc}</span>
-                <small>{copy.statusPromise}</small>
+                <LabelChip
+                  tone={
+                    interpretationPhase === "READY"
+                      ? "success"
+                      : interpretationPhase === "NO_MATCH"
+                        ? "warning"
+                        : interpretationPhase === "UNDERSTANDING"
+                          ? "future"
+                          : "synthetic"
+                  }
+                >
+                  {interpretationPhase === "READY"
+                    ? "SERVICE FOUND"
+                    : interpretationPhase === "NO_MATCH"
+                      ? "GUIDED HELP"
+                      : interpretationPhase === "UNDERSTANDING"
+                        ? "UNDERSTANDING"
+                        : "TRY A HUMAN SENTENCE"}
+                </LabelChip>
+                <strong>
+                  {interpretationPhase === "READY" && routeHint
+                    ? localized(routeHint.title, language)
+                    : interpretationPhase === "NO_MATCH"
+                      ? "We’ll help you choose"
+                      : interpretationPhase === "UNDERSTANDING"
+                        ? "Finding the right service…"
+                        : "“My payment didn’t arrive”"}
+                </strong>
+                <span>
+                  {interpretationPhase === "READY"
+                    ? "Your words became a clear service destination."
+                    : interpretationPhase === "NO_MATCH"
+                      ? "Try a shorter phrase or browse help."
+                      : interpretationPhase === "UNDERSTANDING"
+                        ? "Matching intent to the service catalog."
+                        : "Say what happened. No portal knowledge needed."}
+                </span>
+                <small>Sentence → understanding → service · {copy.statusPromise}</small>
               </div>
             </aside>
           </div>
@@ -320,6 +362,95 @@ export function PublicServiceHub() {
             >
               View all PM-KISAN services <ArrowRight size={17} aria-hidden="true" />
             </button>
+          </div>
+        </section>
+
+        <section className="portal-snapshot section" id="snapshot">
+          <div className="container portal-snapshot__grid">
+            <div className="portal-snapshot__intro">
+              <span className="eyebrow">Your PM-KISAN snapshot</span>
+              <h2>One payment story. Every next step visible.</h2>
+              <p>
+                See the amount, where it is in the journey, what needs attention, and the next
+                useful action—before opening technical details.
+              </p>
+              <ul>
+                <li>
+                  <CheckCircle2 size={18} aria-hidden="true" />
+                  Status explained in plain language
+                </li>
+                <li>
+                  <CheckCircle2 size={18} aria-hidden="true" />
+                  Responsibility shown by person or office
+                </li>
+                <li>
+                  <CheckCircle2 size={18} aria-hidden="true" />
+                  Recovery continues in the same context
+                </li>
+              </ul>
+              <button
+                className="button button--primary"
+                type="button"
+                onClick={() => openService("PAYMENT_STATUS")}
+              >
+                Check the synthetic payment <ArrowRight size={17} aria-hidden="true" />
+              </button>
+            </div>
+            <section className="snapshot-board" aria-labelledby="snapshot-board-title">
+              <h3 className="sr-only" id="snapshot-board-title">
+                Synthetic PM-KISAN payment example
+              </h3>
+              <header>
+                <div>
+                  <small>LATEST SYNTHETIC INSTALLMENT</small>
+                  <strong>₹2,000</strong>
+                  <span>April–July · 2026–27</span>
+                </div>
+                <LabelChip tone="warning">ACTION NEEDED</LabelChip>
+              </header>
+              <ol className="snapshot-journey" aria-label="Payment journey">
+                <li className="is-complete">
+                  <span>
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                  </span>
+                  <strong>Eligible</strong>
+                  <small>Ready</small>
+                </li>
+                <li className="is-attention">
+                  <span>
+                    <Clock3 size={16} aria-hidden="true" />
+                  </span>
+                  <strong>Verify</strong>
+                  <small>Action</small>
+                </li>
+                <li>
+                  <span>3</span>
+                  <strong>Process</strong>
+                  <small>Waiting</small>
+                </li>
+                <li>
+                  <span>4</span>
+                  <strong>Bank</strong>
+                  <small>Waiting</small>
+                </li>
+                <li>
+                  <span>5</span>
+                  <strong>Credit</strong>
+                  <small>Waiting</small>
+                </li>
+              </ol>
+              <div className="snapshot-board__action">
+                <span className="snapshot-board__action-icon" aria-hidden="true">
+                  <WalletCards size={21} />
+                </span>
+                <div>
+                  <small>WHAT TO DO FIRST</small>
+                  <strong>Complete the eKYC step</strong>
+                  <p>Then ask the bank to verify DBT setup if the payment still does not move.</p>
+                </div>
+                <ArrowRight size={19} aria-hidden="true" />
+              </div>
+            </section>
           </div>
         </section>
 
@@ -485,6 +616,45 @@ export function PublicServiceHub() {
           </div>
         </section>
 
+        <section className="section portal-trust" id="trust">
+          <div className="container portal-trust__grid">
+            <div className="portal-trust__visual">
+              <ServiceIllustration
+                kind="success"
+                title="A farmer beside a clear confirmation and growing plant"
+              />
+            </div>
+            <div>
+              <span className="eyebrow">Clarity creates trust</span>
+              <h2>Useful guidance, with honest boundaries.</h2>
+              <p>
+                Kisan Sahayak makes the service easier to understand without pretending to be the
+                government, a bank, or an identity provider.
+              </p>
+              <div className="portal-trust__cards">
+                <article>
+                  <ShieldCheck size={21} aria-hidden="true" />
+                  <strong>Synthetic by design</strong>
+                  <span>No real identity, bank, land, payment, or beneficiary data.</span>
+                </article>
+                <article>
+                  <Sparkles size={21} aria-hidden="true" />
+                  <strong>AI explains; rules decide</strong>
+                  <span>Only a concise interpretation is shown—never hidden reasoning.</span>
+                </article>
+                <article>
+                  <MapPin size={21} aria-hidden="true" />
+                  <strong>A next step on every status</strong>
+                  <span>See who can help, where to go, what to ask, and what happens next.</span>
+                </article>
+              </div>
+              <Link className="button button--secondary" to="/about-safety">
+                See trust and safety boundaries <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
         <section className="final-cta">
           <div className="container final-cta__inner">
             <LabelChip tone="synthetic">PUBLIC SERVICE · MODERN PRODUCT · BOUNDED AI</LabelChip>
@@ -501,15 +671,48 @@ export function PublicServiceHub() {
 
       <footer className="public-footer">
         <div className="container public-footer__grid">
-          <div>
+          <div className="public-footer__brand">
             <Brand inverse />
             <p>A redesigned PM-KISAN citizen experience with recovery intelligence throughout.</p>
           </div>
-          <nav aria-label="Footer">
-            <Link to="/login">Open demo</Link>
+          <nav aria-label="Footer services">
+            <strong>Services</strong>
+            <Link to="/login" state={{ from: "/payments" }}>
+              Payments
+            </Link>
+            <Link to="/login" state={{ from: "/registration" }}>
+              Registration
+            </Link>
+            <Link to="/login" state={{ from: "/profile" }}>
+              Fix details
+            </Link>
+            <Link to="/login" state={{ from: "/beneficiaries" }}>
+              Beneficiary discovery
+            </Link>
+          </nav>
+          <nav aria-label="Footer help">
+            <strong>Help</strong>
+            <Link to="/login" state={{ from: "/help" }}>
+              Common questions
+            </Link>
+            <Link to="/login" state={{ from: "/help/contacts" }}>
+              Who can help
+            </Link>
+            <Link to="/login" state={{ from: "/sms" }}>
+              SMS access
+            </Link>
+            <Link to="/login" state={{ from: "/grievances" }}>
+              Grievance
+            </Link>
+          </nav>
+          <nav aria-label="Footer trust and resources">
+            <strong>Trust & resources</strong>
             <Link to="/about-safety">Trust and limits</Link>
+            <Link to="/login" state={{ from: "/resources" }}>
+              Source-dated resources
+            </Link>
             <a href="https://github.com/ukexe/kisan" target="_blank" rel="noreferrer">
-              Source code
+              Open-source project
               <span className="sr-only">(opens in a new tab)</span>
             </a>
           </nav>
@@ -535,11 +738,23 @@ function serviceFamily(category: PortalCategory): string {
 
 function serviceVisual(
   serviceId: PortalServiceId,
-): "welcome" | "payment" | "documents" | "location" | "help" {
+):
+  | "welcome"
+  | "payment"
+  | "registration"
+  | "profile"
+  | "grievance"
+  | "documents"
+  | "location"
+  | "help"
+  | "sms" {
   if (serviceId === "PAYMENT_STATUS" || serviceId === "PAYMENT_RECOVERY") return "payment";
-  if (["REGISTRATION", "MOBILE_UPDATE", "NAME_CORRECTION", "GRIEVANCE"].includes(serviceId))
-    return "documents";
+  if (serviceId === "REGISTRATION") return "registration";
+  if (["MOBILE_UPDATE", "NAME_CORRECTION", "MISSING_INFORMATION", "EKYC"].includes(serviceId))
+    return "profile";
+  if (serviceId === "GRIEVANCE") return "grievance";
   if (serviceId === "BENEFICIARY_LIST" || serviceId === "STATE_TRANSFER") return "location";
+  if (serviceId === "SMS_ACCESS") return "sms";
   return "help";
 }
 

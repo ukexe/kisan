@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Languages } from "lucide-react";
 import {
   createContext,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -280,7 +280,7 @@ export function LanguageToggle({ compact = false }: { compact?: boolean }) {
   const id = useId();
   const selected =
     LANGUAGE_OPTIONS.find((option) => option.value === language) ??
-    ({ value: "en", label: "English", lang: "en" } as const);
+    ({ value: "en", label: "English", shortLabel: "EN", lang: "en" } as const);
 
   useEffect(() => {
     if (!open) return;
@@ -349,7 +349,7 @@ export function LanguageToggle({ compact = false }: { compact?: boolean }) {
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={`${id}-listbox`}
-          aria-labelledby={`${id}-label ${id}-value`}
+          aria-label={`Language, ${selected.label}`}
           data-state={open ? "open" : "closed"}
           onClick={() => setOpen((value) => !value)}
           onKeyDown={(event) => {
@@ -362,8 +362,12 @@ export function LanguageToggle({ compact = false }: { compact?: boolean }) {
             }
           }}
         >
-          <span id={`${id}-value`} lang={selected.lang}>
+          <Languages className="language-selector__icon" size={16} aria-hidden="true" />
+          <span className="language-selector__value" id={`${id}-value`} lang={selected.lang}>
             {selected.label}
+          </span>
+          <span className="language-selector__short" lang={selected.lang} aria-hidden="true">
+            {selected.shortLabel}
           </span>
           <ChevronDown className="language-selector__chevron" size={15} aria-hidden="true" />
         </button>
@@ -405,9 +409,10 @@ export function LanguageToggle({ compact = false }: { compact?: boolean }) {
 const LANGUAGE_OPTIONS: ReadonlyArray<{
   value: UiLanguage;
   label: string;
+  shortLabel: string;
   lang: "en" | "hi" | "hi-Latn";
 }> = [
-  { value: "en", label: "English", lang: "en" },
-  { value: "hi", label: "हिन्दी", lang: "hi" },
-  { value: "hi-Latn", label: "Hinglish", lang: "hi-Latn" },
+  { value: "en", label: "English", shortLabel: "EN", lang: "en" },
+  { value: "hi", label: "हिन्दी", shortLabel: "हि", lang: "hi" },
+  { value: "hi-Latn", label: "Hinglish", shortLabel: "Hi", lang: "hi-Latn" },
 ];

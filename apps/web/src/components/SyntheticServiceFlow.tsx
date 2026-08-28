@@ -575,9 +575,9 @@ export function SyntheticServiceFlow({
           </p>
           <DetailList
             items={[
-              { label: "Request", value: request.serviceRequestId },
-              { label: "Status", value: request.status.replaceAll("_", " ") },
-              { label: "Filing", value: request.filedStatus.replaceAll("_", " ") },
+              { label: "Checks", value: "Synthetic values passed" },
+              { label: "Next", value: "Save this request to the demo" },
+              { label: "Official filing", value: "Not filed" },
             ]}
           />
           {submissionFailure && (

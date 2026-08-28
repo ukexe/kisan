@@ -243,10 +243,10 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
                         <Detail label="What happens after">{task.expectedNext}</Detail>
                       </div>
                       <details className="recovery-technical">
-                        <summary>Technical detail</summary>
+                        <summary>How this action was chosen</summary>
                         <p>
-                          Synthetic rule {task.failureId} created this action. Rules—not generated
-                          prose—decide whether it remains open.
+                          A deterministic synthetic rule created this action from the visible case
+                          facts. Generated prose never decides whether it remains open.
                         </p>
                       </details>
                     </details>

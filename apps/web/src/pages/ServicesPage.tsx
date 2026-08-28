@@ -14,6 +14,10 @@ import {
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ServicePageHeader } from "../components/PortalShared";
+import {
+  ServiceIllustration,
+  type ServiceIllustrationKind,
+} from "../components/ServiceIllustration";
 import { LabelChip } from "../components/Shared";
 import { type UiLanguage, useLanguage } from "../context/LanguageContext";
 import {
@@ -135,6 +139,12 @@ export function ServicesPage() {
               key={service.id}
               data-service-family={serviceFamily(service.category)}
             >
+              <div className="complete-service-card__visual">
+                <ServiceIllustration
+                  kind={serviceVisual(service.id)}
+                  title={`${localized(service.title, language)} service illustration`}
+                />
+              </div>
               <header>
                 <span>
                   <Icon size={21} aria-hidden="true" />
@@ -184,6 +194,18 @@ function serviceFamily(category: PortalCategory): string {
   if (category === "PROFILE") return "profile";
   if (category === "GRIEVANCE") return "grievance";
   if (category === "DISCOVERY") return "discovery";
+  return "help";
+}
+
+function serviceVisual(id: PortalServiceId): ServiceIllustrationKind {
+  if (id === "PAYMENT_STATUS" || id === "PAYMENT_RECOVERY" || id === "REFUND") return "payment";
+  if (id === "REGISTRATION" || id === "SELF_REGISTRATION_STATUS") return "registration";
+  if (["MOBILE_UPDATE", "NAME_CORRECTION", "MISSING_INFORMATION", "EKYC"].includes(id))
+    return "profile";
+  if (id === "GRIEVANCE") return "grievance";
+  if (id === "BENEFICIARY_LIST" || id === "STATE_TRANSFER") return "location";
+  if (id === "SMS_ACCESS") return "sms";
+  if (["SURRENDER", "SURRENDER_REVOCATION", "REVOCATION_STATUS"].includes(id)) return "documents";
   return "help";
 }
 

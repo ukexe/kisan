@@ -8,7 +8,7 @@ import {
   RefreshCcw,
   WalletCards,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { CaseWorkspace } from "../components/CaseWorkspace";
 import {
@@ -36,6 +36,7 @@ export function PaymentsPage() {
   const location = useLocation();
   const initiated = useRef(false);
   const recoveryRef = useRef<HTMLElement>(null);
+  const [historyYear, setHistoryYear] = useState("ALL");
   const assistance = location.state as
     | { assistance?: { serviceId?: string; query?: string; label?: string } }
     | undefined;
@@ -100,6 +101,10 @@ export function PaymentsPage() {
   const steps = activeCase
     ? recoveryPaymentSteps(activeCase.currentPmkState, activeCase.activeFailureIds.length)
     : accountSteps;
+  const historyYears = ["ALL", ...new Set(account.installments.map((item) => item.financialYear))];
+  const visibleInstallments = account.installments.filter(
+    (item) => historyYear === "ALL" || item.financialYear === historyYear,
+  );
 
   const startRecovery = () =>
     void sendMessage("PM Kisan ka paisa nahi aaya").then(() =>
@@ -220,8 +225,22 @@ export function PaymentsPage() {
           eyebrow="₹2,000 at a time"
           id="installment-history-title"
         >
+          <fieldset className="payment-history-filter">
+            <legend className="sr-only">Filter installment history by financial year</legend>
+            {historyYears.map((year) => (
+              <button
+                type="button"
+                key={year}
+                className={historyYear === year ? "is-active" : ""}
+                aria-pressed={historyYear === year}
+                onClick={() => setHistoryYear(year)}
+              >
+                {year === "ALL" ? "All years" : year}
+              </button>
+            ))}
+          </fieldset>
           <div className="installment-history">
-            {account.installments.map((installment) => (
+            {visibleInstallments.map((installment) => (
               <article key={installment.installmentId}>
                 <span className={`installment-history__icon is-${installmentTone(installment)}`}>
                   {installment.status === "CREDITED_SYNTHETIC" ? (
@@ -428,13 +447,14 @@ function installmentStatus(installment?: CitizenInstallment): string {
 
 function installmentTone(
   installment: CitizenInstallment,
-): "success" | "warning" | "danger" | "neutral" {
+): "success" | "warning" | "danger" | "neutral" | "future" {
   if (installment.status === "CREDITED_SYNTHETIC") {
     return "success";
   }
-  if (installment.status === "ACTION_NEEDED" || installment.status === "PROCESSING") {
+  if (installment.status === "ACTION_NEEDED") {
     return "warning";
   }
+  if (installment.status === "PROCESSING") return "future";
   if (installment.status === "RETURNED_SYNTHETIC") {
     return "danger";
   }

@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   CircleAlert,
   ExternalLink,
-  FlaskConical,
   Info,
   Leaf,
   LoaderCircle,
@@ -23,6 +22,7 @@ import {
 import { Link, useLocation } from "react-router-dom";
 import { useCitizen } from "../context/CitizenContext";
 import { useDemo } from "../context/DemoContext";
+import { ServiceIllustration } from "./ServiceIllustration";
 
 export function Brand({
   inverse = false,
@@ -210,18 +210,20 @@ export function EmptyState({
 }) {
   return (
     <div className="empty-state">
-      <span className="empty-state__icon" aria-hidden="true">
-        <FlaskConical size={22} />
-      </span>
-      {headingLevel === 1 ? (
-        <h1>{title}</h1>
-      ) : headingLevel === 2 ? (
-        <h2>{title}</h2>
-      ) : (
-        <h3>{title}</h3>
-      )}
-      <p>{description}</p>
-      {action}
+      <div className="empty-state__visual">
+        <ServiceIllustration kind="success" />
+      </div>
+      <div className="empty-state__copy">
+        {headingLevel === 1 ? (
+          <h1>{title}</h1>
+        ) : headingLevel === 2 ? (
+          <h2>{title}</h2>
+        ) : (
+          <h3>{title}</h3>
+        )}
+        <p>{description}</p>
+        {action}
+      </div>
     </div>
   );
 }

@@ -216,7 +216,8 @@ function RouteFocus() {
       if (heading) {
         heading.tabIndex = -1;
         heading.focus({ preventScroll: true });
-        heading.scrollIntoView({ block: "start" });
+        const visualIntroduction = heading.closest<HTMLElement>(".service-page-header");
+        (visualIntroduction ?? heading).scrollIntoView({ block: "start" });
         return;
       }
       attempts += 1;

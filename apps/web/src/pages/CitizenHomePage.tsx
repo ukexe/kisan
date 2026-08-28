@@ -4,16 +4,17 @@ import {
   CheckCircle2,
   CircleAlert,
   Clock3,
-  Landmark,
   Search,
-  ShieldCheck,
   Sparkles,
   UserRound,
-  WalletCards,
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PrototypeBoundaryCard, StatusCaseCard, TaskRows } from "../components/PortalShared";
+import {
+  ServiceIllustration,
+  type ServiceIllustrationKind,
+} from "../components/ServiceIllustration";
 import { ActionButton, LabelChip } from "../components/Shared";
 import { useCitizen } from "../context/CitizenContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -88,7 +89,7 @@ export function CitizenHomePage() {
           <div>
             <small>SYNTHETIC ACCOUNT</small>
             <strong>Demo farmer</strong>
-            <em>{account.profile.displayName}</em>
+            <em>Private synthetic profile</em>
           </div>
         </div>
       </header>
@@ -254,22 +255,18 @@ export function CitizenHomePage() {
             if (!service) {
               return null;
             }
-            const icon =
-              id === "PAYMENT_STATUS" ? (
-                <WalletCards size={20} />
-              ) : id === "EKYC" ? (
-                <ShieldCheck size={20} />
-              ) : id === "BENEFICIARY_LIST" ? (
-                <Landmark size={20} />
-              ) : (
-                <Sparkles size={20} />
-              );
             return (
-              <Link to={service.path} key={service.id}>
-                <span aria-hidden="true">{icon}</span>
-                <strong>{localized(service.title, language)}</strong>
-                <small>{localized(service.description, language)}</small>
-                <ArrowRight size={16} aria-hidden="true" />
+              <Link className="home-service-card" to={service.path} key={service.id}>
+                <span className="home-service-card__visual">
+                  <ServiceIllustration kind={homeServiceVisual(id)} />
+                </span>
+                <span className="home-service-card__copy">
+                  <strong>{localized(service.title, language)}</strong>
+                  <small>{localized(service.description, language)}</small>
+                </span>
+                <span className="home-service-card__action">
+                  Open service <ArrowRight size={16} aria-hidden="true" />
+                </span>
               </Link>
             );
           })}
@@ -279,4 +276,13 @@ export function CitizenHomePage() {
       <PrototypeBoundaryCard />
     </div>
   );
+}
+
+function homeServiceVisual(id: PortalServiceId): ServiceIllustrationKind {
+  if (id === "PAYMENT_STATUS") return "payment";
+  if (id === "REGISTRATION") return "registration";
+  if (id === "MOBILE_UPDATE" || id === "EKYC") return "profile";
+  if (id === "GRIEVANCE") return "grievance";
+  if (id === "BENEFICIARY_LIST") return "location";
+  return "help";
 }
