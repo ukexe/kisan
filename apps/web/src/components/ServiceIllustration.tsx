@@ -21,6 +21,17 @@ export function ServiceIllustration({
       aria-hidden={labelled ? undefined : "true"}
       focusable="false"
     >
+      <rect className="service-illustration__sky" x="5" y="5" width="230" height="165" rx="24" />
+      <circle
+        className="service-illustration__sun service-illustration__motion-float"
+        cx="202"
+        cy="32"
+        r="15"
+      />
+      <path
+        className="service-illustration__field"
+        d="M5 125c42-21 74-17 111 1 38 19 72 13 119-10v54H5Z"
+      />
       <path className="service-illustration__ground" d="M24 150h192" />
       {illustrationFor(kind)}
     </svg>

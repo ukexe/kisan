@@ -71,8 +71,9 @@ test("TEST-CITIZEN dark Hindi mode reflows at 390px", async ({ page }, testInfo)
   test.skip(testInfo.project.name !== "desktop-chromium", "Viewport matrix runs once.");
   await page.setViewportSize({ width: 390, height: 844 });
   await loginReviewer(page);
-  await page.getByLabel("Language").selectOption("hi");
-  await page.getByLabel("Color theme").selectOption("dark");
+  await page.getByRole("button", { name: /Language English/i }).click();
+  await page.getByRole("option", { name: "हिन्दी" }).click();
+  await page.getByRole("button", { name: "Dark theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "hi");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("link", { name: "भुगतान", exact: true })).toBeAttached();

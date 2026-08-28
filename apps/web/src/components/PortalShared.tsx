@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
+import { ServiceIllustration, type ServiceIllustrationKind } from "./ServiceIllustration";
 import { ExternalResourceLink, LabelChip, StatusBadge } from "./Shared";
 
 export function ServicePageHeader({
@@ -31,17 +32,34 @@ export function ServicePageHeader({
 }) {
   return (
     <header className="service-page-header">
-      <Link className="service-back-link" to={backTo}>
-        <ArrowLeft size={16} aria-hidden="true" /> {backLabel}
-      </Link>
-      <div>
-        <span className="eyebrow">{eyebrow}</span>
-        {status && <LabelChip tone={statusTone}>{status}</LabelChip>}
+      <div className="service-page-header__content">
+        <Link className="service-back-link" to={backTo}>
+          <ArrowLeft size={16} aria-hidden="true" /> {backLabel}
+        </Link>
+        <div>
+          <span className="eyebrow">{eyebrow}</span>
+          {status && <LabelChip tone={statusTone}>{status}</LabelChip>}
+        </div>
+        <h1>{title}</h1>
+        <p>{description}</p>
       </div>
-      <h1>{title}</h1>
-      <p>{description}</p>
+      <div className="service-page-header__visual">
+        <ServiceIllustration kind={headerIllustration(eyebrow, title)} />
+      </div>
     </header>
   );
+}
+
+function headerIllustration(eyebrow: string, title: string): ServiceIllustrationKind {
+  const value = `${eyebrow} ${title}`.toLocaleLowerCase("en-IN");
+  if (value.includes("payment") || value.includes("recovery")) return "payment";
+  if (value.includes("beneficiary") || value.includes("location") || value.includes("village"))
+    return "location";
+  if (value.includes("help") || value.includes("resource") || value.includes("contact"))
+    return "help";
+  if (value.includes("profile") || value.includes("correction") || value.includes("farmer"))
+    return "welcome";
+  return "documents";
 }
 
 export function ServicePageLayout({

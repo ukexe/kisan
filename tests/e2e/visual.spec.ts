@@ -13,7 +13,7 @@ test.beforeEach(({ page: _page }, testInfo) => {
 test("TEST-VISUAL public hub, login, mobile, and dark mode", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  await page.getByLabel("Color theme").selectOption("light");
+  await page.getByRole("button", { name: "Light theme" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Simulator-first SMS access" })).toBeVisible();
   await expect(page).toHaveScreenshot("public-hub-light.png", {
@@ -30,7 +30,7 @@ test("TEST-VISUAL public hub, login, mobile, and dark mode", async ({ page }) =>
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByLabel("Color theme").selectOption("dark");
+  await page.getByRole("button", { name: "Dark theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page).toHaveScreenshot("public-hub-mobile-dark.png", {
     animations: "disabled",
@@ -40,7 +40,7 @@ test("TEST-VISUAL public hub, login, mobile, and dark mode", async ({ page }) =>
 test("TEST-VISUAL services, payment, grievance, and beneficiary discovery", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginReviewer(page);
-  await page.getByLabel("Color theme").selectOption("light");
+  await page.getByRole("button", { name: "Light theme" }).click();
 
   await page.getByRole("link", { name: "Services", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "PM-KISAN services" })).toBeVisible();

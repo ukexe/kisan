@@ -69,7 +69,7 @@ test("TEST-DOC public interaction understands Hindi and theme preference persist
     page.getByRole("heading", { name: "Open the synthetic citizen demo" }),
   ).toBeVisible();
 
-  await page.getByLabel("Color theme").selectOption("dark");
+  await page.getByRole("button", { name: "Dark theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

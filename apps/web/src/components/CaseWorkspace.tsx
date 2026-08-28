@@ -1,6 +1,7 @@
 import {
   Building2,
   Check,
+  ChevronDown,
   ClipboardCheck,
   Copy,
   Download,
@@ -21,6 +22,7 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
   const { activeCase, markTaskDone, applyMockTask, advancePayment, generatePacket, loading } =
     useDemo();
   const [copied, setCopied] = useState(false);
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>();
 
   if (!activeCase) {
     return (
@@ -38,6 +40,9 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
   const credited = activeCase.currentPmkState === "PMK_LIFECYCLE_PAYMENT_CREDITED";
   const allActionsComplete =
     activeCase.tasks.length > 0 && activeCase.tasks.every((task) => task.status === "CLOSED");
+  const defaultExpandedTaskId =
+    activeCase.tasks.find((task) => task.status !== "CLOSED")?.taskId ??
+    activeCase.tasks[0]?.taskId;
   const packetReady =
     activeCase.activeFailureIds.some((failureId) =>
       ["PMK-F008", "PMK-F009", "PMK-F011", "PMK-F012", "PMK-F014", "PMK-F015"].includes(failureId),
@@ -148,12 +153,17 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
             const actor = recoveryActor(task.actorId);
             const selfReported = task.status === "MARKED_DONE_BY_USER";
             const complete = task.status === "CLOSED";
+            const expanded =
+              expandedTaskId === undefined
+                ? task.taskId === defaultExpandedTaskId
+                : expandedTaskId === task.taskId;
+            const detailsId = `recovery-task-${task.taskId}`;
             return (
               <article
                 className={`task-card recovery-action-card ${complete ? "is-complete" : selfReported ? "is-waiting" : ""}`}
                 key={task.taskId}
               >
-                <header>
+                <header className="recovery-card__header">
                   <span className="recovery-card__number">
                     {complete ? <Check size={17} /> : index + 1}
                   </span>
@@ -167,83 +177,110 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
                     </small>
                     <h3>{task.title}</h3>
                   </div>
-                  <LabelChip tone={complete ? "success" : selfReported ? "warning" : "danger"}>
-                    {complete ? "COMPLETED" : selfReported ? "SELF-REPORTED" : "ACTION NEEDED"}
-                  </LabelChip>
+                  <div className="recovery-card__header-actions">
+                    <LabelChip tone={complete ? "success" : selfReported ? "warning" : "danger"}>
+                      {complete ? "COMPLETED" : selfReported ? "SELF-REPORTED" : "ACTION NEEDED"}
+                    </LabelChip>
+                    <button
+                      className="recovery-card__toggle"
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls={detailsId}
+                      onClick={() =>
+                        setExpandedTaskId((current) => {
+                          const openNow =
+                            current === undefined
+                              ? task.taskId === defaultExpandedTaskId
+                              : current === task.taskId;
+                          return openNow ? null : task.taskId;
+                        })
+                      }
+                    >
+                      {expanded ? "Hide action guide" : "Show action guide"}
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </button>
+                  </div>
                 </header>
 
                 <p className="recovery-card__why">{task.why}</p>
 
-                <div className="recovery-details">
-                  <Detail label="Responsible" icon={actorIcon(task.actorId)}>
-                    <span className="recovery-actor">
-                      <LabelChip tone="neutral">{actor.badge}</LabelChip>
-                      {output?.actorLabel ?? actor.label}
-                    </span>
-                  </Detail>
-                  <Detail label="Where to go" icon={<Route size={17} />}>
-                    {actor.where}
-                  </Detail>
-                  <Detail label="What to ask" wide>
-                    “{task.whatToAsk}”
-                  </Detail>
-                </div>
-                <div className="recovery-safety-inline">
-                  <ShieldCheck size={17} aria-hidden="true" />
-                  <span>
-                    <strong>Never share</strong> OTP, PIN, password, card details, or a full Aadhaar
-                    number.
-                  </span>
-                </div>
-                <details className="recovery-more">
-                  <summary>What to bring, what not to share, and what happens after</summary>
-                  <div className="recovery-details recovery-details--more">
-                    <Detail label="What to bring" wide>
-                      <ul>
-                        {task.whatToCarry.map((item) => (
-                          <li key={item}>{item}</li>
-                        ))}
-                      </ul>
-                    </Detail>
-                    <Detail label="What not to share" tone="warning">
-                      OTP, Aadhaar number, PIN, card details, bank password or account password.
-                    </Detail>
-                    <Detail label="What happens after">{task.expectedNext}</Detail>
-                  </div>
-                  <details className="recovery-technical">
-                    <summary>Technical detail</summary>
-                    <p>
-                      Synthetic rule {task.failureId} created this action. Rules—not generated
-                      prose—decide whether it remains open.
-                    </p>
-                  </details>
-                </details>
+                {expanded && (
+                  <div className="recovery-card__expanded" id={detailsId}>
+                    <div className="recovery-details">
+                      <Detail label="Responsible" icon={actorIcon(task.actorId)}>
+                        <span className="recovery-actor">
+                          <LabelChip tone="neutral">{actor.badge}</LabelChip>
+                          {output?.actorLabel ?? actor.label}
+                        </span>
+                      </Detail>
+                      <Detail label="Where to go" icon={<Route size={17} />}>
+                        {actor.where}
+                      </Detail>
+                      <Detail label="What to ask" wide>
+                        “{task.whatToAsk}”
+                      </Detail>
+                    </div>
+                    <div className="recovery-safety-inline">
+                      <ShieldCheck size={17} aria-hidden="true" />
+                      <span>
+                        <strong>Never share</strong> OTP, PIN, password, card details, or a full
+                        Aadhaar number.
+                      </span>
+                    </div>
+                    <details className="recovery-more">
+                      <summary>What to bring, what not to share, and what happens after</summary>
+                      <div className="recovery-details recovery-details--more">
+                        <Detail label="What to bring" wide>
+                          <ul>
+                            {task.whatToCarry.map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </ul>
+                        </Detail>
+                        <Detail label="What not to share" tone="warning">
+                          OTP, Aadhaar number, PIN, card details, bank password or account password.
+                        </Detail>
+                        <Detail label="What happens after">{task.expectedNext}</Detail>
+                      </div>
+                      <details className="recovery-technical">
+                        <summary>Technical detail</summary>
+                        <p>
+                          Synthetic rule {task.failureId} created this action. Rules—not generated
+                          prose—decide whether it remains open.
+                        </p>
+                      </details>
+                    </details>
 
-                <footer>
-                  {task.status === "OPEN" && (
-                    <ActionButton onClick={() => void markTaskDone(task.taskId)} disabled={loading}>
-                      <ClipboardCheck size={16} /> Mark this step done
-                    </ActionButton>
-                  )}
-                  {selfReported && adapterId && (
-                    <ActionButton
-                      onClick={() => void applyMockTask(task.taskId, adapterId)}
-                      disabled={loading}
-                    >
-                      <RefreshCcw size={16} /> Recheck synthetic case
-                    </ActionButton>
-                  )}
-                  {complete && (
-                    <span className="task-complete">
-                      <Check size={15} /> Synthetic recheck completed
-                    </span>
-                  )}
-                  <small>
-                    {selfReported
-                      ? "Marked from your confirmation only. No bank or government status changed."
-                      : "Your confirmation and the separate synthetic recheck are never treated as the same event."}
-                  </small>
-                </footer>
+                    <footer className="recovery-card__footer">
+                      {task.status === "OPEN" && (
+                        <ActionButton
+                          onClick={() => void markTaskDone(task.taskId)}
+                          disabled={loading}
+                        >
+                          <ClipboardCheck size={16} /> I did this
+                        </ActionButton>
+                      )}
+                      {selfReported && adapterId && (
+                        <ActionButton
+                          onClick={() => void applyMockTask(task.taskId, adapterId)}
+                          disabled={loading}
+                        >
+                          <RefreshCcw size={16} /> Check again
+                        </ActionButton>
+                      )}
+                      {complete && (
+                        <span className="task-complete">
+                          <Check size={15} /> Synthetic recheck completed
+                        </span>
+                      )}
+                      <small>
+                        {selfReported
+                          ? "Marked from your confirmation only. No bank or government status changed."
+                          : "Your confirmation and the separate synthetic recheck are never treated as the same event."}
+                      </small>
+                    </footer>
+                  </div>
+                )}
               </article>
             );
           })}

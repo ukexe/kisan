@@ -55,15 +55,41 @@ export function AppShell() {
     if (!isMobile || !open) {
       return;
     }
-    sidebarRef.current?.querySelector<HTMLElement>("nav a")?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const frame = window.requestAnimationFrame(() =>
+      sidebarRef.current?.querySelector<HTMLElement>("nav a, button")?.focus(),
+    );
+    const handleKeyboard = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         setOpen(false);
-        toggleRef.current?.focus();
+        window.requestAnimationFrame(() => toggleRef.current?.focus());
+        return;
+      }
+      if (event.key !== "Tab" || !sidebarRef.current) return;
+      const focusable = Array.from(
+        sidebarRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((item) => item.offsetParent !== null);
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (!first || !last) event.preventDefault();
+      else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    document.addEventListener("keydown", handleKeyboard);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyboard);
+    };
   }, [isMobile, open]);
 
   const closeNavigation = () => {
@@ -106,6 +132,7 @@ export function AppShell() {
         aria-hidden={isMobile && !open}
         inert={isMobile && !open ? true : undefined}
         hidden={isMobile && !open}
+        role={isMobile && open ? "dialog" : undefined}
       >
         <header>
           <Brand inverse to="/app" tagline="Your synthetic PM-KISAN guide" />
@@ -181,7 +208,12 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
-      <nav className="mobile-bottom-nav" aria-label="Primary mobile navigation">
+      <nav
+        className="mobile-bottom-nav"
+        aria-label="Primary mobile navigation"
+        inert={isMobile && open ? true : undefined}
+        aria-hidden={isMobile && open ? "true" : undefined}
+      >
         {primaryLinks.map((item) => {
           const Icon = item.icon;
           return (

@@ -41,6 +41,7 @@ const primaryServiceIds: PortalServiceId[] = [
   "MOBILE_UPDATE",
   "GRIEVANCE",
   "BENEFICIARY_LIST",
+  "FAQ",
 ];
 
 const iconByService: Partial<Record<PortalServiceId, typeof Landmark>> = {
@@ -100,7 +101,9 @@ export function PublicServiceHub() {
   const openService = (serviceId: PortalServiceId) => {
     const service = PORTAL_SERVICES.find((candidate) => candidate.id === serviceId);
     if (service) {
-      navigate("/login", { state: { from: service.path, serviceId } });
+      navigate("/login", {
+        state: { from: service.path, serviceId, ...(query.trim() ? { query: query.trim() } : {}) },
+      });
     }
   };
 
@@ -209,25 +212,30 @@ export function PublicServiceHub() {
                   ) : (
                     <Sparkles size={19} aria-hidden="true" />
                   )}
-                  <span>
-                    <small>
-                      {interpretationPhase === "UNDERSTANDING"
-                        ? copy.understanding
-                        : interpretationPhase === "NO_MATCH"
-                          ? copy.needHelp
-                          : copy.understoodAs}
-                    </small>
-                    <strong>
-                      {interpretationPhase === "UNDERSTANDING"
-                        ? copy.checkingWords
-                        : interpretationPhase === "NO_MATCH"
-                          ? copy.noMatch
-                          : routeHint
-                            ? localized(routeHint.title, language)
-                            : copy.checkingWords}
-                    </strong>
-                    {interpretationPhase === "READY" && <em>{copy.previewDisclosure}</em>}
-                  </span>
+                  <div className="service-route-preview__journey">
+                    <div>
+                      <small>YOU SAID</small>
+                      <strong>{query.trim() || "A PM-KISAN question"}</strong>
+                    </div>
+                    <div>
+                      <small>KISAN SAHAYAK UNDERSTANDS</small>
+                      <strong>
+                        {interpretationPhase === "UNDERSTANDING"
+                          ? copy.checkingWords
+                          : interpretationPhase === "NO_MATCH"
+                            ? copy.noMatch
+                            : routeHint
+                              ? localized(routeHint.title, language)
+                              : copy.checkingWords}
+                      </strong>
+                    </div>
+                    <div>
+                      <small>TAKING YOU TO</small>
+                      <strong>
+                        {routeHint ? localized(routeHint.title, language) : "Guided help"}
+                      </strong>
+                    </div>
+                  </div>
                   {routeHint ? (
                     <button type="button" onClick={() => openService(routeHint.id)}>
                       {copy.openMatched} <ArrowRight size={15} aria-hidden="true" />
@@ -241,38 +249,17 @@ export function PublicServiceHub() {
               )}
             </div>
 
-            <aside className="portal-hero__status" aria-label={copy.paymentExample}>
-              <header>
-                <span className="portal-hero__status-icon">
-                  <Landmark size={21} aria-hidden="true" />
-                </span>
-                <div>
-                  <small>{copy.yourPayment}</small>
-                  <strong>₹2,000</strong>
-                </div>
+            <aside className="hero-service-scene" aria-label={copy.paymentExample}>
+              <ServiceIllustration
+                kind="welcome"
+                title="A farmer using Kisan Sahayak beside fields"
+              />
+              <div className="hero-service-scene__status">
                 <LabelChip tone="warning">{copy.actionNeeded}</LabelChip>
-              </header>
-              <p>{copy.twoThings}</p>
-              <ol>
-                <li>
-                  <span>1</span>
-                  <div>
-                    <strong>{copy.completeEkyc}</strong>
-                    <small>{copy.startHere}</small>
-                  </div>
-                </li>
-                <li>
-                  <span>2</span>
-                  <div>
-                    <strong>{copy.verifyBank}</strong>
-                    <small>{copy.thenBank}</small>
-                  </div>
-                </li>
-              </ol>
-              <footer>
-                {copy.statusPromise}
-                <span>{copy.syntheticData}</span>
-              </footer>
+                <strong>₹2,000 payment needs attention</strong>
+                <span>{copy.completeEkyc}</span>
+                <small>{copy.statusPromise}</small>
+              </div>
             </aside>
           </div>
           <div className="container portal-hero__disclosure">
@@ -300,16 +287,28 @@ export function PublicServiceHub() {
                     data-service-family={serviceFamily(service.category)}
                     key={service.id}
                     to="/login"
-                    state={{ from: service.path, serviceId: service.id }}
+                    state={{
+                      from: service.path,
+                      serviceId: service.id,
+                      ...(query.trim() ? { query: query.trim() } : {}),
+                    }}
                   >
-                    <span>
-                      <Icon size={23} aria-hidden="true" />
-                    </span>
-                    <div>
+                    <div className="portal-service-card__visual">
+                      <ServiceIllustration
+                        kind={serviceVisual(service.id)}
+                        title={`${localized(service.title, language)} service illustration`}
+                      />
+                    </div>
+                    <div className="portal-service-card__copy">
                       <h2>{localized(service.title, language)}</h2>
                       <p>{localized(service.description, language)}</p>
                     </div>
-                    <ArrowRight size={18} aria-hidden="true" />
+                    <span className="portal-service-card__action">
+                      <span>
+                        <Icon size={16} aria-hidden="true" /> Open guided task
+                      </span>
+                      <ArrowRight size={18} aria-hidden="true" />
+                    </span>
                   </Link>
                 );
               })}
@@ -531,6 +530,16 @@ function serviceFamily(category: PortalCategory): string {
   if (category === "PROFILE") return "profile";
   if (category === "GRIEVANCE") return "grievance";
   if (category === "DISCOVERY") return "discovery";
+  return "help";
+}
+
+function serviceVisual(
+  serviceId: PortalServiceId,
+): "welcome" | "payment" | "documents" | "location" | "help" {
+  if (serviceId === "PAYMENT_STATUS" || serviceId === "PAYMENT_RECOVERY") return "payment";
+  if (["REGISTRATION", "MOBILE_UPDATE", "NAME_CORRECTION", "GRIEVANCE"].includes(serviceId))
+    return "documents";
+  if (serviceId === "BENEFICIARY_LIST" || serviceId === "STATE_TRANSFER") return "location";
   return "help";
 }
 
