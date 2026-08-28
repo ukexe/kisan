@@ -17,7 +17,7 @@ second backend.
 - Worker: `kisan-sahayak`
 - Hyperdrive: `kisan-sahayak-postgres`
 - URL: <https://kisan-sahayak.ukexe06.workers.dev>
-- Final validated Worker version: `94fc844c-c98b-4083-b7c9-41ce8871c543`
+- Final validated Worker version: `167b255e-9e88-44e1-a24f-a48d6e850f47`
 
 ## Required secrets
 

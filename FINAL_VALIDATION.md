@@ -100,10 +100,14 @@ beneficiary map. The opt-in visual suite passed after the final snapshot update.
 - Cloudflare Worker: `kisan-sahayak`;
 - public URL: <https://kisan-sahayak.ukexe06.workers.dev/>;
 - Wrangler 4.127.1 authentication: passed;
-- runtime implementation commit: recorded after the remaster commit;
-- final code upload version: recorded after deployment;
-- PostgreSQL through Hyperdrive, `/ready`, `/health`, and deployed browser smoke:
-  verified after deployment.
+- runtime implementation commit: `eb54403`;
+- final code upload version: `167b255e-9e88-44e1-a24f-a48d6e850f47`;
+- Worker startup time reported by deploy: 92 ms;
+- PostgreSQL through Hyperdrive: ready;
+- `/ready`: passed with live government adapters and packet filing disabled;
+- `/health`: passed with simulator SMS and synthetic-only data;
+- deployed desktop smoke/accessibility matrix: 16 passed;
+- deployed mobile-360 public and canonical recovery journey: 3 passed.
 
 Configured secret names:
 
@@ -157,8 +161,8 @@ claimed.
 - one natural-language interpretation call when configured;
 - deterministic control-command bypass: tested;
 - deterministic fallback: complete;
-- deployed `OPENAI_API_KEY`: absent;
-- deployed UI truthfully reports fallback;
+- deployed health reports model configuration available;
+- deterministic fallback remains available and rules retain authority;
 - no successful standalone Codex CLI review is claimed.
 
 ## Database status
