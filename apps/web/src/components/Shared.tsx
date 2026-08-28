@@ -2,7 +2,11 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
+  CheckCircle2,
+  CircleAlert,
+  ExternalLink,
   FlaskConical,
+  Info,
   Leaf,
   LoaderCircle,
   ShieldCheck,
@@ -17,19 +21,24 @@ import {
   useState,
 } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useCitizen } from "../context/CitizenContext";
 import { useDemo } from "../context/DemoContext";
 
 export function Brand({
   inverse = false,
   compact = false,
+  to = "/",
+  tagline = "PM-KISAN help, made clearer",
 }: {
   inverse?: boolean;
   compact?: boolean;
+  to?: string;
+  tagline?: string;
 }) {
   return (
     <Link
       className={`brand ${inverse ? "brand--inverse" : ""}`}
-      to="/"
+      to={to}
       aria-label="Kisan Sahayak home"
     >
       <span className="brand__mark" aria-hidden="true">
@@ -37,7 +46,7 @@ export function Brand({
       </span>
       <span>
         <strong>Kisan Sahayak</strong>
-        {!compact && <small>PM-KISAN, redesigned for citizens</small>}
+        {!compact && <small>{tagline}</small>}
       </span>
     </Link>
   );
@@ -60,6 +69,29 @@ export function LabelChip({
   );
 }
 
+export function StatusBadge({
+  children,
+  tone = "neutral",
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "success" | "warning" | "danger" | "info";
+}) {
+  const icon =
+    tone === "success" ? (
+      <CheckCircle2 size={14} aria-hidden="true" />
+    ) : tone === "warning" || tone === "danger" ? (
+      <CircleAlert size={14} aria-hidden="true" />
+    ) : (
+      <Info size={14} aria-hidden="true" />
+    );
+  return (
+    <span className={`status-badge status-badge--${tone}`}>
+      {icon}
+      <span>{children}</span>
+    </span>
+  );
+}
+
 export function DisclosureBanner({ compact = false }: { compact?: boolean }) {
   return (
     <aside
@@ -68,8 +100,8 @@ export function DisclosureBanner({ compact = false }: { compact?: boolean }) {
     >
       <ShieldCheck size={18} aria-hidden="true" />
       <p>
-        <strong>Independent hackathon prototype.</strong> Not an official government service.
-        Synthetic data only — never enter Aadhaar, OTP, bank, phone, land or real PM-KISAN details.
+        <strong>Independent prototype · synthetic data.</strong> Not an official government service.
+        Never enter Aadhaar, OTP, PIN, bank, phone, land, or real PM-KISAN details.
       </p>
     </aside>
   );
@@ -169,19 +201,109 @@ export function EmptyState({
   title,
   description,
   action,
+  headingLevel = 3,
 }: {
   title: string;
   description: string;
   action?: ReactNode;
+  headingLevel?: 1 | 2 | 3;
 }) {
   return (
     <div className="empty-state">
       <span className="empty-state__icon" aria-hidden="true">
         <FlaskConical size={22} />
       </span>
-      <h3>{title}</h3>
+      {headingLevel === 1 ? (
+        <h1>{title}</h1>
+      ) : headingLevel === 2 ? (
+        <h2>{title}</h2>
+      ) : (
+        <h3>{title}</h3>
+      )}
       <p>{description}</p>
       {action}
+    </div>
+  );
+}
+
+export function AsyncState({
+  state,
+  title,
+  description,
+  action,
+}: {
+  state: "loading" | "empty" | "error";
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <section className={`async-state async-state--${state}`} aria-live="polite">
+      <span aria-hidden="true">
+        {state === "loading" ? (
+          <LoaderCircle className="spin" size={22} />
+        ) : state === "error" ? (
+          <AlertTriangle size={22} />
+        ) : (
+          <Info size={22} />
+        )}
+      </span>
+      <div>
+        <h2>{title}</h2>
+        <p>{description}</p>
+        {action}
+      </div>
+    </section>
+  );
+}
+
+export function NoticeCard({
+  title,
+  children,
+  tone = "info",
+}: {
+  title: string;
+  children: ReactNode;
+  tone?: "info" | "success" | "warning" | "danger";
+}) {
+  return (
+    <section className={`notice-card notice-card--${tone}`} aria-label={title}>
+      <span aria-hidden="true">
+        {tone === "success" ? (
+          <CheckCircle2 size={20} />
+        ) : tone === "warning" || tone === "danger" ? (
+          <CircleAlert size={20} />
+        ) : (
+          <Info size={20} />
+        )}
+      </span>
+      <div>
+        <strong>{title}</strong>
+        <div>{children}</div>
+      </div>
+    </section>
+  );
+}
+
+export function ExternalResourceLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="external-resource-link">
+      {children}
+      <ExternalLink size={15} aria-hidden="true" />
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
+  );
+}
+
+export function ContextualAssist({ prompt, children }: { prompt: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={`contextual-assist ${open ? "is-open" : ""}`}>
+      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
+        <Info size={16} aria-hidden="true" />
+        {prompt}
+      </button>
+      {open && <div>{children}</div>}
     </div>
   );
 }
@@ -225,20 +347,32 @@ export function LoadingOverlay() {
 }
 
 export function ErrorToast() {
-  const { error, clearError, refresh } = useDemo();
+  const { error: demoError, clearError: clearDemoError, refresh } = useDemo();
+  const { error: citizenError, clearError: clearCitizenError, refreshCitizen } = useCitizen();
   const location = useLocation();
+  const error = citizenError || demoError;
   if (!error || location.pathname === "/login") {
     return null;
   }
+  const fromCitizen = Boolean(citizenError);
   return (
     <div className="error-toast" role="alert">
       <AlertTriangle size={20} aria-hidden="true" />
-      <p>{error}</p>
+      <p>
+        <strong>We could not complete that step.</strong> {error}
+      </p>
       <span>
-        <button type="button" onClick={() => void refresh()}>
-          Refresh
+        <button type="button" onClick={() => void (fromCitizen ? refreshCitizen() : refresh())}>
+          Try again
         </button>
-        <button type="button" onClick={clearError} aria-label="Dismiss error">
+        <button
+          type="button"
+          onClick={() => {
+            clearCitizenError();
+            clearDemoError();
+          }}
+          aria-label="Dismiss error"
+        >
           <X size={18} />
         </button>
       </span>

@@ -10,7 +10,7 @@ test("TEST-DEMO canonical recovery keeps YES and CHECK separate", async ({ page 
   const sendSms = async (body: string) => {
     await expect(input).toBeEnabled({ timeout: 90_000 });
     await input.fill(body);
-    await page.getByRole("button", { name: "Send synthetic SMS" }).click();
+    await page.getByRole("button", { name: "Send synthetic message" }).click();
   };
 
   await sendSms("PM Kisan ka paisa nahi aaya");
@@ -74,7 +74,7 @@ test("TEST-DEMO canonical recovery keeps YES and CHECK separate", async ({ page 
   await expect(page.getByRole("heading", { name: "2 clear actions" })).toBeVisible({
     timeout: 30_000,
   });
-  await page.getByRole("button", { name: "Continue synthetic example" }).click();
+  await page.getByRole("button", { name: "Show the synthetic payment outcome" }).click();
   await expect(page.getByText(/synthetic credited state/i).first()).toBeVisible({
     timeout: 90_000,
   });

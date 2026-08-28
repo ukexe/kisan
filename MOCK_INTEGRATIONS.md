@@ -77,6 +77,17 @@ Worker enables it only with `SMS_PROVIDER=sinch` and `SMS_LIVE_ENABLED=true`.
 The researched target is an India Extended Short Code. No live provider account
 or number is currently configured.
 
+### `HttpsmsSmsProvider`
+
+Selectable only through the explicit private hackathon configuration. It sends
+through one team-owned Android/SIM gateway, verifies httpSMS HS256 webhook JWTs,
+normalizes CloudEvents, and limits inbound senders to at most two allowlisted
+phones. Live SMS intent handling is deterministic by default so the direct
+webhook can return within the provider deadline.
+
+This adapter is for builder/judge testing with synthetic content. It is not the
+production India route and does not bypass DLT, carrier, or consumer-SIM rules.
+
 ### `ExotelSmsProvider`
 
 Isolated compatibility scaffold and tests only. It is not selectable by the
@@ -86,12 +97,15 @@ Required future variables depend on the selected provider:
 
 ```env
 SMS_PROVIDER=
-SMS_FROM=
+SMS_FROM_NUMBER=
+SMS_PUBLIC_NUMBER=
 SMS_WEBHOOK_SECRET=
 SMS_API_KEY=
 SMS_API_SECRET=
 SMS_API_BASE_URL=
-SMS_ALLOWLIST_HASHES=
+SMS_DEMO_PHONE_ALLOWLIST=
+SMS_PHONE_HASH_SECRET=
+SMS_LIVE_AI_ENABLED=false
 ```
 
 No value belongs in client JavaScript or version control.

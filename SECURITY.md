@@ -118,21 +118,28 @@ database URL is not client-side code or committed config.
 The simulator endpoint accepts only a synthetic request label and normalized
 provider message ID.
 
-The selected Sinch routes are implemented but disabled by default. Inbound and
-delivery webhooks require:
+The Sinch and private httpSMS routes are implemented but disabled by default.
+Inbound and delivery webhooks require:
 
-- exact raw-body HMAC validation;
-- timestamp/nonce replay window;
+- provider authentication: Sinch raw-body HMAC or httpSMS HS256 JWT;
+- algorithm, issuer, exact audience, time-claim and event-type validation;
 - provider message/event idempotency;
-- one-phone allowlist before case lookup;
+- a maximum two-phone allowlist before case lookup;
+- exact configured gateway-number matching;
 - HMAC-derived phone persistence;
 - secret rotation;
 - bounded sender/DLT/template compliance;
 - abuse and rate limits;
 - delivery and retry runbook.
 
-`/webhooks/sms/sinch` and `/webhooks/sms/sinch/delivery` return
+All `/webhooks/sms/:provider` routes return
 `KS_ERR_LIVE_INTEGRATION_FORBIDDEN` while `SMS_LIVE_ENABLED=false`.
+
+The httpSMS JWT does not contain a body digest. The Worker therefore also
+requires the signed request's exact audience, a supported CloudEvent envelope,
+and an `X-Event-Type` value matching the body before allowlist and idempotency
+checks. This authenticates the callback but is not equivalent to a
+body-signature scheme.
 
 The Worker does not enable the Exotel compatibility scaffold because current
 official India inbound documentation conflicts.
@@ -142,7 +149,7 @@ official India inbound documentation conflicts.
 Automated tests and release checks cover:
 
 - duplicate SMS and idempotency;
-- valid, invalid and stale Sinch signatures;
+- valid and invalid Sinch/httpSMS signatures and claims;
 - duplicate/replayed webhook idempotency;
 - unknown-phone denial and redacted live feed;
 - sensitive identifier blocking;

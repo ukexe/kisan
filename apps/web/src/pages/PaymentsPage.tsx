@@ -21,16 +21,21 @@ import {
   ServicePanel,
   StatusCaseCard,
 } from "../components/PortalShared";
+import { ServiceIllustration } from "../components/ServiceIllustration";
 import { ActionButton, LabelChip } from "../components/Shared";
 import { useCitizen } from "../context/CitizenContext";
 import { useDemo } from "../context/DemoContext";
+import { useLanguage } from "../context/LanguageContext";
 import type { CitizenInstallment } from "../lib/citizenApi";
+import { formatDisplayDate, formatDisplayNumber } from "../lib/format";
 
 export function PaymentsPage() {
-  const { account } = useCitizen();
+  const { account, error, refreshCitizen } = useCitizen();
   const { activeCase, sendMessage, advancePaymentStep, loading } = useDemo();
+  const { t } = useLanguage();
   const location = useLocation();
   const initiated = useRef(false);
+  const recoveryRef = useRef<HTMLElement>(null);
   const assistance = location.state as
     | { assistance?: { serviceId?: string; query?: string; label?: string } }
     | undefined;
@@ -54,15 +59,24 @@ export function PaymentsPage() {
     return (
       <div className="citizen-loading" role="status">
         <WalletCards size={22} aria-hidden="true" />
-        <h1>Loading synthetic payments</h1>
+        <h1>{error ? "We could not load your payments" : "Checking your synthetic payments"}</h1>
+        <p>
+          {error || "Preparing the latest installment, payment journey, and any recovery actions…"}
+        </p>
+        {error && (
+          <ActionButton onClick={() => void refreshCitizen()}>
+            Try loading payments again
+          </ActionButton>
+        )}
       </div>
     );
   }
 
   const latest = account.installments[0];
   const blockers = activeCase?.diagnosis ?? [];
-  const actionNeeded = latest?.status === "ACTION_NEEDED" || blockers.length > 0;
-  const steps =
+  const actionNeeded =
+    latest?.status === "ACTION_NEEDED" || account.eKyc.status !== "DONE" || blockers.length > 0;
+  const accountSteps =
     latest?.stages.map((stage) => ({
       id: stage.id,
       label: stage.label,
@@ -78,23 +92,27 @@ export function PaymentsPage() {
         stage.status === "ATTENTION"
           ? "This stage needs action in the synthetic account."
           : stage.at
-            ? formatDate(stage.at)
+            ? formatDisplayDate(stage.at)
             : undefined,
     })) ?? [];
+  const steps = activeCase
+    ? recoveryPaymentSteps(activeCase.currentPmkState, activeCase.activeFailureIds.length)
+    : accountSteps;
 
   const startRecovery = () =>
     void sendMessage("PM Kisan ka paisa nahi aaya").then(() =>
-      window.requestAnimationFrame(() =>
-        document.getElementById("embedded-recovery")?.scrollIntoView({ block: "start" }),
-      ),
+      window.requestAnimationFrame(() => {
+        recoveryRef.current?.focus({ preventScroll: true });
+        recoveryRef.current?.scrollIntoView({ block: "start" });
+      }),
     );
 
   return (
     <div className="payments-page">
       <ServicePageHeader
         eyebrow="Payment Centre"
-        title="Your PM-KISAN payments"
-        description="Status first, explanation second, technical details when you need them."
+        title={t("payments.title")}
+        description={t("payments.description")}
         status="SYNTHETIC ACCOUNT"
         statusTone="synthetic"
         backTo="/app"
@@ -134,7 +152,9 @@ export function PaymentsPage() {
             blockers.length
               ? `The deterministic recovery engine found ${blockers.length} separate prerequisite${blockers.length === 1 ? "" : "s"} in the synthetic account.`
               : (latest?.reason ??
-                "The visible synthetic stages show the current position of this installment.")
+                (account.eKyc.status !== "DONE"
+                  ? "The account snapshot shows eKYC still needs attention before later stages."
+                  : "The visible synthetic stages show the current position of this installment."))
           }
           actions={
             actionNeeded ? (
@@ -149,18 +169,33 @@ export function PaymentsPage() {
             )
           }
         >
-          {blockers.length > 0 && (
-            <div className="payment-blocker-summary">
-              <strong>What to do first</strong>
-              <p>{blockers[0]?.nextAction}</p>
-              {blockers.length > 1 && <small>Then: {blockers[1]?.nextAction}</small>}
+          <div className="payment-hero-visual">
+            <div>
+              {blockers.length > 0 ? (
+                <div className="payment-blocker-summary">
+                  <strong>What to do first</strong>
+                  <p>{blockers[0]?.nextAction}</p>
+                  {blockers.length > 1 && <small>Then: {blockers[1]?.nextAction}</small>}
+                </div>
+              ) : (
+                <p className="service-panel-note">
+                  This account snapshot and any recovery outcome are shown separately so the
+                  prototype never implies a government record changed.
+                </p>
+              )}
             </div>
-          )}
+            <ServiceIllustration
+              kind="payment"
+              title="A synthetic two-thousand-rupee payment card with a checked status"
+            />
+          </div>
         </StatusCaseCard>
 
         <ServicePanel
-          title="Where your latest installment is"
-          eyebrow="Payment journey"
+          title={activeCase ? "Recovery simulation journey" : "Account snapshot journey"}
+          eyebrow={
+            activeCase ? "Changes with each saved demo state" : "Latest installment snapshot"
+          }
           id="payment-journey-title"
         >
           <ProgressSteps steps={steps} label="Synthetic installment stages" />
@@ -192,7 +227,7 @@ export function PaymentsPage() {
                     {ordinal(installment.installmentNumber)} installment ·{" "}
                     {installment.financialYear}
                   </small>
-                  <strong>₹{installment.amountInr.toLocaleString("en-IN")}</strong>
+                  <strong>₹{formatDisplayNumber(installment.amountInr)}</strong>
                   <p>{installment.period}</p>
                 </div>
                 <LabelChip tone={installmentTone(installment)}>
@@ -214,7 +249,7 @@ export function PaymentsPage() {
                       {
                         label: "Credited on",
                         value: installment.creditedAt
-                          ? formatDate(installment.creditedAt)
+                          ? formatDisplayDate(installment.creditedAt)
                           : "Not credited",
                       },
                     ]}
@@ -257,19 +292,25 @@ export function PaymentsPage() {
                     {activeCase.currentPmkState.replace("PMK_LIFECYCLE_", "").replaceAll("_", " ")}
                   </strong>
                   <p>
-                    Each click persists exactly one mock FTO, sanction, PFMS, bank-response, or
-                    credit transition.
+                    Each action records one truthful synthetic processing stage. It does not move
+                    real money.
                   </p>
                 </div>
                 <ActionButton onClick={() => void advancePaymentStep()} disabled={loading}>
-                  Advance one stage <ArrowRight size={16} />
+                  Show the next synthetic stage <ArrowRight size={16} />
                 </ActionButton>
               </div>
             </ServicePanel>
           )}
 
         {activeCase && (
-          <section id="embedded-recovery" className="embedded-recovery" aria-label="Recovery plan">
+          <section
+            ref={recoveryRef}
+            id="embedded-recovery"
+            className="embedded-recovery"
+            aria-label="Recovery plan"
+            tabIndex={-1}
+          >
             <CaseWorkspace embedded />
           </section>
         )}
@@ -278,20 +319,66 @@ export function PaymentsPage() {
   );
 }
 
+function recoveryPaymentSteps(state: string, blockerCount: number) {
+  const credited = state === "PMK_LIFECYCLE_PAYMENT_CREDITED";
+  const bankCurrent = state === "PMK_LIFECYCLE_BANK_RESPONSE_PENDING";
+  const processing =
+    state.includes("FTO") ||
+    state.includes("SANCTION") ||
+    state.includes("PFMS") ||
+    bankCurrent ||
+    credited;
+  return [
+    {
+      id: "eligibility",
+      label: "Eligibility record",
+      description: "Available in this synthetic case",
+      status: "complete" as const,
+    },
+    {
+      id: "verification",
+      label: "Required checks",
+      description: blockerCount
+        ? `${blockerCount} ${blockerCount === 1 ? "check needs" : "checks need"} attention`
+        : "Visible synthetic prerequisites are clear",
+      status: (blockerCount ? "attention" : "complete") as "attention" | "complete",
+    },
+    {
+      id: "processing",
+      label: "Payment processing",
+      description: processing ? "Synthetic processing state recorded" : "Starts after checks clear",
+      status:
+        credited || bankCurrent
+          ? ("complete" as const)
+          : processing
+            ? ("current" as const)
+            : ("pending" as const),
+    },
+    {
+      id: "bank",
+      label: "Bank response",
+      description: bankCurrent ? "Waiting in the synthetic case" : undefined,
+      status: credited
+        ? ("complete" as const)
+        : bankCurrent
+          ? ("current" as const)
+          : ("pending" as const),
+    },
+    {
+      id: "credited",
+      label: "Account credited",
+      description: credited ? "Synthetic outcome only" : "Not reached",
+      status: credited ? ("complete" as const) : ("pending" as const),
+    },
+  ];
+}
+
 function ShieldStatus({ done }: { done: boolean }) {
   return (
     <span className={done ? "is-done" : "is-attention"}>
       {done ? <Check size={19} aria-hidden="true" /> : <Landmark size={19} aria-hidden="true" />}
     </span>
   );
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
 }
 
 function installmentStatus(installment?: CitizenInstallment): string {

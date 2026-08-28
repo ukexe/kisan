@@ -1146,6 +1146,222 @@ export class SinchSmsProvider implements SmsProvider {
   }
 }
 
+const HTTPSMS_WEBHOOK_EVENT_TYPES = new Set([
+  "message.phone.received",
+  "message.phone.sent",
+  "message.phone.delivered",
+  "message.send.failed",
+  "message.send.expired",
+]);
+
+export interface HttpsmsSmsConfiguration {
+  apiKey: string;
+  fromNumber: string;
+  apiBaseUrl?: string;
+  webhookIssuer?: string;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+export class HttpsmsSmsProvider implements SmsProvider {
+  readonly providerId = "httpsms" as const;
+  readonly providerLabel = "LIVE_SMS" as const;
+  private readonly delivery = new Map<string, SmsDeliveryState>();
+
+  constructor(private readonly configuration: HttpsmsSmsConfiguration) {}
+
+  async sendMessage(
+    message: Omit<SmsMessage, "smsMessageId" | "providerMessageId" | "createdAt">,
+    transport?: SmsTransportAddress,
+  ): Promise<SmsMessage> {
+    const to = requireE164(transport?.to, "httpSMS outbound recipient");
+    const from = requireE164(
+      transport?.from ?? this.configuration.fromNumber,
+      "httpSMS gateway phone",
+    );
+    if (!message.body.trim() || message.body.length > 2_048) {
+      throw new Error("httpSMS outbound content must contain 1-2048 characters.");
+    }
+    if (transport?.idempotencyKey && transport.idempotencyKey.length > 255) {
+      throw new Error("httpSMS request_id must not exceed 255 characters.");
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.configuration.timeoutMs ?? 3_000);
+    try {
+      const baseUrl = (this.configuration.apiBaseUrl ?? "https://api.httpsms.com").replace(
+        /\/+$/u,
+        "",
+      );
+      const response = await (this.configuration.fetchImpl ?? fetch)(
+        `${baseUrl}/v1/messages/send`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": this.configuration.apiKey,
+          },
+          body: JSON.stringify({
+            from,
+            to,
+            content: message.body,
+            ...(transport?.idempotencyKey ? { request_id: transport.idempotencyKey } : {}),
+          }),
+          signal: controller.signal,
+        },
+      );
+      if (!response.ok) {
+        throw new Error(`httpSMS send returned HTTP ${response.status}.`);
+      }
+      const payload = (await response.json()) as {
+        data?: { id?: unknown };
+      };
+      const providerMessageId = payload.data?.id;
+      if (typeof providerMessageId !== "string" || providerMessageId.length < 3) {
+        throw new Error("httpSMS send response did not include data.id.");
+      }
+      this.delivery.set(providerMessageId, "SUBMITTED");
+      return {
+        ...message,
+        smsMessageId: randomId("SYNTH-SMS-MSG"),
+        providerMessageId,
+        provider: this.providerId,
+        deliveryState: "SUBMITTED",
+        createdAt: new Date().toISOString(),
+      };
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async receiveMessage(payload: unknown): Promise<InboundSmsMessage> {
+    return this.normalizeMessage(payload);
+  }
+
+  normalizeMessage(payload: unknown): InboundSmsMessage {
+    const event = recordPayload(payload, "httpSMS");
+    if (event.specversion !== "1.0" || event.type !== "message.phone.received") {
+      throw new Error("httpSMS inbound webhook must be a message.phone.received CloudEvent.");
+    }
+    const eventId = stringField(event, "id", "httpSMS");
+    const data = recordPayload(event.data, "httpSMS data");
+    const providerMessageId = stringField(data, "message_id", "httpSMS");
+    const from = requireE164(stringField(data, "contact", "httpSMS"), "httpSMS inbound sender");
+    const to = requireE164(stringField(data, "owner", "httpSMS"), "httpSMS gateway phone");
+    const body = stringField(data, "content", "httpSMS").trim();
+    if (!body || body.length > 500) {
+      throw new Error("httpSMS inbound content must contain 1-500 characters.");
+    }
+    const receivedAt = normalizeProviderTimestamp(
+      typeof data.timestamp === "string" ? data.timestamp : stringField(event, "time", "httpSMS"),
+    );
+    return {
+      id: `HTTPSMS-IN-${eventId}`,
+      senderAddress: from,
+      recipientAddress: to,
+      recipientAlias: "KISAN-SAHAYAK",
+      body,
+      receivedAt,
+      provider: this.providerId,
+      providerMessageId,
+      metadata: {
+        transport: "REAL_SMS",
+        provider: "httpsms",
+        providerEventId: eventId,
+        eventType: "message.phone.received",
+        ...(typeof data.sim === "string" ? { sim: data.sim } : {}),
+      },
+    };
+  }
+
+  async getDeliveryStatus(providerMessageId: string): Promise<SmsDeliveryState> {
+    return this.delivery.get(providerMessageId) ?? "SUBMITTED";
+  }
+
+  async validateWebhookSignature(input: SmsWebhookVerificationInput): Promise<boolean> {
+    try {
+      if (!input.secret) {
+        return false;
+      }
+      const authorization = input.headers.authorization;
+      const match = /^Bearer\s+([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/u.exec(
+        authorization ?? "",
+      );
+      if (!match?.[1]) {
+        return false;
+      }
+      const token = match[1];
+      const [encodedHeader = "", encodedClaims = "", encodedSignature = ""] = token.split(".");
+      const header = decodeJwtObject(encodedHeader);
+      const claims = decodeJwtObject(encodedClaims);
+      if (header.alg !== "HS256" || (header.typ !== undefined && header.typ !== "JWT")) {
+        return false;
+      }
+
+      const key = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode(input.secret),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["verify"],
+      );
+      const verified = await crypto.subtle.verify(
+        "HMAC",
+        key,
+        base64UrlToBytes(encodedSignature),
+        new TextEncoder().encode(`${encodedHeader}.${encodedClaims}`),
+      );
+      if (!verified) {
+        return false;
+      }
+
+      const now = Math.floor(Date.now() / 1000);
+      const audience = claims.aud;
+      const audienceMatches =
+        audience === input.url ||
+        (Array.isArray(audience) && audience.length === 1 && audience[0] === input.url);
+      if (
+        claims.iss !== (this.configuration.webhookIssuer ?? "api.httpsms.com") ||
+        typeof claims.sub !== "string" ||
+        !claims.sub ||
+        !audienceMatches ||
+        typeof claims.iat !== "number" ||
+        typeof claims.nbf !== "number" ||
+        typeof claims.exp !== "number" ||
+        claims.iat > now + 30 ||
+        claims.nbf > now + 30 ||
+        claims.exp < now - 30 ||
+        claims.exp <= claims.iat ||
+        claims.nbf > claims.exp ||
+        claims.exp - claims.iat > 15 * 60
+      ) {
+        return false;
+      }
+
+      const event = recordPayload(JSON.parse(input.rawBody), "httpSMS");
+      const eventType = stringField(event, "type", "httpSMS");
+      if (
+        event.specversion !== "1.0" ||
+        !HTTPSMS_WEBHOOK_EVENT_TYPES.has(eventType) ||
+        input.headers["x-event-type"] !== eventType ||
+        typeof event.id !== "string" ||
+        event.id.length === 0
+      ) {
+        return false;
+      }
+      const data = recordPayload(event.data, "httpSMS data");
+      const owner = requireE164(stringField(data, "owner", "httpSMS"), "httpSMS gateway phone");
+      const configuredGateway = requireE164(
+        this.configuration.fromNumber,
+        "configured httpSMS gateway phone",
+      );
+      return constantTimeTextEqual(owner, configuredGateway);
+    } catch {
+      return false;
+    }
+  }
+}
+
 export interface ExotelSmsConfiguration {
   accountSid: string;
   apiKey: string;
@@ -1334,6 +1550,26 @@ function hexToBytes(value: string): ArrayBuffer {
     bytes[index] = Number.parseInt(value.slice(index * 2, index * 2 + 2), 16);
   }
   return bytes.buffer;
+}
+
+function decodeJwtObject(value: string): Record<string, unknown> {
+  const decoded = new TextDecoder().decode(base64UrlToBytes(value));
+  return recordPayload(JSON.parse(decoded), "httpSMS JWT");
+}
+
+function base64UrlToBytes(value: string): ArrayBuffer {
+  if (!value || !/^[A-Za-z0-9_-]+$/u.test(value)) {
+    throw new Error("Invalid base64url value.");
+  }
+  const normalized = value.replaceAll("-", "+").replaceAll("_", "/");
+  const padding = "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(`${normalized}${padding}`);
+  const bytes = new ArrayBuffer(binary.length);
+  const view = new Uint8Array(bytes);
+  for (let index = 0; index < binary.length; index += 1) {
+    view[index] = binary.charCodeAt(index);
+  }
+  return bytes;
 }
 
 function recordPayload(payload: unknown, provider: string): Record<string, unknown> {

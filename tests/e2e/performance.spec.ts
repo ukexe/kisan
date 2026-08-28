@@ -36,11 +36,18 @@ test("TEST-PERF public page stays within consumer performance budgets", async ({
     }
   });
 
-  const samples: Array<{ lcp: number; cls: number; inp: number; ttfb: number }> = [];
+  const samples: Array<{
+    lcp: number;
+    cls: number;
+    inp: number;
+    ttfb: number;
+    cssBytes: number;
+    jsBytes: number;
+  }> = [];
   for (let attempt = 0; attempt < 3; attempt += 1) {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await page.getByRole("link", { name: "How it works" }).first().click();
+    await page.getByRole("link", { name: "See the difference" }).first().click();
     await page.waitForTimeout(750);
     samples.push(
       await page.evaluate(() => {
@@ -52,15 +59,40 @@ test("TEST-PERF public page stays within consumer performance budgets", async ({
         const navigation = performance.getEntriesByType("navigation")[0] as
           | PerformanceNavigationTiming
           | undefined;
-        return { ...vitals, ttfb: navigation?.responseStart ?? 0 };
+        const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+        return {
+          ...vitals,
+          ttfb: navigation?.responseStart ?? 0,
+          cssBytes: resources
+            .filter((entry) => entry.name.endsWith(".css"))
+            .reduce((total, entry) => total + entry.decodedBodySize, 0),
+          jsBytes: resources
+            .filter((entry) => entry.name.endsWith(".js"))
+            .reduce((total, entry) => total + entry.decodedBodySize, 0),
+        };
       }),
     );
   }
   const medianLcp = [...samples].sort((left, right) => left.lcp - right.lcp)[1]?.lcp ?? Infinity;
   const maxCls = Math.max(...samples.map((sample) => sample.cls));
   const medianInp = [...samples].sort((left, right) => left.inp - right.inp)[1]?.inp ?? Infinity;
-  console.info("Kisan Sahayak performance samples", { samples, medianLcp, maxCls, medianInp });
+  const medianTtfb =
+    [...samples].sort((left, right) => left.ttfb - right.ttfb)[1]?.ttfb ?? Infinity;
+  const maxCssBytes = Math.max(...samples.map((sample) => sample.cssBytes));
+  const maxJsBytes = Math.max(...samples.map((sample) => sample.jsBytes));
+  console.info("Kisan Sahayak performance samples", {
+    samples,
+    medianLcp,
+    maxCls,
+    medianInp,
+    medianTtfb,
+    maxCssBytes,
+    maxJsBytes,
+  });
   expect(medianLcp).toBeLessThan(2_500);
-  expect(maxCls).toBeLessThan(0.1);
+  expect(maxCls).toBeLessThan(0.02);
   expect(medianInp).toBeLessThan(200);
+  expect(medianTtfb).toBeLessThan(800);
+  expect(maxCssBytes).toBeLessThan(180_000);
+  expect(maxJsBytes).toBeLessThan(600_000);
 });

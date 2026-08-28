@@ -44,7 +44,9 @@ interface CitizenContextValue {
   routeResult?: CitizenRouteResult;
   loading: boolean;
   error: string;
+  resourceStatus: "idle" | "loading" | "ready" | "error";
   refreshCitizen: () => Promise<void>;
+  clearError: () => void;
   routeQuery: (query: string) => Promise<CitizenRouteResult | undefined>;
   clearRouteResult: () => void;
   createServiceRequest: (
@@ -79,6 +81,9 @@ export function CitizenProvider({ children }: { children: ReactNode }) {
   const [routeResult, setRouteResult] = useState<CitizenRouteResult>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [resourceStatus, setResourceStatus] = useState<"idle" | "loading" | "ready" | "error">(
+    "idle",
+  );
 
   const refreshCitizen = useCallback(async () => {
     if (!authenticated) {
@@ -86,6 +91,7 @@ export function CitizenProvider({ children }: { children: ReactNode }) {
     }
     setLoading(true);
     setError("");
+    setResourceStatus("loading");
     try {
       const [bootstrap, articleResult, geographyResult, contactResult, resourceResult] =
         await Promise.all([
@@ -101,8 +107,10 @@ export function CitizenProvider({ children }: { children: ReactNode }) {
       setGeography(geographyResult.nodes);
       setContacts(contactResult.contacts);
       setResources(resourceResult.resources);
+      setResourceStatus("ready");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Synthetic citizen data is unavailable.");
+      setResourceStatus("error");
     } finally {
       setLoading(false);
     }
@@ -114,6 +122,7 @@ export function CitizenProvider({ children }: { children: ReactNode }) {
       setServiceRequests([]);
       setRouteResult(undefined);
       setError("");
+      setResourceStatus("idle");
       return;
     }
     void refreshCitizen();
@@ -239,7 +248,9 @@ export function CitizenProvider({ children }: { children: ReactNode }) {
       routeResult,
       loading,
       error,
+      resourceStatus,
       refreshCitizen,
+      clearError: () => setError(""),
       routeQuery,
       clearRouteResult: () => setRouteResult(undefined),
       createServiceRequest,
@@ -256,6 +267,7 @@ export function CitizenProvider({ children }: { children: ReactNode }) {
       knowledge,
       loading,
       refreshCitizen,
+      resourceStatus,
       resources,
       routeQuery,
       routeResult,

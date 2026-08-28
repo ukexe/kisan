@@ -10,22 +10,27 @@ import {
 import { Link } from "react-router-dom";
 import { Brand, DisclosureBanner, LabelChip } from "../components/Shared";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { LanguageToggle } from "../context/LanguageContext";
 
 export function AboutSafety() {
   return (
     <div className="safety-page">
+      <a className="skip-link" href="#safety-content">
+        Skip to safety information
+      </a>
       <header className="simple-header">
         <div className="container">
           <Brand />
           <div className="simple-header__tools">
+            <LanguageToggle compact />
             <ThemeToggle />
             <Link to="/">
-              <ArrowLeft size={15} /> Back to project
+              <ArrowLeft size={15} /> Back to service hub
             </Link>
           </div>
         </div>
       </header>
-      <main className="container safety-page__content">
+      <main id="safety-content" className="container safety-page__content" tabIndex={-1}>
         <LabelChip tone="success">
           <ShieldCheck size={13} /> TRUST BOUNDARY
         </LabelChip>
@@ -92,8 +97,30 @@ export function AboutSafety() {
             retention and deletion policy, human escalation and incident response. None of that
             access is assumed by this prototype.
           </p>
+          <h2>Accessibility and feedback</h2>
+          <p>
+            This prototype is designed toward GIGW and WCAG 2.1 AA principles but is not certified
+            as a government service. Report an accessibility or usability problem in the public
+            source repository without including personal information.
+          </p>
+          <a
+            className="button button--secondary"
+            href="https://github.com/ukexe/kisan/issues"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Report a prototype issue
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
         </section>
       </main>
+      <footer className="safety-page__footer">
+        <div className="container">
+          <Link to="/">Service hub</Link>
+          <Link to="/login">Synthetic demo access</Link>
+          <a href="/sitemap.xml">Sitemap</a>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import {
+  AlertCircle,
   ArrowRight,
-  CheckCircle2,
   ClipboardList,
   FilePenLine,
   HelpCircle,
@@ -17,6 +17,7 @@ import {
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LiveSmsMirror } from "../components/LiveSmsMirror";
+import { ServiceIllustration } from "../components/ServiceIllustration";
 import {
   Brand,
   DisclosureBanner,
@@ -25,10 +26,11 @@ import {
   SectionHeading,
 } from "../components/Shared";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { LanguageToggle, useLanguage } from "../context/LanguageContext";
+import { LanguageToggle, type UiLanguage, useLanguage } from "../context/LanguageContext";
 import {
   localized,
   PORTAL_SERVICES,
+  type PortalCategory,
   type PortalServiceId,
   routeServiceLocally,
 } from "../lib/portalCatalog";
@@ -39,7 +41,6 @@ const primaryServiceIds: PortalServiceId[] = [
   "MOBILE_UPDATE",
   "GRIEVANCE",
   "BENEFICIARY_LIST",
-  "EKYC",
 ];
 
 const iconByService: Partial<Record<PortalServiceId, typeof Landmark>> = {
@@ -59,11 +60,20 @@ export function PublicServiceHub() {
   const [query, setQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [routeHint, setRouteHint] = useState<ReturnType<typeof routeServiceLocally>>();
+  const [interpretationPhase, setInterpretationPhase] = useState<
+    "IDLE" | "UNDERSTANDING" | "READY" | "NO_MATCH"
+  >("IDLE");
+  const [comparisonMode, setComparisonMode] = useState<"CURRENT" | "REDESIGNED">("REDESIGNED");
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const navigationRef = useRef<HTMLElement>(null);
+  const copy = hubCopy(language);
 
   useEffect(() => {
     if (!menuOpen) {
       return;
+    }
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      navigationRef.current?.querySelector<HTMLElement>("a")?.focus();
     }
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -78,17 +88,13 @@ export function PublicServiceHub() {
   const routeQuery = (event: FormEvent) => {
     event.preventDefault();
     const service = routeServiceLocally(query);
-    setRouteHint(service);
-    if (!service) {
-      return;
-    }
-    window.setTimeout(
-      () =>
-        navigate("/login", {
-          state: { from: service.path, serviceId: service.id, query },
-        }),
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 350,
-    );
+    setInterpretationPhase("UNDERSTANDING");
+    setRouteHint(undefined);
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320;
+    window.setTimeout(() => {
+      setRouteHint(service);
+      setInterpretationPhase(service ? "READY" : "NO_MATCH");
+    }, delay);
   };
 
   const openService = (serviceId: PortalServiceId) => {
@@ -122,27 +128,28 @@ export function PublicServiceHub() {
             </button>
           </div>
           <nav
+            ref={navigationRef}
             id="public-navigation"
             className={menuOpen ? "is-open" : ""}
             aria-label="Kisan Sahayak"
           >
             <Link to="/#services" onClick={() => setMenuOpen(false)}>
-              Services
+              {copy.navServices}
             </Link>
             <Link to="/#updates" onClick={() => setMenuOpen(false)}>
-              Updates
+              {copy.navUpdates}
             </Link>
             <Link to="/#how-it-works" onClick={() => setMenuOpen(false)}>
-              How it works
+              {copy.navHow}
             </Link>
             <Link to="/#help" onClick={() => setMenuOpen(false)}>
-              Help
+              {copy.navHelp}
             </Link>
             <Link to="/about-safety" onClick={() => setMenuOpen(false)}>
-              Trust
+              {copy.navTrust}
             </Link>
             <Link className="public-nav__cta" to="/login">
-              Open synthetic demo
+              {copy.openDemo}
             </Link>
           </nav>
         </div>
@@ -152,17 +159,14 @@ export function PublicServiceHub() {
         <section className="portal-hero">
           <div className="container portal-hero__grid">
             <div className="portal-hero__copy">
-              <LabelChip tone="synthetic">INDEPENDENT HACKATHON PROTOTYPE</LabelChip>
+              <LabelChip tone="synthetic">{copy.prototype}</LabelChip>
               <h1>
-                Everything you need for PM-KISAN. <span>Without figuring out the system.</span>
+                {copy.heroTitle} <span>{copy.heroAccent}</span>
               </h1>
-              <p>
-                Find services, understand a synthetic status, complete demo tasks, and recover when
-                something goes wrong.
-              </p>
+              <p>{copy.heroDescription}</p>
               <form className="universal-service-search" onSubmit={routeQuery}>
-                <label htmlFor="public-service-query">How can we help?</label>
-                <span>Ask in English, हिन्दी, or Hinglish.</span>
+                <label htmlFor="public-service-query">{copy.searchLabel}</label>
+                <span>{copy.searchHint}</span>
                 <div>
                   <Search size={20} aria-hidden="true" />
                   <input
@@ -176,7 +180,7 @@ export function PublicServiceHub() {
                     autoComplete="off"
                   />
                   <button className="button button--primary" type="submit">
-                    Find my service <ArrowRight size={17} aria-hidden="true" />
+                    {copy.searchAction} <ArrowRight size={17} aria-hidden="true" />
                   </button>
                 </div>
               </form>
@@ -189,7 +193,8 @@ export function PublicServiceHub() {
                       key={example}
                       onClick={() => {
                         setQuery(example);
-                        setRouteHint(routeServiceLocally(example));
+                        setRouteHint(undefined);
+                        setInterpretationPhase("IDLE");
                       }}
                     >
                       {example}
@@ -197,51 +202,76 @@ export function PublicServiceHub() {
                   ),
                 )}
               </fieldset>
-              {routeHint && (
+              {interpretationPhase !== "IDLE" && (
                 <div className="service-route-preview" role="status" aria-live="polite">
-                  <Sparkles size={19} aria-hidden="true" />
+                  {interpretationPhase === "NO_MATCH" ? (
+                    <AlertCircle size={19} aria-hidden="true" />
+                  ) : (
+                    <Sparkles size={19} aria-hidden="true" />
+                  )}
                   <span>
-                    <small>Understood as</small>
-                    <strong>{localized(routeHint.title, language)}</strong>
+                    <small>
+                      {interpretationPhase === "UNDERSTANDING"
+                        ? copy.understanding
+                        : interpretationPhase === "NO_MATCH"
+                          ? copy.needHelp
+                          : copy.understoodAs}
+                    </small>
+                    <strong>
+                      {interpretationPhase === "UNDERSTANDING"
+                        ? copy.checkingWords
+                        : interpretationPhase === "NO_MATCH"
+                          ? copy.noMatch
+                          : routeHint
+                            ? localized(routeHint.title, language)
+                            : copy.checkingWords}
+                    </strong>
+                    {interpretationPhase === "READY" && <em>{copy.previewDisclosure}</em>}
                   </span>
-                  <button type="button" onClick={() => openService(routeHint.id)}>
-                    Open service <ArrowRight size={15} aria-hidden="true" />
-                  </button>
+                  {routeHint ? (
+                    <button type="button" onClick={() => openService(routeHint.id)}>
+                      {copy.openMatched} <ArrowRight size={15} aria-hidden="true" />
+                    </button>
+                  ) : interpretationPhase === "NO_MATCH" ? (
+                    <button type="button" onClick={() => openService("FAQ")}>
+                      {copy.openHelp} <ArrowRight size={15} aria-hidden="true" />
+                    </button>
+                  ) : null}
                 </div>
               )}
             </div>
 
-            <aside className="portal-hero__status" aria-label="Synthetic payment example">
+            <aside className="portal-hero__status" aria-label={copy.paymentExample}>
               <header>
                 <span className="portal-hero__status-icon">
                   <Landmark size={21} aria-hidden="true" />
                 </span>
                 <div>
-                  <small>YOUR PM-KISAN PAYMENT</small>
+                  <small>{copy.yourPayment}</small>
                   <strong>₹2,000</strong>
                 </div>
-                <LabelChip tone="warning">ACTION NEEDED</LabelChip>
+                <LabelChip tone="warning">{copy.actionNeeded}</LabelChip>
               </header>
-              <p>Your synthetic payment has two unresolved prerequisites.</p>
+              <p>{copy.twoThings}</p>
               <ol>
                 <li>
                   <span>1</span>
                   <div>
-                    <strong>Complete eKYC</strong>
-                    <small>Start here · CSC or documented channel</small>
+                    <strong>{copy.completeEkyc}</strong>
+                    <small>{copy.startHere}</small>
                   </div>
                 </li>
                 <li>
                   <span>2</span>
                   <div>
-                    <strong>Verify bank DBT mapping</strong>
-                    <small>Then ask the bank to check the mapper</small>
+                    <strong>{copy.verifyBank}</strong>
+                    <small>{copy.thenBank}</small>
                   </div>
                 </li>
               </ol>
               <footer>
-                Status → reason → responsible actor → next action
-                <span>SYNTHETIC DATA</span>
+                {copy.statusPromise}
+                <span>{copy.syntheticData}</span>
               </footer>
             </aside>
           </div>
@@ -253,9 +283,9 @@ export function PublicServiceHub() {
         <section className="portal-services section" id="services">
           <div className="container">
             <SectionHeading
-              eyebrow="What do you want to do?"
-              title="Start with your task, not a department"
-              description="The official capability surface is the baseline. Kisan Sahayak makes each task easier to find, understand, and recover."
+              eyebrow="Top tasks"
+              title="Choose what you want to do"
+              description="Short labels, one-line explanations, and a clear destination—without learning a department or portal name."
             />
             <div className="portal-service-grid">
               {primaryServiceIds.map((serviceId) => {
@@ -265,11 +295,12 @@ export function PublicServiceHub() {
                 }
                 const Icon = iconByService[serviceId] ?? HelpCircle;
                 return (
-                  <button
-                    type="button"
+                  <Link
                     className="portal-service-card"
+                    data-service-family={serviceFamily(service.category)}
                     key={service.id}
-                    onClick={() => openService(service.id)}
+                    to="/login"
+                    state={{ from: service.path, serviceId: service.id }}
                   >
                     <span>
                       <Icon size={23} aria-hidden="true" />
@@ -279,7 +310,7 @@ export function PublicServiceHub() {
                       <p>{localized(service.description, language)}</p>
                     </div>
                     <ArrowRight size={18} aria-hidden="true" />
-                  </button>
+                  </Link>
                 );
               })}
             </div>
@@ -321,43 +352,69 @@ export function PublicServiceHub() {
         <section className="section portal-before-after" id="how-it-works">
           <div className="container">
             <SectionHeading
-              eyebrow="Redesigned from the citizen backwards"
-              title="Find it. Understand it. Recover through it."
-              description="We did not copy the old portal or place a chatbot beside it. We rebuilt the service journey around what the citizen is trying to do."
-              align="center"
+              eyebrow="Status should lead to action"
+              title="See the difference"
+              description="The same synthetic problem is shown first as a bare result, then as an understandable recovery plan."
             />
-            <div className="before-after-flow">
-              <article>
-                <small>OLD BURDEN</small>
-                <strong>Choose the right portal page</strong>
-                <p>Decode labels, statuses, departments, and payment terminology.</p>
-              </article>
-              <ArrowRight size={22} aria-hidden="true" />
-              <article>
-                <small>KISAN SAHAYAK</small>
-                <strong>Say what you need</strong>
-                <p>Natural language opens the correct service context.</p>
-              </article>
-              <ArrowRight size={22} aria-hidden="true" />
-              <article>
-                <small>USEFUL OUTCOME</small>
-                <strong>Know the next action</strong>
-                <p>Rules connect synthetic state to a truthful recovery workflow.</p>
-              </article>
-            </div>
-            <div className="portal-principles">
-              {[
-                ["Discover", "Task-first catalog and natural-language routing"],
-                ["Complete", "Working synthetic forms, receipts, and status"],
-                ["Understand", "Plain language with technical details on demand"],
-                ["Recover", "Actor-owned tasks, recheck, and escalation draft"],
-              ].map(([title, description]) => (
-                <article key={title}>
-                  <CheckCircle2 size={19} aria-hidden="true" />
-                  <strong>{title}</strong>
-                  <p>{description}</p>
+            <fieldset className="comparison-toggle">
+              <legend className="sr-only">Compare status designs</legend>
+              <button
+                type="button"
+                className={comparisonMode === "CURRENT" ? "is-active" : ""}
+                aria-pressed={comparisonMode === "CURRENT"}
+                onClick={() => setComparisonMode("CURRENT")}
+              >
+                Bare status
+              </button>
+              <button
+                type="button"
+                className={comparisonMode === "REDESIGNED" ? "is-active" : ""}
+                aria-pressed={comparisonMode === "REDESIGNED"}
+                onClick={() => setComparisonMode("REDESIGNED")}
+              >
+                Kisan Sahayak
+              </button>
+            </fieldset>
+            <div className="status-comparison" role="status" aria-live="polite">
+              {comparisonMode === "CURRENT" ? (
+                <article className="status-comparison__bare">
+                  <small>STATUS</small>
+                  <strong>Failed</strong>
+                  <p>Bank mapping mismatch.</p>
                 </article>
-              ))}
+              ) : (
+                <article className="status-comparison__guided">
+                  <div>
+                    <LabelChip tone="warning">NEEDS YOUR ATTENTION</LabelChip>
+                    <h3>Your payment is waiting for a bank setup check</h3>
+                    <p>
+                      Ask your bank to verify the Aadhaar DBT/NPCI mapper for this synthetic case.
+                    </p>
+                  </div>
+                  <dl>
+                    <div>
+                      <dt>Who</dt>
+                      <dd>Bank</dd>
+                    </div>
+                    <div>
+                      <dt>What to ask</dt>
+                      <dd>“Please check my DBT payment setup.”</dd>
+                    </div>
+                    <div>
+                      <dt>Bring</dt>
+                      <dd>Passbook + ID outside this demo</dd>
+                    </div>
+                    <div>
+                      <dt>Never share</dt>
+                      <dd>OTP, PIN, or password</dd>
+                    </div>
+                  </dl>
+                </article>
+              )}
+              <ServiceIllustration
+                kind="documents"
+                title="A document moving from unclear status to a checked action plan"
+              />
             </div>
           </div>
         </section>
@@ -368,7 +425,7 @@ export function PublicServiceHub() {
               <span className="eyebrow">Alternate access channel</span>
               <h2>A phone message opens the same service—not another chatbot</h2>
               <p>
-                The high-fidelity simulator and future allowlisted SMS route share the same safe
+                The high-fidelity simulator and private allowlisted SMS route share the same safe
                 intent, status, recovery, and reply path.
               </p>
               <ul>
@@ -381,8 +438,8 @@ export function PublicServiceHub() {
                   decide
                 </li>
                 <li>
-                  <ShieldCheck size={17} aria-hidden="true" /> Live SMS remains off until
-                  legitimately provisioned
+                  <ShieldCheck size={17} aria-hidden="true" /> Live transport is limited to two
+                  configured hackathon phones
                 </li>
               </ul>
             </div>
@@ -401,30 +458,30 @@ export function PublicServiceHub() {
               </p>
             </div>
             <div>
-              <button type="button" onClick={() => openService("FAQ")}>
+              <Link to="/login" state={{ from: "/help", serviceId: "FAQ" }}>
                 <HelpCircle size={21} aria-hidden="true" />
                 <span>
                   <strong>FAQ and explanations</strong>
                   <small>eKYC, UTR, DBT, FTO, eligibility, payments</small>
                 </span>
                 <ArrowRight size={17} aria-hidden="true" />
-              </button>
-              <button type="button" onClick={() => openService("POINT_OF_CONTACT")}>
+              </Link>
+              <Link to="/login" state={{ from: "/help/contacts", serviceId: "POINT_OF_CONTACT" }}>
                 <MessageSquareText size={21} aria-hidden="true" />
                 <span>
                   <strong>Who can help me?</strong>
                   <small>Synthetic contacts by place and service</small>
                 </span>
                 <ArrowRight size={17} aria-hidden="true" />
-              </button>
-              <button type="button" onClick={() => openService("RESOURCES")}>
+              </Link>
+              <Link to="/login" state={{ from: "/resources", serviceId: "RESOURCES" }}>
                 <ClipboardList size={21} aria-hidden="true" />
                 <span>
                   <strong>Guidelines and resources</strong>
                   <small>Official-source links with dates and context</small>
                 </span>
                 <ArrowRight size={17} aria-hidden="true" />
-              </button>
+              </Link>
             </div>
           </div>
         </section>
@@ -454,6 +511,7 @@ export function PublicServiceHub() {
             <Link to="/about-safety">Trust and limits</Link>
             <a href="https://github.com/ukexe/kisan" target="_blank" rel="noreferrer">
               Source code
+              <span className="sr-only">(opens in a new tab)</span>
             </a>
           </nav>
           <div className="public-footer__disclosure">
@@ -465,4 +523,120 @@ export function PublicServiceHub() {
       </footer>
     </div>
   );
+}
+
+function serviceFamily(category: PortalCategory): string {
+  if (category === "PAYMENTS") return "payments";
+  if (category === "REGISTRATION") return "registration";
+  if (category === "PROFILE") return "profile";
+  if (category === "GRIEVANCE") return "grievance";
+  if (category === "DISCOVERY") return "discovery";
+  return "help";
+}
+
+function hubCopy(language: UiLanguage) {
+  const values = {
+    en: {
+      navServices: "Services",
+      navUpdates: "Updates",
+      navHow: "See the difference",
+      navHelp: "Help",
+      navTrust: "Trust",
+      openDemo: "Open synthetic demo",
+      prototype: "INDEPENDENT · SYNTHETIC PROTOTYPE",
+      heroTitle: "Tell us what you need.",
+      heroAccent: "We’ll show you where to go.",
+      heroDescription:
+        "Find a PM-KISAN task, understand a synthetic status, and get a practical next step without learning the system.",
+      searchLabel: "What happened?",
+      searchHint: "Type naturally in English, हिन्दी, or Hinglish. Do not enter personal details.",
+      searchAction: "Understand my need",
+      understanding: "UNDERSTANDING YOUR WORDS",
+      needHelp: "WE NEED A LITTLE MORE CONTEXT",
+      understoodAs: "KISAN SAHAYAK UNDERSTANDS",
+      checkingWords: "Finding the closest service…",
+      noMatch: "Try a shorter phrase or browse guided help",
+      previewDisclosure: "Interactive preview · synthetic service data opens after reviewer access",
+      openMatched: "Open this service",
+      openHelp: "Open guided help",
+      paymentExample: "Synthetic payment recovery example",
+      yourPayment: "SYNTHETIC PAYMENT EXAMPLE",
+      actionNeeded: "NEEDS ATTENTION",
+      twoThings: "Two separate checks may be holding this synthetic payment.",
+      completeEkyc: "Complete the eKYC step",
+      startHere: "Start here · CSC or documented channel",
+      verifyBank: "Ask the bank to verify DBT setup",
+      thenBank: "Next · bank or official support channel",
+      statusPromise: "Status → why → who → next step",
+      syntheticData: "SYNTHETIC DATA",
+    },
+    hi: {
+      navServices: "सेवाएँ",
+      navUpdates: "ज़रूरी जानकारी",
+      navHow: "अंतर देखें",
+      navHelp: "मदद",
+      navTrust: "सुरक्षा",
+      openDemo: "सिंथेटिक डेमो खोलें",
+      prototype: "स्वतंत्र · सिंथेटिक प्रोटोटाइप",
+      heroTitle: "बताइए आपको क्या चाहिए।",
+      heroAccent: "हम सही रास्ता दिखाएँगे।",
+      heroDescription: "पीएम-किसान का काम खोजें, सिंथेटिक स्थिति समझें और सिस्टम सीखे बिना अगला कदम जानें।",
+      searchLabel: "क्या हुआ?",
+      searchHint: "हिन्दी, English या Hinglish में लिखें। निजी जानकारी न डालें।",
+      searchAction: "मेरी ज़रूरत समझें",
+      understanding: "आपकी बात समझी जा रही है",
+      needHelp: "थोड़ी और जानकारी चाहिए",
+      understoodAs: "किसान सहायक ने समझा",
+      checkingWords: "सही सेवा खोजी जा रही है…",
+      noMatch: "छोटा वाक्य लिखें या गाइडेड मदद देखें",
+      previewDisclosure: "इंटरैक्टिव प्रीव्यू · reviewer access के बाद सिंथेटिक सेवा खुलेगी",
+      openMatched: "यह सेवा खोलें",
+      openHelp: "गाइडेड मदद खोलें",
+      paymentExample: "सिंथेटिक भुगतान रिकवरी उदाहरण",
+      yourPayment: "सिंथेटिक भुगतान उदाहरण",
+      actionNeeded: "ध्यान देना ज़रूरी",
+      twoThings: "दो अलग जाँच इस सिंथेटिक भुगतान को रोक सकती हैं।",
+      completeEkyc: "eKYC का कदम पूरा करें",
+      startHere: "यहाँ से शुरू करें · CSC या दर्ज चैनल",
+      verifyBank: "बैंक से DBT सेटअप जाँचने को कहें",
+      thenBank: "इसके बाद · बैंक या आधिकारिक सहायता",
+      statusPromise: "स्थिति → कारण → कौन → अगला कदम",
+      syntheticData: "सिंथेटिक डेटा",
+    },
+    "hi-Latn": {
+      navServices: "Sevaayein",
+      navUpdates: "Zaroori updates",
+      navHow: "Farq dekhein",
+      navHelp: "Madad",
+      navTrust: "Safety",
+      openDemo: "Synthetic demo kholein",
+      prototype: "INDEPENDENT · SYNTHETIC PROTOTYPE",
+      heroTitle: "Batayein aapko kya chahiye.",
+      heroAccent: "Hum sahi raasta dikhayenge.",
+      heroDescription:
+        "PM-KISAN ka kaam dhoondhein, synthetic status samjhein, aur system seekhe bina agla kadam paayein.",
+      searchLabel: "Kya hua?",
+      searchHint: "English, हिन्दी ya Hinglish mein likhein. Personal details mat daalein.",
+      searchAction: "Meri zaroorat samjhein",
+      understanding: "AAPKI BAAT SAMJH RAHE HAIN",
+      needHelp: "THODI AUR JAANKARI CHAHIYE",
+      understoodAs: "KISAN SAHAYAK SAMJHA",
+      checkingWords: "Sahi service dhoondh rahe hain…",
+      noMatch: "Chhota phrase try karein ya guided help kholein",
+      previewDisclosure: "Interactive preview · synthetic service reviewer access ke baad khulegi",
+      openMatched: "Yeh service kholein",
+      openHelp: "Guided help kholein",
+      paymentExample: "Synthetic payment recovery example",
+      yourPayment: "SYNTHETIC PAYMENT EXAMPLE",
+      actionNeeded: "DHYAAN ZAROORI",
+      twoThings: "Do alag checks is synthetic payment ko rok sakte hain.",
+      completeEkyc: "eKYC step poora karein",
+      startHere: "Yahaan se shuru karein · CSC ya documented channel",
+      verifyBank: "Bank se DBT setup verify karvaayein",
+      thenBank: "Phir · bank ya official support channel",
+      statusPromise: "Status → kyun → kaun → agla kadam",
+      syntheticData: "SYNTHETIC DATA",
+    },
+  } satisfies Record<UiLanguage, Record<string, string>>;
+  return values[language];
 }

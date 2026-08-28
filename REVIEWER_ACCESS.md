@@ -18,18 +18,18 @@ Type both values manually. They create an in-memory signed reviewer session and 
 
 ## Canonical path
 
-1. Sign in.
-2. Select **Start conversation**.
-3. Send `PM Kisan ka paisa nahi aaya`.
-4. Review the visible interpretation and two action cards.
-5. Send `DONE`, `YES`, then `CHECK` for the first task.
-6. Send `bank wala kar diya`, then explicitly recheck.
-7. Open **Recovery plan**.
-8. Continue the synthetic example after visible prerequisites clear.
+1. On `/`, enter `PM Kisan ka paisa nahi aaya` under **What happened?**
+2. Review the transparent interpretation and open the matched service.
+3. Sign in; Payment Centre prepares the canonical synthetic recovery case.
+4. Review the two actor-owned action cards.
+5. Choose **Mark this step done**, then **Recheck synthetic case** for each task.
+6. Open **Recovery plan**.
+7. Choose **Show the synthetic payment outcome** after visible prerequisites clear.
+8. Open `/sms` for the equivalent guided message journey.
 
 ## Fallback path
 
-1. Open **Reviewer tools**.
+1. Open `/internal/reviewer`.
 2. Select **Start packet fallback**.
 3. Send `STATUS`.
 4. Open **Recovery plan**.
@@ -45,7 +45,8 @@ If a future Sinch India Extended Short Code passes the gate in `LIVE_SMS_DEMO.md
 
 ## Reset
 
-Use **Fresh demo run**. This rotates the reviewer run without changing another visitor.
+Use `/internal/reviewer` to start a selected fixture, or sign out and open a new session. This
+rotates the reviewer run without changing another visitor.
 
 ## Never enter
 

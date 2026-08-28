@@ -8,18 +8,22 @@ import {
   ServicePageLayout,
   ServicePanel,
 } from "../components/PortalShared";
-import { LabelChip } from "../components/Shared";
-import { SyntheticServiceFlow } from "../components/SyntheticServiceFlow";
+import { ServiceIllustration } from "../components/ServiceIllustration";
+import { LabelChip, NoticeCard } from "../components/Shared";
+import { type SyntheticFlowGroup, SyntheticServiceFlow } from "../components/SyntheticServiceFlow";
 import { useCitizen } from "../context/CitizenContext";
+import { useLanguage } from "../context/LanguageContext";
+import { formatDisplayDate } from "../lib/format";
 
 export function RegistrationPage() {
   const { account } = useCitizen();
+  const { t } = useLanguage();
   return (
     <div className="registration-page">
       <ServicePageHeader
         eyebrow="New farmer registration"
-        title="Register without decoding the portal"
-        description="An independent synthetic onboarding journey based on the publicly observable PM-KISAN registration surface."
+        title={t("registration.title")}
+        description={t("registration.description")}
         status="NO UIDAI AUTHENTICATION"
         statusTone="synthetic"
         backTo="/services"
@@ -28,6 +32,10 @@ export function RegistrationPage() {
         aside={
           <>
             <ServicePanel title="What you need" eyebrow="Before you start">
+              <ServiceIllustration
+                kind="documents"
+                title="A registration document with a completed review mark"
+              />
               <ul className="plain-check-list">
                 <li>
                   <CheckCircle2 size={16} /> A synthetic identity token
@@ -47,6 +55,31 @@ export function RegistrationPage() {
           </>
         }
       >
+        {account && (
+          <NoticeCard title="A synthetic registration already exists" tone="info">
+            <p>
+              Use the guided form only to explore a new demo request. To understand the existing
+              account, open its separate registration status.
+            </p>
+            <Link to="/registration/status">See existing registration status</Link>
+          </NoticeCard>
+        )}
+        <ServicePanel title="Five clear steps" eyebrow="Your registration journey">
+          <ol className="registration-roadmap">
+            {[
+              ["1", "Basic information"],
+              ["2", "State and land declaration"],
+              ["3", "Contact choice"],
+              ["4", "Check your answers"],
+              ["5", "Demo confirmation"],
+            ].map(([number, label]) => (
+              <li key={number}>
+                <span>{number}</span>
+                <strong>{label}</strong>
+              </li>
+            ))}
+          </ol>
+        </ServicePanel>
         <ServicePanel title="Start registration" eyebrow="One clear process">
           <SyntheticServiceFlow
             serviceId="REGISTRATION"
@@ -56,6 +89,7 @@ export function RegistrationPage() {
             submitLabel="Submit synthetic registration"
             confirmationTitle="Registration received by the demo"
             confirmationDescription="A synthetic temporary reference and farmer ID were created. The request is ready for a mocked State-review status; no official registration occurred."
+            groups={registrationGroups}
             fields={[
               {
                 name: "registrationType",
@@ -71,12 +105,21 @@ export function RegistrationPage() {
               },
               {
                 name: "identityToken",
-                label: "Synthetic identity token",
-                help: "Use SYNTH-IDENTITY-* only. A real Aadhaar number is blocked.",
-                type: "text",
+                label: "Demo identity",
+                help: "Choose a bundled identity. Never enter an Aadhaar number.",
+                type: "select",
                 required: true,
                 defaultValue: "SYNTH-IDENTITY-NEW-FARMER",
-                safePattern: /^SYNTH-IDENTITY-[A-Z-]+$/u,
+                options: [
+                  {
+                    label: "Demo identity — New farmer",
+                    value: "SYNTH-IDENTITY-NEW-FARMER",
+                  },
+                  {
+                    label: "Demo identity — Assisted registration",
+                    value: "SYNTH-IDENTITY-ASSISTED",
+                  },
+                ],
               },
               {
                 name: "mobileAlias",
@@ -156,54 +199,96 @@ export function RegistrationPage() {
   );
 }
 
+const registrationGroups: SyntheticFlowGroup[] = [
+  {
+    id: "basic",
+    label: "Basic information",
+    description: "Choose a registration type and bundled demo identity.",
+    fieldNames: ["registrationType", "identityToken"],
+  },
+  {
+    id: "state",
+    label: "State and land",
+    description: "Choose a fictional State and bundled land declaration.",
+    fieldNames: ["state", "landDeclaration"],
+  },
+  {
+    id: "contact",
+    label: "Contact and consent",
+    description: "Choose a demo mobile alias and confirm this synthetic journey.",
+    fieldNames: ["mobileAlias", "consent"],
+  },
+];
+
 export function RegistrationStatusPage() {
   const { account, requestsFor } = useCitizen();
+  const { t } = useLanguage();
   const registrationRequests = requestsFor("REGISTRATION");
   const latestRequest = registrationRequests[0];
   if (!account) {
     return (
       <div className="citizen-loading" role="status">
-        Loading registration status…
+        <h1>Checking registration status</h1>
+        <p>Preparing the synthetic application stages and next action…</p>
       </div>
     );
   }
 
   const status = latestRequest?.status ?? account.registration.status;
   const needsCorrection = status === "ACTION_NEEDED" || status === "NEEDS_CORRECTION";
+  const complete = status === "APPROVED_SYNTHETIC" || status === "COMPLETED_SYNTHETIC";
   return (
     <div className="registration-status-page">
       <ServicePageHeader
         eyebrow="Self / CSC registration status"
-        title="Your registration journey"
+        title={t("registrationStatus.title")}
         description="Application status is separate from payment status. See who owns the next step and what happens next."
-        status={status.replaceAll("_", " ")}
-        statusTone={needsCorrection ? "danger" : "warning"}
+        status={
+          complete
+            ? "SYNTHETIC REGISTRATION ACTIVE"
+            : needsCorrection
+              ? "NEEDS CORRECTION"
+              : "UNDER SYNTHETIC REVIEW"
+        }
+        statusTone={needsCorrection ? "danger" : complete ? "success" : "warning"}
         backTo="/registration"
         backLabel="Registration"
       />
       <ServicePageLayout aside={<PrototypeBoundaryCard />}>
         <ServicePanel title="Current status" eyebrow="What you need to know">
           <div className="registration-current-status">
-            <span className={needsCorrection ? "is-attention" : "is-review"}>
+            <span
+              className={needsCorrection ? "is-attention" : complete ? "is-complete" : "is-review"}
+            >
               {needsCorrection ? (
                 <CircleAlert size={22} aria-hidden="true" />
+              ) : complete ? (
+                <CheckCircle2 size={22} aria-hidden="true" />
               ) : (
                 <Clock3 size={22} aria-hidden="true" />
               )}
             </span>
             <div>
-              <LabelChip tone={needsCorrection ? "danger" : "warning"}>
-                {needsCorrection ? "NEEDS CORRECTION" : "UNDER SYNTHETIC REVIEW"}
+              <LabelChip tone={needsCorrection ? "danger" : complete ? "success" : "warning"}>
+                {needsCorrection
+                  ? "NEEDS CORRECTION"
+                  : complete
+                    ? "SYNTHETIC REGISTRATION ACTIVE"
+                    : "UNDER SYNTHETIC REVIEW"}
               </LabelChip>
               <h2>
                 {needsCorrection
                   ? "One demo detail needs attention"
-                  : "The synthetic application is with the State-review stage"}
+                  : complete
+                    ? "This synthetic registration is active"
+                    : "The synthetic application is with the State-review stage"}
               </h2>
               <p>
                 {needsCorrection
                   ? "Open Correction Centre to prepare the requested update."
-                  : "No citizen action is needed while this demo stage remains under review."}
+                  : complete
+                    ? "No registration action is needed. Payment and eKYC have their own separate status."
+                    : "No citizen action is needed while this demo stage remains under review."}
               </p>
             </div>
           </div>
@@ -216,18 +301,18 @@ export function RegistrationStatusPage() {
                 id: "review",
                 label: "State review",
                 description: "Mocked review of synthetic details",
-                status: needsCorrection ? "attention" : "current",
+                status: complete ? "complete" : needsCorrection ? "attention" : "current",
               },
               {
                 id: "decision",
                 label: "Decision",
                 description: "Approved, needs correction, or rejected only in demo state",
-                status: "pending",
+                status: complete ? "complete" : "pending",
               },
               {
                 id: "farmer-id",
                 label: "Synthetic farmer ID active",
-                status: "pending",
+                status: complete ? "complete" : "pending",
               },
             ]}
           />
@@ -238,7 +323,7 @@ export function RegistrationStatusPage() {
               { label: "Temporary ID", value: account.registration.temporaryId },
               { label: "Farmer ID", value: account.registration.farmerId },
               { label: "Registration channel", value: account.registration.channel },
-              { label: "Submitted", value: formatDate(account.registration.submittedAt) },
+              { label: "Submitted", value: formatDisplayDate(account.registration.submittedAt) },
               { label: "Identity", value: account.profile.identityToken },
             ]}
           />
@@ -259,12 +344,4 @@ export function RegistrationStatusPage() {
       </ServicePageLayout>
     </div>
   );
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
 }

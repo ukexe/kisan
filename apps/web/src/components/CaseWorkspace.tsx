@@ -1,4 +1,3 @@
-import type { CaseTask } from "@ks/domain";
 import {
   Building2,
   Check,
@@ -15,21 +14,8 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useDemo } from "../context/DemoContext";
+import { adapterByFailure, recoveryActor } from "../lib/recoveryPresentation";
 import { ActionButton, EmptyState, LabelChip } from "./Shared";
-
-const adapterByFailure: Partial<Record<CaseTask["failureId"], string>> = {
-  "PMK-F001": "mockEkyc",
-  "PMK-F002": "mockLandRecord",
-  "PMK-F003": "mockBankMapper",
-  "PMK-F004": "mockBankMapper",
-  "PMK-F005": "mockBankMapper",
-  "PMK-F006": "mockBankMapper",
-  "PMK-F007": "mockPmkisanStatus",
-  "PMK-F010": "mockPfmsPayment",
-  "PMK-F012": "mockGrievancePacket",
-  "PMK-F013": "mockPmkisanStatus",
-  "PMK-F015": "mockGrievancePacket",
-};
 
 export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
   const { activeCase, markTaskDone, applyMockTask, advancePayment, generatePacket, loading } =
@@ -41,6 +27,7 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
       <EmptyState
         title="Start with a message"
         description="Tell Kisan Sahayak what happened to open your synthetic recovery plan."
+        headingLevel={embedded ? 2 : 1}
       />
     );
   }
@@ -98,7 +85,7 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
             {credited
               ? "The demonstration reached a synthetic credited state. No real payment or government record changed."
               : activeCase.activeFailureIds.length > 0
-                ? `We found ${activeCase.activeFailureIds.length} ${activeCase.activeFailureIds.length === 1 ? "thing" : "things"} that may be blocking the synthetic payment path.`
+                ? `Something needs your attention. We found ${activeCase.activeFailureIds.length} ${activeCase.activeFailureIds.length === 1 ? "thing" : "things"} that may be holding this synthetic payment.`
                 : "The visible prerequisites are clear in this synthetic case. This is not a payment guarantee."}
           </p>
         </div>
@@ -150,6 +137,7 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
               (candidate) => candidate.failureId === task.failureId,
             );
             const adapterId = adapterByFailure[task.failureId];
+            const actor = recoveryActor(task.actorId);
             const selfReported = task.status === "MARKED_DONE_BY_USER";
             const complete = task.status === "CLOSED";
             return (
@@ -176,18 +164,28 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
                   </LabelChip>
                 </header>
 
-                <p>{task.why}</p>
+                <p className="recovery-card__why">{task.why}</p>
 
                 <div className="recovery-details">
-                  <Detail label="Who can fix it" icon={actorIcon(task.actorId)}>
-                    {output?.actorLabel ?? actorLabel(task.actorId)}
+                  <Detail label="Responsible" icon={actorIcon(task.actorId)}>
+                    <span className="recovery-actor">
+                      <LabelChip tone="neutral">{actor.badge}</LabelChip>
+                      {output?.actorLabel ?? actor.label}
+                    </span>
                   </Detail>
                   <Detail label="Where to go" icon={<Route size={17} />}>
-                    {whereToGo(task.actorId)}
+                    {actor.where}
                   </Detail>
                   <Detail label="What to ask" wide>
                     “{task.whatToAsk}”
                   </Detail>
+                </div>
+                <div className="recovery-safety-inline">
+                  <ShieldCheck size={17} aria-hidden="true" />
+                  <span>
+                    <strong>Never share</strong> OTP, PIN, password, card details, or a full Aadhaar
+                    number.
+                  </span>
                 </div>
                 <details className="recovery-more">
                   <summary>What to bring, what not to share, and what happens after</summary>
@@ -204,12 +202,19 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
                     </Detail>
                     <Detail label="What happens after">{task.expectedNext}</Detail>
                   </div>
+                  <details className="recovery-technical">
+                    <summary>Technical detail</summary>
+                    <p>
+                      Synthetic rule {task.failureId} created this action. Rules—not generated
+                      prose—decide whether it remains open.
+                    </p>
+                  </details>
                 </details>
 
                 <footer>
                   {task.status === "OPEN" && (
                     <ActionButton onClick={() => void markTaskDone(task.taskId)} disabled={loading}>
-                      <ClipboardCheck size={16} /> I did this
+                      <ClipboardCheck size={16} /> Mark this step done
                     </ActionButton>
                   )}
                   {selfReported && adapterId && (
@@ -278,7 +283,7 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
               </span>
             </div>
             <ActionButton onClick={() => void advancePayment()} disabled={loading}>
-              Continue synthetic example
+              Show the synthetic payment outcome
             </ActionButton>
           </div>
         )}
@@ -329,7 +334,7 @@ export function CaseWorkspace({ embedded = false }: { embedded?: boolean }) {
         )}
       </section>
 
-      <aside className="consumer-boundary-note">
+      <aside className="consumer-boundary-note" aria-label="Recovery prototype boundary">
         <ShieldCheck size={20} />
         <p>
           <strong>Independent hackathon prototype.</strong> Real PM-KISAN, bank, PFMS, NPCI, Aadhaar
@@ -372,30 +377,4 @@ function actorIcon(actorId: string) {
     return <Building2 size={17} />;
   }
   return <Route size={17} />;
-}
-
-function actorLabel(actorId: string): string {
-  if (actorId.includes("BANK") || actorId.includes("PFMS")) {
-    return "Your bank or payment support channel";
-  }
-  if (actorId.includes("CSC")) {
-    return "A CSC or official eKYC route";
-  }
-  if (actorId.includes("STATE") || actorId.includes("REVENUE")) {
-    return "The appropriate State or local office";
-  }
-  return "The appropriate official support channel";
-}
-
-function whereToGo(actorId: string): string {
-  if (actorId.includes("BANK") || actorId.includes("PFMS")) {
-    return "Your bank branch or its official customer-service channel.";
-  }
-  if (actorId.includes("CSC") || actorId.includes("EKYC")) {
-    return "A CSC or an official PM-KISAN eKYC channel outside this demo.";
-  }
-  if (actorId.includes("STATE") || actorId.includes("REVENUE")) {
-    return "The relevant State or local agriculture/revenue office; the exact route varies.";
-  }
-  return "The official support channel named for this action.";
 }

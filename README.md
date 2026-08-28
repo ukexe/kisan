@@ -1,6 +1,6 @@
 # Kisan Sahayak
 
-**PM-KISAN, redesigned around the citizen**
+**Tell us what you need. See what to do next.**
 
 [Live project](https://kisan-sahayak.ukexe06.workers.dev/) ·
 [Source code](https://github.com/ukexe/kisan)
@@ -56,19 +56,19 @@ explains.
 
 The primary fixture is `SYNTH-PMK-001` / `SYNTH-CASE-001` / `KS-42`.
 
-1. Open `/login` with the documented synthetic reviewer account.
-2. On `/app`, type `PM Kisan ka paisa nahi aaya` into **How can we help?**
-3. See Payment Centre open automatically with installment history and raw details.
-4. See two independent blockers: `PMK-F001` eKYC and `PMK-F003` bank DBT/NPCI
+1. On `/`, type `PM Kisan ka paisa nahi aaya` into **What happened?**
+2. See the transparent `You said → Kisan Sahayak understands → service ready` preview.
+3. Open the matched service and use the documented synthetic reviewer account.
+4. See Payment Centre open with the ₹2,000 status, payment journey, and details on demand.
+5. See two independent blockers: `PMK-F001` eKYC and `PMK-F003` bank DBT/NPCI
    mapper readiness.
-5. Use **I did this**, then run the separate mocked recheck.
-6. Repeat for the bank task; self-report and external-state simulation remain separate.
-7. Advance FTO → sanction → PFMS → bank response → synthetic credit one persisted
-   stage at a time, or use the compatibility completion control.
-8. Open Registration, Correction, Grievance, Beneficiary Discovery and Manage Benefits
+6. Use **Mark this step done**, then run the separate mocked recheck.
+7. Repeat for the bank task; self-report and external-state simulation remain separate.
+8. Use **Show the synthetic payment outcome** only after the visible prerequisites clear.
+9. Open Registration, Correction, Grievance, Beneficiary Discovery and Manage Benefits
    to show working requests, receipts and status timelines.
-9. Open SMS access for the equivalent feature-phone journey.
-10. Use reviewer mode and `KS-93` for the gated draft-only packet fallback.
+10. Open SMS access for the equivalent feature-phone journey.
+11. Use `/internal/reviewer` and `KS-93` for the gated draft-only packet fallback.
 
 No database editing, terminal command, real credential or government website is
 needed during the demo.
@@ -231,19 +231,21 @@ Also included:
 
 - `DevelopmentSimulatorProvider`;
 - selected `SinchSmsProvider` live adapter;
+- `HttpsmsSmsProvider` for the private two-person hackathon route;
 - normalized inbound message contract;
 - idempotent provider message IDs;
 - monotonic delivery callbacks;
-- HMAC/timestamp/nonce webhook verification;
-- one-phone allowlisting and keyed hashing;
+- provider-specific HMAC or HS256 JWT webhook verification;
+- a maximum two-phone allowlist and keyed hashing;
 - redacted live browser feed;
 - an isolated Exotel compatibility scaffold that is not enabled.
 
-No real provider is enabled in the deployment. The researched same-thread target
-is a Sinch India Extended Short Code; the documented Sinch India long number is
-inbound-only. Production messaging requires DLT/provider approval, consent,
-allowlisting and operational review. See
-[SMS_LIVE_INTEGRATION.md](SMS_LIVE_INTEGRATION.md).
+No real provider is enabled by the default deployment. The explicit
+`wrangler.httpsms-demo.jsonc` configuration can activate one team-owned Android
+gateway for the builder and judge; see
+[HTTPSMS_HACKATHON_DEMO.md](HTTPSMS_HACKATHON_DEMO.md). The production
+same-thread target remains a DLT-approved provider route such as a Sinch India
+Extended Short Code. The private Android/SIM route is not production messaging.
 
 ## Tests and validation
 

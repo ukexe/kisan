@@ -1,11 +1,23 @@
-import { Check, CheckCheck, Copy, MessageSquareText, Radio, Smartphone } from "lucide-react";
+import {
+  Check,
+  CheckCheck,
+  Copy,
+  MessageSquareText,
+  Radio,
+  RefreshCw,
+  Smartphone,
+} from "lucide-react";
 import { useState } from "react";
-import { useLiveSmsFeed } from "../hooks/useLiveSmsFeed";
+import { Link } from "react-router-dom";
+import { isLiveSmsTransport, liveSmsProviderLabel, useLiveSmsFeed } from "../hooks/useLiveSmsFeed";
 import { ActionButton, LabelChip } from "./Shared";
 
 export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
-  const { feed, unavailable } = useLiveSmsFeed();
+  const { feed, loading, refresh, stale, unavailable } = useLiveSmsFeed();
   const [copied, setCopied] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const live = isLiveSmsTransport(feed);
+  const providerLabel = liveSmsProviderLabel(feed.provider);
 
   const copyNumber = async () => {
     if (!feed.publicNumber) {
@@ -14,6 +26,15 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
     await navigator.clipboard.writeText(feed.publicNumber);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
+  };
+
+  const refreshStatus = async () => {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   return (
@@ -25,22 +46,63 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
         <div>
           <span className="eyebrow">Phone ↔ web</span>
           <h3 id="live-sms-title">
-            {feed.configured ? "Live SMS conversation" : "Live SMS-ready architecture"}
+            {loading
+              ? "Checking the SMS channel"
+              : live
+                ? "Live SMS conversation"
+                : "Simulator-first SMS access"}
           </h3>
         </div>
         <LabelChip
-          tone={feed.configured ? "success" : "synthetic"}
-          icon={feed.configured ? <Radio size={13} /> : <Smartphone size={13} />}
+          tone={live ? (unavailable ? "warning" : "success") : "synthetic"}
+          icon={live ? <Radio size={13} /> : <Smartphone size={13} />}
         >
-          {feed.configured ? "LIVE SMS" : "SYNTHETIC DEMO"}
+          {loading
+            ? "SIMULATOR DEFAULT · CHECKING"
+            : live
+              ? `${providerLabel} · ${unavailable ? "FEED STALE" : "LIVE"}`
+              : "SIMULATOR · DEFAULT"}
         </LabelChip>
       </header>
 
-      {feed.configured ? (
+      {loading ? (
+        <div className="live-not-configured" role="status" aria-live="polite">
+          <Smartphone size={27} aria-hidden="true" />
+          <div>
+            <strong>Checking whether allowlisted live SMS transport is available.</strong>
+            <p>
+              The built-in simulator remains the default while this one shared feed performs its
+              initial status check.
+            </p>
+          </div>
+        </div>
+      ) : live ? (
         <>
+          {unavailable && (
+            <div className="live-service-route" role="status" aria-live="polite">
+              <RefreshCw size={18} aria-hidden="true" />
+              <div>
+                <small>LIVE FEED TEMPORARILY UNAVAILABLE</small>
+                <strong>
+                  {stale
+                    ? "Showing the last successfully received redacted feed."
+                    : "Live status could not be refreshed."}
+                </strong>
+                <span>No messages were cleared or replaced with simulated carrier events.</span>
+                <ActionButton
+                  variant="secondary"
+                  onClick={() => void refreshStatus()}
+                  disabled={refreshing}
+                >
+                  <RefreshCw size={15} aria-hidden="true" />
+                  {refreshing ? "Refreshing…" : "Refresh status"}
+                </ActionButton>
+              </div>
+            </div>
+          )}
           <div className="live-number">
             <div>
-              <small>Send a normal SMS to</small>
+              <small>Send a normal SMS through {providerLabel} to</small>
               <strong>{feed.publicNumber ?? "Number pending"}</strong>
             </div>
             {feed.publicNumber && (
@@ -76,7 +138,7 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
               ) : (
                 <div className="live-waiting">
                   <MessageSquareText size={23} />
-                  <p>Waiting for the allowlisted demo phone.</p>
+                  <p>Waiting for one of the two allowlisted demo phones.</p>
                 </div>
               )}
             </div>
@@ -118,7 +180,9 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
               <div>
                 <small>RELEVANT SERVICE CONTEXT</small>
                 <strong>{feed.serviceRoute.label}</strong>
-                <span>{feed.serviceRoute.path}</span>
+                <Link className="button button--secondary" to={feed.serviceRoute.path}>
+                  Open recovery plan
+                </Link>
               </div>
             </div>
           )}
@@ -140,20 +204,36 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
             </div>
           )}
           <p className="live-disclosure">
-            Real SMS transport · synthetic beneficiary, bank, government and payment data.
+            Allowlisted {providerLabel} transport for the private hackathon demo · synthetic
+            beneficiary, bank, government and payment data.
           </p>
         </>
       ) : (
         <div className="live-not-configured">
           <Smartphone size={27} />
           <div>
-            <strong>No live Indian number is provisioned on this deployment.</strong>
+            <strong>Live SMS is off; the built-in simulator remains the default.</strong>
             <p>
-              The signed Sinch webhook, provider port, allowlist, deduplication and live browser
-              feed are implemented. The product remains in the honest simulator until an India
-              extended short code, DLT approval and real-phone tests are complete.
+              The signed provider webhook, two-phone allowlist, deduplication and live browser feed
+              are implemented. The product remains in the simulator until a private hackathon
+              gateway is configured and passes real-phone tests.
             </p>
-            {unavailable && <small>The live-status endpoint is temporarily unavailable.</small>}
+            {unavailable && (
+              <>
+                <small role="status" aria-live="polite">
+                  The live-status endpoint is temporarily unavailable. No live delivery is being
+                  claimed.
+                </small>
+                <ActionButton
+                  variant="secondary"
+                  onClick={() => void refreshStatus()}
+                  disabled={refreshing}
+                >
+                  <RefreshCw size={15} aria-hidden="true" />
+                  {refreshing ? "Refreshing…" : "Refresh status"}
+                </ActionButton>
+              </>
+            )}
           </div>
         </div>
       )}

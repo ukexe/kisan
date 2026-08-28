@@ -2,14 +2,13 @@ import {
   ArrowRight,
   BookOpen,
   Download,
-  ExternalLink,
   FileText,
   HelpCircle,
   Landmark,
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ExplainThis,
@@ -18,11 +17,13 @@ import {
   ServicePageLayout,
   ServicePanel,
 } from "../components/PortalShared";
-import { LabelChip } from "../components/Shared";
+import { ActionButton, ExternalResourceLink, LabelChip } from "../components/Shared";
 import { useCitizen } from "../context/CitizenContext";
+import { useLanguage } from "../context/LanguageContext";
 
 export function HelpPage() {
-  const { knowledge } = useCitizen();
+  const { knowledge, resourceStatus, error, refreshCitizen } = useCitizen();
+  const { t } = useLanguage();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("ALL");
   const categories = ["ALL", ...new Set(knowledge.map((article) => article.category))];
@@ -39,11 +40,31 @@ export function HelpPage() {
     );
   });
 
+  if (resourceStatus === "loading" && knowledge.length === 0) {
+    return (
+      <CatalogState
+        title="Preparing help and guidance"
+        description="Loading source-dated answers…"
+      />
+    );
+  }
+  if (resourceStatus === "error" && knowledge.length === 0) {
+    return (
+      <CatalogState
+        title="We could not load help"
+        description={error || "The help library is unavailable."}
+        action={
+          <ActionButton onClick={() => void refreshCitizen()}>Try loading help again</ActionButton>
+        }
+      />
+    );
+  }
+
   return (
     <div className="help-page">
       <ServicePageHeader
         eyebrow="Help and guidance"
-        title="Understand PM-KISAN in plain language"
+        title={t("help.title")}
         description="Search source-dated answers, explain difficult terms, find related actions, or discover a synthetic point of contact."
         status="CURATED KNOWLEDGE"
         statusTone="success"
@@ -119,9 +140,9 @@ export function HelpPage() {
                 <div>
                   <p>{article.summary}</p>
                   <footer>
-                    <a href={article.sourceUrl} target="_blank" rel="noreferrer">
+                    <ExternalResourceLink href={article.sourceUrl}>
                       <BookOpen size={15} aria-hidden="true" /> View public source
-                    </a>
+                    </ExternalResourceLink>
                     {article.relatedServiceId && (
                       <Link to={servicePath(article.relatedServiceId)}>
                         Open related service <ArrowRight size={15} aria-hidden="true" />
@@ -174,7 +195,7 @@ export function HelpPage() {
 }
 
 export function ContactsPage() {
-  const { contacts } = useCitizen();
+  const { contacts, resourceStatus, error, refreshCitizen } = useCitizen();
   const [state, setState] = useState("ALL");
   const [service, setService] = useState("ALL");
   const states = ["ALL", ...new Set(contacts.map((contact) => contact.state))];
@@ -183,6 +204,25 @@ export function ContactsPage() {
       (state === "ALL" || contact.state === state) &&
       (service === "ALL" || contact.serviceIds.includes(service as never)),
   );
+
+  if (resourceStatus === "loading" && contacts.length === 0) {
+    return (
+      <CatalogState title="Preparing help roles" description="Loading the synthetic directory…" />
+    );
+  }
+  if (resourceStatus === "error" && contacts.length === 0) {
+    return (
+      <CatalogState
+        title="We could not load help roles"
+        description={error || "The synthetic contact directory is unavailable."}
+        action={
+          <ActionButton onClick={() => void refreshCitizen()}>
+            Try loading help roles again
+          </ActionButton>
+        }
+      />
+    );
+  }
 
   return (
     <div className="contacts-page">
@@ -254,6 +294,13 @@ export function ContactsPage() {
               </article>
             ))}
           </div>
+          {filtered.length === 0 && (
+            <div className="service-no-results" role="status">
+              <HelpCircle size={23} aria-hidden="true" />
+              <h2>No matching help role</h2>
+              <p>Choose all services or another fictional State to see available roles.</p>
+            </div>
+          )}
         </ServicePanel>
       </ServicePageLayout>
     </div>
@@ -261,12 +308,30 @@ export function ContactsPage() {
 }
 
 export function ResourcesPage() {
-  const { resources } = useCitizen();
+  const { resources, resourceStatus, error, refreshCitizen } = useCitizen();
   const [category, setCategory] = useState("ALL");
   const categories = ["ALL", ...new Set(resources.map((resource) => resource.category))];
   const filtered = resources.filter(
     (resource) => category === "ALL" || resource.category === category,
   );
+  if (resourceStatus === "loading" && resources.length === 0) {
+    return (
+      <CatalogState title="Preparing resources" description="Loading source details and links…" />
+    );
+  }
+  if (resourceStatus === "error" && resources.length === 0) {
+    return (
+      <CatalogState
+        title="We could not load resources"
+        description={error || "The resource library is unavailable."}
+        action={
+          <ActionButton onClick={() => void refreshCitizen()}>
+            Try loading resources again
+          </ActionButton>
+        }
+      />
+    );
+  }
   return (
     <div className="resources-page">
       <ServicePageHeader
@@ -317,9 +382,9 @@ export function ResourcesPage() {
             <p>{resource.description}</p>
             <small>Source date: {resource.sourceDate}</small>
             {resource.status !== "BROKEN_SOURCE" ? (
-              <a href={resource.sourceUrl} target="_blank" rel="noreferrer">
-                <ExternalLink size={15} aria-hidden="true" /> Open official source
-              </a>
+              <ExternalResourceLink href={resource.sourceUrl}>
+                Open official source
+              </ExternalResourceLink>
             ) : (
               <span className="resource-unavailable">
                 <ShieldCheck size={15} aria-hidden="true" /> Source unavailable during research
@@ -327,18 +392,34 @@ export function ResourcesPage() {
             )}
           </article>
         ))}
-        <Link className="resource-grid__scheme-card" to="/resources/pm-kmy">
-          <span>
-            <BookOpen size={21} />
-          </span>
-          <LabelChip tone="neutral">OTHER SCHEME</LabelChip>
-          <h2>Understand PM-KMY</h2>
-          <p>A compact sourced overview of the separate voluntary pension scheme.</p>
-          <strong>
-            Open overview <ArrowRight size={15} />
-          </strong>
-        </Link>
+        {category === "ALL" && (
+          <Link className="resource-grid__scheme-card" to="/resources/pm-kmy">
+            <span>
+              <BookOpen size={21} />
+            </span>
+            <LabelChip tone="neutral">OTHER SCHEME</LabelChip>
+            <h2>Understand PM-KMY</h2>
+            <p>A compact sourced overview of the separate voluntary pension scheme.</p>
+            <strong>
+              Open overview <ArrowRight size={15} />
+            </strong>
+          </Link>
+        )}
       </div>
+      {filtered.length === 0 && (
+        <div className="service-no-results" role="status">
+          <FileText size={24} aria-hidden="true" />
+          <h2>No resources in this category</h2>
+          <p>Choose “All resources” to see every source-dated document and link.</p>
+          <button
+            className="button button--secondary"
+            type="button"
+            onClick={() => setCategory("ALL")}
+          >
+            Show all resources
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -414,27 +495,17 @@ export function PmKmyPage() {
         </ServicePanel>
         <ServicePanel title="Official-source documents" eyebrow="Public links">
           <div className="pmkmy-source-links">
-            <a
-              href="https://pmkisan.gov.in/Documents/PM-KMY%20-%20Operational%20Guidelines.pdf"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Download size={16} /> Operational Guidelines
-            </a>
-            <a
-              href="https://pmkisan.gov.in/Documents/PM-KMY%20-%20Salient%20Features.pdf"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Download size={16} /> Salient Features
-            </a>
-            <a
-              href="https://pmkisan.gov.in/Documents/PM-KMY%20-%20FAQs.pdf"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Download size={16} /> FAQ
-            </a>
+            <ExternalResourceLink href="https://pmkisan.gov.in/Documents/PM-KMY%20-%20Operational%20Guidelines.pdf">
+              <Download size={16} /> Operational Guidelines{" "}
+              <small>PDF · English · size not confirmed</small>
+            </ExternalResourceLink>
+            <ExternalResourceLink href="https://pmkisan.gov.in/Documents/PM-KMY%20-%20Salient%20Features.pdf">
+              <Download size={16} /> Salient Features{" "}
+              <small>PDF · English · size not confirmed</small>
+            </ExternalResourceLink>
+            <ExternalResourceLink href="https://pmkisan.gov.in/Documents/PM-KMY%20-%20FAQs.pdf">
+              <Download size={16} /> FAQ <small>PDF · English · size not confirmed</small>
+            </ExternalResourceLink>
           </div>
           <p className="source-warning">
             The linked PM-KMY service destination returned 503 during research, so this prototype
@@ -442,6 +513,24 @@ export function PmKmyPage() {
           </p>
         </ServicePanel>
       </ServicePageLayout>
+    </div>
+  );
+}
+
+function CatalogState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="citizen-loading" role={action ? "alert" : "status"}>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      {action}
     </div>
   );
 }

@@ -9,6 +9,16 @@ export const DISCLOSURE_VERSION = "ks-disclosure-2026-08-18";
 export const FIXTURE_VERSION = "2026-08-18.v1";
 export const RULE_VERSION = "ks-rules-2026-08-18.v1";
 
+export const SMS_PROVIDER_IDS = [
+  "simulator",
+  "development",
+  "sinch",
+  "exotel",
+  "httpsms",
+  "production-placeholder",
+] as const;
+export type SmsProviderId = (typeof SMS_PROVIDER_IDS)[number];
+
 export const DATA_LABELS = [
   "SYNTHETIC",
   "MOCKED",
@@ -515,7 +525,7 @@ export interface QueryPacket {
 export interface SmsMessage {
   smsMessageId: string;
   smsSessionId: string;
-  provider: "simulator" | "development" | "sinch" | "exotel" | "production-placeholder";
+  provider: SmsProviderId;
   providerMessageId: string;
   direction: "INBOUND" | "OUTBOUND";
   body: string;

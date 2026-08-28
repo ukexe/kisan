@@ -18,10 +18,11 @@ import {
   ServicePageLayout,
   ServicePanel,
 } from "../components/PortalShared";
-import { ActionButton, LabelChip } from "../components/Shared";
+import { ActionButton, LabelChip, NoticeCard } from "../components/Shared";
 import { type SyntheticFlowField, SyntheticServiceFlow } from "../components/SyntheticServiceFlow";
 import { useCitizen } from "../context/CitizenContext";
 import type { ServiceRequestType } from "../lib/citizenApi";
+import { formatDisplayDate } from "../lib/format";
 import type { PortalServiceId } from "../lib/portalCatalog";
 
 export function ManageBenefitsPage() {
@@ -67,7 +68,7 @@ export function ManageBenefitsPage() {
         eyebrow="More services"
         title="Manage benefits"
         description="Compact, functional synthetic versions of refund, surrender, revocation, and the narrow land-location correction."
-        status="P2 · FUNCTIONAL"
+        status="GUIDED SYNTHETIC SERVICES"
         statusTone="success"
         backTo="/services"
       />
@@ -99,7 +100,11 @@ export function ManageBenefitsPage() {
                     <strong>{request.type.replaceAll("_", " ")}</strong>
                     <small>{request.receiptReference}</small>
                   </div>
-                  <LabelChip tone="warning">{request.status.replaceAll("_", " ")}</LabelChip>
+                  <LabelChip
+                    tone={request.status === "COMPLETED_SYNTHETIC" ? "success" : "warning"}
+                  >
+                    {manageStatusLabel(request.status)}
+                  </LabelChip>
                 </article>
               ))}
             </div>
@@ -345,7 +350,22 @@ const manageConfig: Record<ManageAction, ManageFlowConfig> = {
 
 export function ManageBenefitFlowPage() {
   const { action } = useParams<{ action: ManageAction }>();
-  const config = manageConfig[action ?? "refund"] ?? manageConfig.refund;
+  if (!action || !(action in manageConfig)) {
+    return (
+      <div className="manage-benefit-flow-page">
+        <ServicePageHeader
+          eyebrow="Service not found"
+          title="That manage-benefit service is not available"
+          description="Choose refund, surrender, revocation, or land-location correction from the service centre."
+          status="NO CHANGE MADE"
+          statusTone="neutral"
+          backTo="/manage"
+          backLabel="Manage benefits"
+        />
+      </div>
+    );
+  }
+  const config = manageConfig[action];
   return (
     <div className="manage-benefit-flow-page">
       <ServicePageHeader
@@ -360,15 +380,23 @@ export function ManageBenefitFlowPage() {
       <ServicePageLayout
         aside={
           <>
-            <aside className="source-context-card">
+            <section className="source-context-card" aria-label="Public source context">
               <Building2 size={20} aria-hidden="true" />
               <strong>Public-source context</strong>
               <p>{config.sourceNote}</p>
-            </aside>
+            </section>
             <PrototypeBoundaryCard />
           </>
         }
       >
+        {config.destructive && (
+          <NoticeCard title="Review the consequence before you start" tone="warning">
+            <p>
+              This is a reversible synthetic demonstration. A real surrender or refund could affect
+              future benefits, but this page cannot contact PM-KISAN or move money.
+            </p>
+          </NoticeCard>
+        )}
         <ServicePanel title={config.title} eyebrow="Functional compact service">
           <SyntheticServiceFlow
             serviceId={config.serviceId}
@@ -376,6 +404,8 @@ export function ManageBenefitFlowPage() {
             fields={config.fields}
             confirmationDescription={config.confirmation}
             destructive={config.destructive}
+            verificationTitle="Check this synthetic request"
+            submitLabel="Save this request in the demo"
           />
         </ServicePanel>
       </ServicePageLayout>
@@ -395,6 +425,7 @@ export function RevocationStatusPage() {
         : request
           ? 1
           : 0;
+  const completed = request?.status === "COMPLETED_SYNTHETIC";
   return (
     <div className="revocation-status-page">
       <ServicePageHeader
@@ -402,7 +433,7 @@ export function RevocationStatusPage() {
         title="Track the request in one place"
         description="See synthetic district and State review stages without entering another identifier."
         status={request ? request.status.replaceAll("_", " ") : "NO REQUEST"}
-        statusTone={request ? "warning" : "neutral"}
+        statusTone={completed ? "success" : request ? "warning" : "neutral"}
         backTo="/manage"
         backLabel="Manage benefits"
       />
@@ -415,7 +446,16 @@ export function RevocationStatusPage() {
                   { label: "Reference", value: request.receiptReference },
                   { label: "Status", value: request.status.replaceAll("_", " ") },
                   { label: "Official filing", value: "NOT FILED IN PROTOTYPE" },
-                  { label: "Updated", value: formatDate(request.updatedAt) },
+                  {
+                    label: "Updated",
+                    value: formatDisplayDate(request.updatedAt, {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    }),
+                  },
                 ]}
               />
             </ServicePanel>
@@ -480,12 +520,10 @@ export function RevocationStatusPage() {
   );
 }
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(value));
+function manageStatusLabel(status: string): string {
+  if (status === "COMPLETED_SYNTHETIC") return "Completed in demo";
+  if (status === "ACTION_NEEDED") return "Needs your attention";
+  if (status === "UNDER_SYNTHETIC_REVIEW") return "Under demo review";
+  if (status === "SUBMITTED_TO_DEMO") return "Saved to demo";
+  return status.replaceAll("_", " ").toLowerCase();
 }

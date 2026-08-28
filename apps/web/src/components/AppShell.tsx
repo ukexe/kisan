@@ -5,9 +5,7 @@ import {
   Home,
   LogOut,
   Menu,
-  MessageSquareText,
   PanelsTopLeft,
-  RotateCcw,
   Route,
   ShieldCheck,
   Smartphone,
@@ -16,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
 import { LanguageToggle, useLanguage } from "../context/LanguageContext";
 import { LiveSmsRouteBridge } from "./LiveSmsRouteBridge";
@@ -28,9 +26,8 @@ export function AppShell() {
   const [isMobile, setIsMobile] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
-  const { activeCase, logout, resetDemo } = useDemo();
+  const { activeCase, logout } = useDemo();
   const { language, t } = useLanguage();
-  const navigate = useNavigate();
   const location = useLocation();
   const primaryLinks = [
     { to: "/app", label: t("nav.home"), icon: Home, end: true },
@@ -42,7 +39,6 @@ export function AppShell() {
   const secondaryLinks = [
     ...(activeCase ? [{ to: "/recovery", label: "Recovery plan", icon: Route }] : []),
     { to: "/manage", label: t("nav.manage"), icon: HandCoins },
-    { to: "/conversation", label: "Conversation", icon: MessageSquareText },
     { to: "/sms", label: t("nav.sms"), icon: Smartphone },
     { to: "/about-safety", label: t("nav.safety"), icon: ShieldCheck },
   ];
@@ -106,11 +102,12 @@ export function AppShell() {
         ref={sidebarRef}
         id="app-sidebar"
         className={`app-sidebar ${open ? "is-open" : ""}`}
+        aria-label="Application navigation and account actions"
         aria-hidden={isMobile && !open}
         inert={isMobile && !open ? true : undefined}
       >
         <header>
-          <Brand inverse />
+          <Brand inverse to="/app" tagline="Your synthetic PM-KISAN guide" />
           <LabelChip tone="synthetic">CITIZEN DEMO</LabelChip>
         </header>
         <nav aria-label="Primary application navigation">
@@ -149,24 +146,9 @@ export function AppShell() {
             <i /> Synthetic case only
           </span>
         </div>
-        <button
-          className="app-sidebar__back"
-          type="button"
-          onClick={() =>
-            void resetDemo().then(() => {
-              closeNavigation();
-              navigate("/app");
-            })
-          }
-        >
-          <RotateCcw size={15} /> Fresh demo run
-        </button>
         <button className="app-sidebar__back" type="button" onClick={logout}>
           <LogOut size={15} /> Sign out
         </button>
-        <Link className="app-sidebar__back" to="/reviewer" onClick={closeNavigation}>
-          <RotateCcw size={15} /> Reviewer tools
-        </Link>
         <Link className="app-sidebar__back" to="/" onClick={closeNavigation}>
           <ArrowLeft size={15} /> Project website
         </Link>
@@ -198,11 +180,25 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
+      <nav className="mobile-bottom-nav" aria-label="Primary mobile navigation">
+        {primaryLinks.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink key={item.to} to={item.to} end={"end" in item ? item.end : false}>
+              <Icon size={19} aria-hidden="true" />
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
     </div>
   );
 }
 
 function topbarLabel(pathname: string): string {
+  if (pathname.startsWith("/internal/")) {
+    return "Internal prototype tools";
+  }
   if (pathname.startsWith("/payments") || pathname === "/recovery") {
     return "Payment Centre";
   }

@@ -8,6 +8,7 @@ The production Worker ships with:
 
 - `MockSmsProvider` enabled;
 - a `SinchSmsProvider` live adapter;
+- an `HttpsmsSmsProvider` for the private builder/judge route;
 - authenticated inbound and delivery webhooks;
 - timestamp/nonce replay checks;
 - provider-message idempotency;
@@ -16,13 +17,15 @@ The production Worker ships with:
 - bounded outbound templates;
 - a redacted polling feed for the browser mirror.
 
-Live transport is **disabled** because no India number/short code, DLT registration, provider account, or credentials were available to this build.
+Live transport is **disabled in the default configuration**. The explicit
+`wrangler.httpsms-demo.jsonc` configuration may be used for the private
+two-person judging route after completing `HTTPSMS_HACKATHON_DEMO.md`.
 
 The UI therefore says `SYNTHETIC DEMO`. It must say `LIVE SMS` only after the real-phone gate passes.
 
 ## Provider decision
 
-Primary target:
+Production target:
 
 > Sinch India Extended Short Code with both Mobile Originated and Mobile Terminated SMS.
 
@@ -31,6 +34,9 @@ Sinch's documented India long number is inbound-only and is not the selected sam
 Infobip is the strongest researched alternative, but its India long code is also inbound-only; a dedicated short code is required for a symmetric thread.
 
 Exotel, Plivo, MSG91, and a normal Twilio long number are not selected. See `SMS_PROVIDER_RECOMMENDATION.md`.
+
+The private httpSMS/Android gateway is not a replacement for this production
+decision. It exists only for the builder and judge using synthetic content.
 
 ## Runtime flow
 
@@ -76,6 +82,7 @@ Non-secret:
 ```env
 SMS_PROVIDER=mock
 SMS_LIVE_ENABLED=false
+SMS_LIVE_AI_ENABLED=false
 SMS_PUBLIC_NUMBER=
 SMS_FROM_NUMBER=
 SMS_API_BASE_URL=
@@ -88,6 +95,7 @@ SMS_ACCOUNT_ID
 SMS_API_SECRET
 SMS_WEBHOOK_SECRET
 SMS_DEMO_PHONE_E164
+SMS_DEMO_PHONE_ALLOWLIST
 SMS_PHONE_HASH_SECRET
 ```
 

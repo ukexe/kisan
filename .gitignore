@@ -5,6 +5,7 @@ playwright-report/
 test-results/
 .wrangler/
 .dev.vars
+.dev.vars.*
 .env
 .env.*
 !.env.example

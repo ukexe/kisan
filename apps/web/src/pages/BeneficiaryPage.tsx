@@ -14,14 +14,17 @@ import {
   ServicePageLayout,
   ServicePanel,
 } from "../components/PortalShared";
-import { LabelChip } from "../components/Shared";
+import { ActionButton, LabelChip } from "../components/Shared";
 import { useCitizen } from "../context/CitizenContext";
+import { useLanguage } from "../context/LanguageContext";
 import type { GeographyNode } from "../lib/citizenApi";
+import { formatDisplayNumber } from "../lib/format";
 
 const SyntheticGeographyMap = lazy(() => import("../components/SyntheticGeographyMap"));
 
 export function BeneficiaryPage() {
-  const { geography } = useCitizen();
+  const { geography, resourceStatus, error, refreshCitizen } = useCitizen();
+  const { t } = useLanguage();
   const [selectedId, setSelectedId] = useState<string>();
   const [view, setView] = useState<"MAP" | "LIST">("LIST");
   const [query, setQuery] = useState("");
@@ -61,12 +64,33 @@ export function BeneficiaryPage() {
     setQuery("");
   };
 
+  if (resourceStatus === "loading" && geography.length === 0) {
+    return (
+      <div className="citizen-loading" role="status">
+        <h1>Preparing the fictional location hierarchy</h1>
+        <p>Loading the lightweight list and schematic map…</p>
+      </div>
+    );
+  }
+
+  if (resourceStatus === "error" && geography.length === 0) {
+    return (
+      <div className="citizen-loading" role="alert">
+        <h1>We could not load beneficiary discovery</h1>
+        <p>{error || "The fictional location data is unavailable."}</p>
+        <ActionButton onClick={() => void refreshCitizen()}>
+          Try loading locations again
+        </ActionButton>
+      </div>
+    );
+  }
+
   return (
     <div className="beneficiary-page">
       <ServicePageHeader
         eyebrow="Beneficiary discovery"
-        title="Find a village list without learning the hierarchy"
-        description="Search, drill down, compare aggregate coverage, and switch between a low-bandwidth list and an original schematic map."
+        title={t("beneficiary.title")}
+        description={t("beneficiary.description")}
         status="FICTIONAL GEOGRAPHY"
         statusTone="synthetic"
         backTo="/services"
@@ -83,7 +107,7 @@ export function BeneficiaryPage() {
                   <ShieldCheck size={16} /> Counts below 20 are suppressed
                 </li>
                 <li>
-                  <ShieldCheck size={16} /> Synthetic aliases only at village level
+                  <ShieldCheck size={16} /> Aggregate summaries only—no person rows
                 </li>
                 <li>
                   <ShieldCheck size={16} /> Complete map/list equivalence
@@ -102,10 +126,14 @@ export function BeneficiaryPage() {
             <button type="button" onClick={() => setSelectedId(undefined)}>
               India demo
             </button>
-            {path.map((node) => (
+            {path.map((node, index) => (
               <span key={node.geographyId}>
                 <ArrowRight size={13} aria-hidden="true" />
-                <button type="button" onClick={() => selectNode(node)}>
+                <button
+                  type="button"
+                  onClick={() => selectNode(node)}
+                  aria-current={index === path.length - 1 ? "location" : undefined}
+                >
                   {node.name}
                 </button>
               </span>
@@ -195,6 +223,17 @@ export function BeneficiaryPage() {
                 selectedId={selectedId}
                 onSelect={selectNode}
               />
+              <section className="map-list-alternative" aria-label="Map choices as a list">
+                <strong>Choose from the same places in a list</strong>
+                <div>
+                  {filteredChildren.map((node) => (
+                    <button type="button" key={node.geographyId} onClick={() => selectNode(node)}>
+                      <span>{node.name}</span>
+                      <small>{safeCount(node.beneficiaryCount)} synthetic beneficiaries</small>
+                    </button>
+                  ))}
+                </div>
+              </section>
             </Suspense>
           </ServicePanel>
         ) : (
@@ -218,11 +257,25 @@ export function BeneficiaryPage() {
                 </button>
               ))}
             </div>
+            {filteredChildren.length === 0 && (
+              <div className="service-no-results" role="status">
+                <Search size={22} aria-hidden="true" />
+                <h2>No place matches this search</h2>
+                <p>Clear the search or go up one level to choose another fictional area.</p>
+                <button
+                  className="button button--secondary"
+                  type="button"
+                  onClick={() => setQuery("")}
+                >
+                  Clear location search
+                </button>
+              </div>
+            )}
           </ServicePanel>
         )}
 
         {selected?.level === "VILLAGE" && (
-          <ServicePanel title="Village beneficiary list" eyebrow="Synthetic aliases only">
+          <ServicePanel title="Village coverage summary" eyebrow="Fictional aggregate data">
             {selected.beneficiaryCount < 20 ? (
               <div className="privacy-suppression">
                 <ShieldCheck size={22} aria-hidden="true" />
@@ -235,36 +288,22 @@ export function BeneficiaryPage() {
                 </div>
               </div>
             ) : (
-              <div className="synthetic-beneficiary-table">
-                <table>
-                  <caption>
-                    Demonstration aliases; these are not people and do not resemble official IDs.
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Alias</th>
-                      <th scope="col">Current cycle</th>
-                      <th scope="col">Data label</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(
-                      selected.aliases ?? [
-                        "SYNTH-BENEFICIARY-A",
-                        "SYNTH-BENEFICIARY-B",
-                        "SYNTH-BENEFICIARY-C",
-                      ]
-                    ).map((alias, index) => (
-                      <tr key={alias}>
-                        <td>{alias}</td>
-                        <td>{index === 2 ? "Pending synthetic review" : "Included in demo"}</td>
-                        <td>
-                          <LabelChip tone="synthetic">SYNTHETIC</LabelChip>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="village-aggregate-list">
+                <article>
+                  <span>All synthetic records</span>
+                  <strong>{safeCount(selected.beneficiaryCount)}</strong>
+                  <small>Fictional count only</small>
+                </article>
+                <article>
+                  <span>Included this cycle</span>
+                  <strong>{safeCount(selected.paidCurrentCount)}</strong>
+                  <small>No names or identifiers</small>
+                </article>
+                <article>
+                  <span>Waiting for review</span>
+                  <strong>{safeCount(selected.pendingCount)}</strong>
+                  <small>Synthetic status</small>
+                </article>
               </div>
             )}
           </ServicePanel>
@@ -275,5 +314,5 @@ export function BeneficiaryPage() {
 }
 
 function safeCount(value: number): string {
-  return value < 20 ? "Suppressed" : value.toLocaleString("en-IN");
+  return value < 20 ? "Suppressed" : formatDisplayNumber(value);
 }

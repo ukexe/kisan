@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
-import { ErrorToast, LoadingOverlay } from "./components/Shared";
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { Brand, ErrorToast, LoadingOverlay } from "./components/Shared";
 import { useDemo } from "./context/DemoContext";
 import { PublicServiceHub } from "./pages/PublicServiceHub";
 
@@ -124,8 +124,9 @@ export default function App() {
                 <Route path="/manage/:action" element={<ManageBenefitFlowPage />} />
                 <Route path="/sms" element={<SmsAccessPage />} />
                 <Route path="/conversation" element={<AppHome />} />
-                <Route path="/demo" element={<ReviewerPage />} />
-                <Route path="/reviewer" element={<ReviewerPage />} />
+                <Route path="/internal/reviewer" element={<ReviewerPage />} />
+                <Route path="/demo" element={<Navigate to="/internal/reviewer" replace />} />
+                <Route path="/reviewer" element={<Navigate to="/internal/reviewer" replace />} />
                 <Route path="/recovery" element={<CasePage />} />
                 <Route path="/case/:caseAlias" element={<CasePage />} />
                 <Route path="/case/:caseAlias/sms" element={<CasePage mode="sms" />} />
@@ -154,19 +155,29 @@ function RequireReviewer() {
 
 function NotFound() {
   return (
-    <main className="not-found">
-      <span className="eyebrow">Page not found</span>
-      <h1>That Kisan Sahayak page is not available.</h1>
-      <p>Return to the public project site or sign in to start a fresh synthetic demo.</p>
-      <div>
-        <a className="button button--primary" href="/">
-          Project website
-        </a>
-        <a className="button button--secondary" href="/login">
-          Reviewer access
-        </a>
-      </div>
-    </main>
+    <div className="not-found-page">
+      <a className="skip-link" href="#not-found-content">
+        Skip to main content
+      </a>
+      <header className="simple-header">
+        <div className="container">
+          <Brand compact />
+        </div>
+      </header>
+      <main id="not-found-content" className="not-found" tabIndex={-1}>
+        <span className="eyebrow">Page not found</span>
+        <h1>We could not find that service page.</h1>
+        <p>Choose a common task or return home and tell Kisan Sahayak what you need.</p>
+        <div>
+          <Link className="button button--primary" to="/">
+            Tell us what you need
+          </Link>
+          <Link className="button button--secondary" to="/login">
+            Open synthetic demo
+          </Link>
+        </div>
+      </main>
+    </div>
   );
 }
 
@@ -177,7 +188,12 @@ function ScrollToHash() {
       return;
     }
     const frame = window.requestAnimationFrame(() => {
-      document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
+      const target = document.getElementById(hash.slice(1));
+      target?.scrollIntoView({ block: "start" });
+      if (target) {
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+      }
     });
     return () => window.cancelAnimationFrame(frame);
   }, [hash]);
@@ -193,14 +209,23 @@ function RouteFocus() {
       return;
     }
     previousPath.current = pathname;
-    const timer = window.setTimeout(() => {
+    let frame = 0;
+    let attempts = 0;
+    const focusHeading = () => {
       const heading = document.querySelector<HTMLElement>("main h1");
       if (heading) {
         heading.tabIndex = -1;
-        heading.focus();
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: "start" });
+        return;
       }
-    }, 50);
-    return () => window.clearTimeout(timer);
+      attempts += 1;
+      if (attempts < 90) {
+        frame = window.requestAnimationFrame(focusHeading);
+      }
+    };
+    frame = window.requestAnimationFrame(focusHeading);
+    return () => window.cancelAnimationFrame(frame);
   }, [hash, pathname]);
   return null;
 }
@@ -222,14 +247,24 @@ function RouteMetadata() {
       "/resources": "Resources — Kisan Sahayak",
       "/manage": "Manage benefits — Kisan Sahayak",
       "/sms": "SMS access — Kisan Sahayak",
+      "/internal/reviewer": "Internal reviewer tools — Kisan Sahayak",
     };
+    const matchedTitle =
+      titles[pathname] ??
+      (pathname.startsWith("/profile/")
+        ? "Fix your details — Kisan Sahayak"
+        : pathname.startsWith("/manage/")
+          ? "Manage benefits — Kisan Sahayak"
+          : pathname.startsWith("/case/")
+            ? "Payment recovery — Kisan Sahayak"
+            : undefined);
     document.title =
       pathname === "/about-safety"
         ? "Safety and boundaries — Kisan Sahayak"
         : pathname === "/login"
           ? "Reviewer access — Kisan Sahayak"
-          : titles[pathname]
-            ? titles[pathname]
+          : matchedTitle
+            ? matchedTitle
             : publicRoute
               ? "Kisan Sahayak — PM-KISAN redesigned around the citizen"
               : "PM-KISAN service — Kisan Sahayak";

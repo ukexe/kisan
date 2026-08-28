@@ -1,4 +1,3 @@
-import type { CaseTask } from "@ks/domain";
 import {
   Check,
   CheckCheck,
@@ -16,19 +15,7 @@ import { Link } from "react-router-dom";
 import { ActionButton, LabelChip } from "../components/Shared";
 import { SmsSimulator } from "../components/SmsSimulator";
 import { useDemo } from "../context/DemoContext";
-
-const adapterByFailure: Partial<Record<CaseTask["failureId"], string>> = {
-  "PMK-F001": "mockEkyc",
-  "PMK-F002": "mockLandRecord",
-  "PMK-F003": "mockBankMapper",
-  "PMK-F004": "mockBankMapper",
-  "PMK-F005": "mockBankMapper",
-  "PMK-F006": "mockBankMapper",
-  "PMK-F007": "mockPmkisanStatus",
-  "PMK-F010": "mockPfmsPayment",
-  "PMK-F012": "mockGrievancePacket",
-  "PMK-F013": "mockPmkisanStatus",
-};
+import { adapterByFailure, recoveryActor } from "../lib/recoveryPresentation";
 
 export function AppHome() {
   const { activeCase, session, interpretation, markTaskDone, applyMockTask, loading } = useDemo();
@@ -58,7 +45,6 @@ export function AppHome() {
     }
     announcedMessage.current = interpretation.receivedAt;
     const frame = window.requestAnimationFrame(() => {
-      recoveryRef.current?.focus({ preventScroll: true });
       recoveryRef.current?.scrollIntoView({
         block: "start",
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
@@ -157,6 +143,7 @@ export function AppHome() {
                       (candidate) => candidate.failureId === output.failureId,
                     );
                     const adapterId = task ? adapterByFailure[task.failureId] : undefined;
+                    const actor = recoveryActor(output.actorId);
                     const selfReported = task?.status === "MARKED_DONE_BY_USER";
                     return (
                       <article
@@ -174,12 +161,15 @@ export function AppHome() {
                         <p>{output.whyItMatters}</p>
                         <dl>
                           <div>
-                            <dt>Who can help</dt>
-                            <dd>{output.actorLabel}</dd>
+                            <dt>Responsible</dt>
+                            <dd>
+                              <LabelChip tone="neutral">{actor.badge}</LabelChip>{" "}
+                              {output.actorLabel}
+                            </dd>
                           </div>
                           <div>
                             <dt>Where to go</dt>
-                            <dd>{whereToGo(output.actorId)}</dd>
+                            <dd>{actor.where}</dd>
                           </div>
                           <div>
                             <dt>What to ask</dt>
@@ -209,7 +199,7 @@ export function AppHome() {
                               onClick={() => void markDone(task.taskId)}
                               disabled={loading}
                             >
-                              <Check size={16} /> I did this
+                              <Check size={16} /> Mark this step done
                             </ActionButton>
                           )}
                           {task && selfReported && adapterId && (
@@ -361,20 +351,10 @@ function TraceStep({
   return (
     <li className={complete ? "is-complete" : active ? "is-active" : ""}>
       <span>{complete ? <Check size={14} /> : icon}</span>
-      {label}
+      <span>
+        {label}
+        <small>{complete ? "Completed" : active ? "In progress" : "Waiting"}</small>
+      </span>
     </li>
   );
-}
-
-function whereToGo(actorId: string): string {
-  if (actorId.includes("BANK") || actorId.includes("PFMS")) {
-    return "Your bank branch or its official customer-service channel.";
-  }
-  if (actorId.includes("CSC") || actorId.includes("EKYC")) {
-    return "A CSC or an official PM-KISAN eKYC channel outside this demo.";
-  }
-  if (actorId.includes("STATE") || actorId.includes("REVENUE")) {
-    return "The relevant State or local agriculture/revenue office; the exact route varies.";
-  }
-  return "The official support channel named for this action.";
 }

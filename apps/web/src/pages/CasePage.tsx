@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CaseWorkspace } from "../components/CaseWorkspace";
 import { SmsSimulator } from "../components/SmsSimulator";
@@ -7,21 +7,40 @@ import { useDemo } from "../context/DemoContext";
 export function CasePage({ mode = "plan" }: { mode?: "plan" | "sms" | "packet" }) {
   const { caseAlias: routeCaseAlias } = useParams();
   const { activeCase, selectCase } = useDemo();
+  const [loadFailed, setLoadFailed] = useState(false);
   const caseAlias = routeCaseAlias ?? activeCase?.caseAlias;
 
   useEffect(() => {
     if (caseAlias && activeCase?.caseAlias !== caseAlias) {
-      void selectCase(caseAlias).catch(() => undefined);
+      setLoadFailed(false);
+      void selectCase(caseAlias).catch(() => setLoadFailed(true));
     }
   }, [activeCase?.caseAlias, caseAlias, selectCase]);
 
   useEffect(() => {
     if (mode === "packet" && caseAlias && activeCase?.caseAlias === caseAlias) {
-      window.requestAnimationFrame(() =>
-        document.getElementById("packet-panel")?.scrollIntoView({ block: "start" }),
-      );
+      window.requestAnimationFrame(() => {
+        const panel = document.getElementById("packet-panel");
+        if (panel) {
+          panel.tabIndex = -1;
+          panel.focus({ preventScroll: true });
+          panel.scrollIntoView({ block: "start" });
+        }
+      });
     }
   }, [activeCase?.caseAlias, caseAlias, mode]);
+
+  if (loadFailed) {
+    return (
+      <section className="empty-state case-load-error">
+        <h1>We could not find that synthetic recovery case</h1>
+        <p>Return to Payment Centre and start with a new message.</p>
+        <Link className="button button--primary" to="/payments">
+          Open Payment Centre
+        </Link>
+      </section>
+    );
+  }
 
   if (mode === "sms") {
     return (
@@ -32,7 +51,10 @@ export function CasePage({ mode = "plan" }: { mode?: "plan" | "sms" | "packet" }
             <h1>Continue the synthetic recovery conversation</h1>
             <p>Use DONE, YES and CHECK as separate steps. No real SMS is sent.</p>
           </div>
-          <Link className="button button--secondary" to="/recovery">
+          <Link
+            className="button button--secondary"
+            to={caseAlias ? `/case/${caseAlias}` : "/recovery"}
+          >
             Open recovery plan
           </Link>
         </header>

@@ -1,6 +1,8 @@
 import {
   ArrowRight,
   Check,
+  CircleAlert,
+  Clock3,
   FilePenLine,
   Languages,
   MapPin,
@@ -16,28 +18,39 @@ import {
   ServicePageLayout,
   ServicePanel,
 } from "../components/PortalShared";
-import { LabelChip } from "../components/Shared";
+import { ActionButton, LabelChip } from "../components/Shared";
 import { type SyntheticFlowField, SyntheticServiceFlow } from "../components/SyntheticServiceFlow";
 import { useCitizen } from "../context/CitizenContext";
+import { useLanguage } from "../context/LanguageContext";
 import type { ServiceRequestType } from "../lib/citizenApi";
 import type { PortalServiceId } from "../lib/portalCatalog";
 
 export function ProfilePage() {
-  const { account, serviceRequests } = useCitizen();
+  const { account, serviceRequests, error, refreshCitizen } = useCitizen();
+  const { t } = useLanguage();
   if (!account) {
     return (
       <div className="citizen-loading" role="status">
-        Loading synthetic profile…
+        <h1>{error ? "We could not load your profile" : "Preparing your synthetic profile"}</h1>
+        <p>{error || "Loading profile details and request history…"}</p>
+        {error && (
+          <ActionButton onClick={() => void refreshCitizen()}>
+            Try loading profile again
+          </ActionButton>
+        )}
       </div>
     );
   }
+  const correctionRequests = serviceRequests.filter((request) =>
+    ["MOBILE_CORRECTION", "NAME_CORRECTION", "MISSING_INFORMATION"].includes(request.type),
+  );
 
   return (
     <div className="profile-page">
       <ServicePageHeader
         eyebrow="Correction Centre"
-        title="Your synthetic profile"
-        description="See what is on the demo record, understand why it matters, and fix one thing at a time."
+        title={t("profile.title")}
+        description={t("profile.description")}
         status="NO REAL IDENTITY"
         statusTone="synthetic"
         backTo="/app"
@@ -51,8 +64,8 @@ export function ProfilePage() {
             </span>
             <div>
               <small>SYNTHETIC BENEFICIARY</small>
-              <h2>{account.profile.displayName}</h2>
-              <p>{account.profile.farmerId}</p>
+              <h2>Demo farmer</h2>
+              <p>{account.profile.displayName}</p>
             </div>
             <LabelChip tone="success">DEMO ACCOUNT ACTIVE</LabelChip>
           </div>
@@ -116,12 +129,26 @@ export function ProfilePage() {
         </ServicePanel>
 
         <ServicePanel title="Request history" eyebrow="What has happened">
-          {serviceRequests.length ? (
+          {correctionRequests.length ? (
             <div className="profile-request-history">
-              {serviceRequests.map((request) => (
+              {correctionRequests.map((request) => (
                 <article key={request.serviceRequestId}>
-                  <span className="is-complete">
-                    <Check size={15} aria-hidden="true" />
+                  <span
+                    className={
+                      request.status === "COMPLETED_SYNTHETIC"
+                        ? "is-complete"
+                        : request.status === "ACTION_NEEDED"
+                          ? "is-attention"
+                          : "is-review"
+                    }
+                  >
+                    {request.status === "COMPLETED_SYNTHETIC" ? (
+                      <Check size={15} aria-hidden="true" />
+                    ) : request.status === "ACTION_NEEDED" ? (
+                      <CircleAlert size={15} aria-hidden="true" />
+                    ) : (
+                      <Clock3 size={15} aria-hidden="true" />
+                    )}
                   </span>
                   <div>
                     <strong>{request.type.replaceAll("_", " ")}</strong>
@@ -136,7 +163,7 @@ export function ProfilePage() {
                           : "warning"
                     }
                   >
-                    {request.status.replaceAll("_", " ")}
+                    {requestStatusLabel(request.status)}
                   </LabelChip>
                 </article>
               ))}
@@ -154,6 +181,14 @@ export function ProfilePage() {
   );
 }
 
+function requestStatusLabel(status: string): string {
+  if (status === "COMPLETED_SYNTHETIC") return "Completed in demo";
+  if (status === "ACTION_NEEDED") return "Needs your attention";
+  if (status === "UNDER_SYNTHETIC_REVIEW") return "Under demo review";
+  if (status === "SUBMITTED_TO_DEMO") return "Saved to demo";
+  return status.replaceAll("_", " ").toLowerCase();
+}
+
 type CorrectionKind = "mobile" | "name" | "missing";
 
 const correctionConfig: Record<
@@ -165,6 +200,7 @@ const correctionConfig: Record<
     requestType: ServiceRequestType;
     fields: SyntheticFlowField[];
     confirmation: string;
+    targetSummary: string;
   }
 > = {
   mobile: {
@@ -208,6 +244,7 @@ const correctionConfig: Record<
     ],
     confirmation:
       "The new mobile alias is now under synthetic review. No phone, OTP, Aadhaar, or PM-KISAN record changed.",
+    targetSummary: "A new demo mobile alias",
   },
   name: {
     title: "Correct my name",
@@ -247,6 +284,7 @@ const correctionConfig: Record<
     ],
     confirmation:
       "The corrected synthetic name is saved in the demo request. It has not been sent to PM-KISAN or UIDAI.",
+    targetSummary: "The reviewed synthetic name",
   },
   missing: {
     title: "Add missing information",
@@ -287,13 +325,37 @@ const correctionConfig: Record<
     ],
     confirmation:
       "The missing-information request is now in the synthetic workflow with a receipt and trackable status.",
+    targetSummary: "The selected missing demo detail",
   },
 };
 
 export function CorrectionPage() {
   const { kind } = useParams<{ kind: CorrectionKind }>();
   const { account } = useCitizen();
-  const config = correctionConfig[kind ?? "mobile"] ?? correctionConfig.mobile;
+  if (!kind || !(kind in correctionConfig)) {
+    return (
+      <div className="correction-page">
+        <ServicePageHeader
+          eyebrow="Correction not found"
+          title="Choose the detail you want to fix"
+          description="Mobile number, name, and missing-information corrections are available from your profile."
+          status="NO CHANGE MADE"
+          statusTone="neutral"
+          backTo="/profile"
+          backLabel="Profile"
+        />
+      </div>
+    );
+  }
+  const config = correctionConfig[kind];
+  if (!account) {
+    return (
+      <div className="citizen-loading" role="status">
+        <h1>Preparing the correction centre</h1>
+        <p>Loading the current synthetic record before any change can be reviewed.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="correction-page">
@@ -310,33 +372,42 @@ export function CorrectionPage() {
         aside={
           <>
             {kind === "name" && (
-              <aside className="route-gap-card">
+              <section className="route-gap-card" aria-label="Official source route gap">
                 <ShieldAlert size={20} aria-hidden="true" />
                 <strong>Official route gap</strong>
                 <p>
                   `NameCorrection.aspx` returned a public 404 on 23 August 2026. This demo does not
                   invent the unobserved post-verification form.
                 </p>
-              </aside>
+              </section>
             )}
             <PrototypeBoundaryCard />
           </>
         }
       >
-        <ServicePanel title="Current demo record" eyebrow="Before the change">
-          <DetailList
-            items={[
-              { label: "Name", value: account?.profile.displayName ?? "Loading" },
-              { label: "Mobile", value: account?.profile.mobileAlias ?? "Loading" },
-              { label: "Identity", value: account?.profile.identityToken ?? "Loading" },
-              {
-                label: "Location",
-                value: account
-                  ? `${account.profile.village}, ${account.profile.district}`
-                  : "Loading",
-              },
-            ]}
-          />
+        <ServicePanel title="Compare the change" eyebrow="Before and after">
+          <div className="correction-before-after">
+            <div>
+              <small>WHAT IS RECORDED</small>
+              <DetailList
+                items={[
+                  { label: "Name", value: account.profile.displayName },
+                  { label: "Mobile", value: account.profile.mobileAlias },
+                  { label: "Identity", value: account.profile.identityToken },
+                  {
+                    label: "Location",
+                    value: `${account.profile.village}, ${account.profile.district}`,
+                  },
+                ]}
+              />
+            </div>
+            <ArrowRight size={22} aria-hidden="true" />
+            <div>
+              <small>WHAT YOU WANT TO CHANGE</small>
+              <strong>{config.targetSummary}</strong>
+              <p>The exact demo value is shown again before the request is saved.</p>
+            </div>
+          </div>
         </ServicePanel>
         <ServicePanel title="Make the correction" eyebrow="Guided synthetic flow">
           <SyntheticServiceFlow
@@ -344,6 +415,8 @@ export function CorrectionPage() {
             requestType={config.requestType}
             fields={config.fields}
             confirmationDescription={config.confirmation}
+            verificationTitle="Check the synthetic values"
+            submitLabel="Save this correction in the demo"
           />
         </ServicePanel>
       </ServicePageLayout>

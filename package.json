@@ -10,6 +10,7 @@
   },
   "scripts": {
     "build": "pnpm --filter @ks/web build && wrangler deploy --dry-run --outdir dist/worker",
+    "build:httpsms-demo": "pnpm --filter @ks/web build && wrangler deploy --dry-run --config wrangler.httpsms-demo.jsonc --outdir dist/worker-httpsms",
     "check": "pnpm release:gate && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "check:full": "pnpm check && pnpm test:e2e",
     "cf:typegen": "wrangler types",
@@ -17,6 +18,7 @@
     "db:migrate": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs migrate",
     "db:seed": "node --env-file-if-exists=.env --import tsx scripts/seed.ts",
     "deploy:cloudflare": "pnpm --filter @ks/web build && wrangler deploy --minify",
+    "deploy:httpsms-demo": "pnpm --filter @ks/web build && wrangler deploy --config wrangler.httpsms-demo.jsonc --minify",
     "dev": "pnpm --filter @ks/web dev",
     "dev:api": "wrangler dev --port 8787",
     "dev:demo": "pnpm --filter @ks/web build && wrangler dev --port 8787",
@@ -52,6 +54,6 @@
     "typescript": "^7.0.2",
     "vite": "^8.2.1",
     "vitest": "^4.1.11",
-    "wrangler": "^4.124.0"
+    "wrangler": "^4.127.1"
   }
 }

@@ -20,6 +20,22 @@ for (const required of [
   }
 }
 
+const httpsmsDemoWrangler = await readFile(join(root, "wrangler.httpsms-demo.jsonc"), "utf8");
+for (const required of [
+  '"KS_MODE": "prototype"',
+  '"KS_ALLOW_LIVE_GOVERNMENT_ADAPTERS": "false"',
+  '"KS_ALLOW_REAL_PII": "false"',
+  '"KS_SMS_MODE": "simulator"',
+  '"KS_PACKET_FILING_ENABLED": "false"',
+  '"SMS_PROVIDER": "httpsms"',
+  '"SMS_LIVE_ENABLED": "true"',
+  '"SMS_LIVE_AI_ENABLED": "false"',
+]) {
+  if (!httpsmsDemoWrangler.includes(required)) {
+    failures.push(`Missing bounded httpSMS demo setting: ${required}`);
+  }
+}
+
 const sourceFiles = [
   ...(await collect(join(root, "apps"))),
   ...(await collect(join(root, "packages"))),

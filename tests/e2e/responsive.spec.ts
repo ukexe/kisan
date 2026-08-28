@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { loginReviewer } from "./helpers";
 
-for (const width of [360, 375, 390, 412]) {
+for (const width of [320, 360, 375, 390, 412]) {
   test(`TEST-MOBILE ${width}px keeps the primary action accessible`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "Viewport matrix runs once.");
     await page.setViewportSize({ width, height: 820 });

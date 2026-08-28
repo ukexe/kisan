@@ -4,18 +4,18 @@ import { loginReviewer } from "./helpers";
 test("TEST-DEMO unresolved KS-93 produces only a gated unfiled packet", async ({ page }) => {
   test.setTimeout(240_000);
   await loginReviewer(page);
-  const menu = page.getByRole("button", { name: "Open application navigation" });
-  if (await menu.isVisible()) {
-    await menu.click();
-  }
-  await page.getByRole("link", { name: "Reviewer tools" }).click();
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/internal/reviewer");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page).toHaveURL(/\/internal\/reviewer$/);
   await page.getByRole("button", { name: /Start packet fallback/i }).click();
   await expect(page).toHaveURL(/\/conversation$/);
 
   const input = page.getByLabel("Type a message");
   await expect(input).toBeEnabled({ timeout: 90_000 });
   await input.fill("STATUS");
-  await page.getByRole("button", { name: "Send synthetic SMS" }).click();
+  await page.getByRole("button", { name: "Send synthetic message" }).click();
   await expect(
     page.getByRole("heading", { name: "We found 1 thing that needs action" }),
   ).toBeVisible({

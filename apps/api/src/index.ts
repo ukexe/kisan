@@ -24,11 +24,12 @@ import {
   RULE_VERSION,
   SENSITIVE_DATA_WARNING,
   type SmsDeliveryState,
+  type SmsProviderId,
   type SmsSession,
 } from "@ks/domain";
 import { requestId as createRequestId, logStructured, sha256 } from "@ks/observability";
 import { assertSafePrototypeConfig, scanUserInput } from "@ks/safety";
-import { MockSmsProvider, SinchSmsProvider } from "@ks/sms";
+import { HttpsmsSmsProvider, MockSmsProvider, SinchSmsProvider } from "@ks/sms";
 import { type Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import { ZodError } from "zod";
@@ -61,7 +62,9 @@ type SecretBindings = {
   SMS_API_KEY?: string;
   SMS_API_SECRET?: string;
   SMS_DEMO_PHONE_E164?: string;
+  SMS_DEMO_PHONE_ALLOWLIST?: string;
   SMS_PHONE_HASH_SECRET?: string;
+  SMS_LIVE_AI_ENABLED?: string;
   SMS_DLT_ENTITY_ID?: string;
   SMS_DLT_TEMPLATE_ID?: string;
 };
@@ -87,15 +90,20 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
 
   const serviceFor = (
     bindings: AppBindings,
-    smsProvider: SmsProvider = new MockSmsProvider(),
+    smsProvider?: SmsProvider,
+    allowOpenAi = true,
   ): KisanSahayakService => {
     if (injectedService) {
       return injectedService;
     }
+    const selectedSmsProvider = smsProvider ?? configuredSmsProvider(bindings);
+    const smsRecipientForPhoneHash = configuredSmsRecipientResolver(bindings);
     if (options.repository) {
       return new KisanSahayakService(options.repository, {
         ...options.serviceConfiguration,
-        smsProvider,
+        ...(!allowOpenAi ? { openAi: {} } : {}),
+        smsProvider: selectedSmsProvider,
+        smsRecipientForPhoneHash,
       });
     }
     assertSafePrototypeConfig({
@@ -107,12 +115,15 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
     });
     const repository = new PostgresKisanSahayakRepository(bindings.HYPERDRIVE.connectionString);
     return new KisanSahayakService(repository, {
-      openAi: {
-        apiKey: bindings.OPENAI_API_KEY,
-        model: bindings.OPENAI_MODEL,
-        timeoutMs: Number(bindings.OPENAI_TIMEOUT_MS),
-      },
-      smsProvider,
+      openAi: allowOpenAi
+        ? {
+            apiKey: bindings.OPENAI_API_KEY,
+            model: bindings.OPENAI_MODEL,
+            timeoutMs: Number(bindings.OPENAI_TIMEOUT_MS),
+          }
+        : {},
+      smsProvider: selectedSmsProvider,
+      smsRecipientForPhoneHash,
     });
   };
 
@@ -889,14 +900,10 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
   });
 
   app.get("/v1/sms/live-feed", async (context) => {
-    const configured = context.env.SMS_LIVE_ENABLED === "true";
     const providerId = liveProviderId(context.env);
-    if (
-      !configured ||
-      !providerId ||
-      !context.env.SMS_DEMO_PHONE_E164 ||
-      !context.env.SMS_PHONE_HASH_SECRET
-    ) {
+    const demoPhones = configuredDemoPhones(context.env);
+    const configured = liveSmsConfigurationReady(context.env, providerId, demoPhones);
+    if (!configured || !providerId || !context.env.SMS_PHONE_HASH_SECRET) {
       return context.json(
         successEnvelope(context.get("requestId"), {
           mode: "SYNTHETIC_DEMO",
@@ -912,12 +919,21 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
       );
     }
 
-    const phoneHash = await livePhoneHash(
-      context.env.SMS_DEMO_PHONE_E164,
-      context.env.SMS_PHONE_HASH_SECRET,
+    const phoneHashes = new Set(
+      await Promise.all(
+        demoPhones.map((phone) =>
+          livePhoneHash(phone, context.env.SMS_PHONE_HASH_SECRET as string),
+        ),
+      ),
     );
     const service = serviceFor(context.env);
-    const session = await service.getSmsSessionForPhone(phoneHash);
+    const session = (await service.listSmsSessions())
+      .filter((candidate) => phoneHashes.has(candidate.phoneHash))
+      .sort((left, right) =>
+        (right.messages.at(-1)?.createdAt ?? "").localeCompare(
+          left.messages.at(-1)?.createdAt ?? "",
+        ),
+      )[0];
     if (!session) {
       return context.json(
         successEnvelope(context.get("requestId"), {
@@ -973,7 +989,7 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
     if (!phoneHashBelongsToRun(payload.phoneHash, reviewer.runId)) {
       throw new ServiceError("KS_ERR_AUTH_REQUIRED", "SMS contact does not match reviewer run.");
     }
-    const service = serviceFor(context.env);
+    const service = serviceFor(context.env, new MockSmsProvider());
     const key = requireIdempotencyKey(context.req.header("Idempotency-Key"));
     const execution = await service.executeIdempotent(
       key,
@@ -993,7 +1009,7 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
 
   app.get("/v1/sms/sessions/:sessionId", async (context) => {
     const reviewer = await requireReviewer(context);
-    const service = serviceFor(context.env);
+    const service = serviceFor(context.env, new MockSmsProvider());
     const session = await service.getSmsSession(context.req.param("sessionId"));
     assertRunResource(session.caseId, reviewer);
     return context.json(
@@ -1007,7 +1023,7 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
     const reviewer = await requireReviewer(context);
     const payload = await parseJsonBody(context.req.raw);
     assertSyntheticPayload(payload, "SYNTHETIC_SMS_SIMULATOR");
-    const service = serviceFor(context.env);
+    const service = serviceFor(context.env, new MockSmsProvider());
     const key = requireIdempotencyKey(context.req.header("Idempotency-Key"));
     const sessionId = context.req.param("sessionId");
     const currentSession = await service.getSmsSession(sessionId);
@@ -1037,7 +1053,7 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
         payload.languageCode === "hi-Latn")
         ? payload.languageCode
         : "en";
-    const service = serviceFor(context.env);
+    const service = serviceFor(context.env, new MockSmsProvider());
     const key = requireIdempotencyKey(context.req.header("Idempotency-Key"));
     const sessionId = context.req.param("sessionId");
     const currentSession = await service.getSmsSession(sessionId);
@@ -1062,7 +1078,7 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
     if (!phoneHashBelongsToRun(payload.phoneHash, reviewer.runId)) {
       throw new ServiceError("KS_ERR_AUTH_REQUIRED", "SMS contact does not match reviewer run.");
     }
-    const service = serviceFor(context.env);
+    const service = serviceFor(context.env, new MockSmsProvider());
     const existingSession = await service.getSmsSessionForPhone(payload.phoneHash);
     if (!existingSession) {
       throw new ServiceError(
@@ -1103,7 +1119,7 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
   app.post("/v1/sms/delivery-callback", async (context) => {
     await requireReviewer(context);
     const payload = DeliveryCallbackRequestSchema.parse(await parseJsonBody(context.req.raw));
-    const service = serviceFor(context.env);
+    const service = serviceFor(context.env, new MockSmsProvider());
     const key = requireIdempotencyKey(context.req.header("Idempotency-Key"));
     const execution = await service.executeIdempotent(
       key,
@@ -1195,16 +1211,23 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
     if (!normalized.senderAddress) {
       throw new ServiceError("KS_ERR_INVALID_REQUEST", "SMS webhook sender is missing.");
     }
+    if (!(await isConfiguredDemoPhone(normalized.senderAddress, context.env))) {
+      throw new ServiceError(
+        "KS_ERR_LIVE_INTEGRATION_FORBIDDEN",
+        "SMS sender is not allowlisted for the live synthetic demo.",
+      );
+    }
     if (
-      !context.env.SMS_DEMO_PHONE_E164 ||
+      !normalized.recipientAddress ||
+      !context.env.SMS_FROM_NUMBER ||
       !(await secretsMatch(
-        normalizeE164(context.env.SMS_DEMO_PHONE_E164),
-        normalizeE164(normalized.senderAddress),
+        normalizeE164(context.env.SMS_FROM_NUMBER),
+        normalizeE164(normalized.recipientAddress),
       ))
     ) {
       throw new ServiceError(
         "KS_ERR_LIVE_INTEGRATION_FORBIDDEN",
-        "SMS sender is not allowlisted for the live synthetic demo.",
+        "SMS webhook was not addressed to the configured demo gateway.",
       );
     }
     if (!context.env.SMS_PHONE_HASH_SECRET) {
@@ -1218,7 +1241,7 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
       normalized.senderAddress,
       context.env.SMS_PHONE_HASH_SECRET,
     );
-    const service = serviceFor(context.env, provider);
+    const service = serviceFor(context.env, provider, context.env.SMS_LIVE_AI_ENABLED === "true");
     const idempotencyKey = `sms-webhook:${provider.providerId}:${normalized.providerMessageId}`;
     const execution = await service.executeIdempotent(
       idempotencyKey,
@@ -1383,17 +1406,82 @@ export default {
   },
 } satisfies ExportedHandler<AppBindings>;
 
-function liveProviderId(bindings: AppBindings): "sinch" | undefined {
-  return bindings.SMS_PROVIDER === "sinch" ? bindings.SMS_PROVIDER : undefined;
+type LiveSmsProviderId = Extract<SmsProviderId, "sinch" | "httpsms">;
+
+function liveProviderId(bindings: AppBindings): LiveSmsProviderId | undefined {
+  return bindings.SMS_PROVIDER === "sinch" || bindings.SMS_PROVIDER === "httpsms"
+    ? bindings.SMS_PROVIDER
+    : undefined;
 }
 
-function createLiveSmsProvider(bindings: AppBindings, requestedProvider: string): SinchSmsProvider {
+function liveSmsConfigurationReady(
+  bindings: AppBindings,
+  provider: LiveSmsProviderId | undefined,
+  demoPhones = configuredDemoPhones(bindings),
+): boolean {
+  const commonReady = Boolean(
+    bindings.SMS_LIVE_ENABLED === "true" &&
+      provider &&
+      bindings.SMS_WEBHOOK_SECRET &&
+      bindings.SMS_FROM_NUMBER &&
+      bindings.SMS_PUBLIC_NUMBER &&
+      bindings.SMS_PHONE_HASH_SECRET &&
+      demoPhones.length > 0,
+  );
+  if (!commonReady) {
+    return false;
+  }
+  return provider === "httpsms"
+    ? Boolean(bindings.SMS_API_KEY ?? bindings.SMS_API_SECRET)
+    : Boolean(bindings.SMS_ACCOUNT_ID && (bindings.SMS_API_SECRET ?? bindings.SMS_API_KEY));
+}
+
+function configuredSmsProvider(bindings: AppBindings): SmsProvider {
+  const provider = liveProviderId(bindings);
+  if (!provider || !liveSmsConfigurationReady(bindings, provider)) {
+    return new MockSmsProvider();
+  }
+  return createLiveSmsProvider(bindings, provider);
+}
+
+function configuredSmsRecipientResolver(
+  bindings: AppBindings,
+): ((phoneHash: string) => Promise<string | undefined>) | undefined {
+  const provider = liveProviderId(bindings);
+  const phones = configuredDemoPhones(bindings);
+  const secret = bindings.SMS_PHONE_HASH_SECRET;
+  if (!secret || !liveSmsConfigurationReady(bindings, provider, phones)) {
+    return undefined;
+  }
+  return async (phoneHash) => {
+    for (const phone of phones) {
+      const configuredHash = await livePhoneHash(phone, secret);
+      if (await secretsMatch(configuredHash, phoneHash)) {
+        return phone;
+      }
+    }
+    return undefined;
+  };
+}
+
+function createLiveSmsProvider(
+  bindings: AppBindings,
+  requestedProvider: string,
+): SinchSmsProvider | HttpsmsSmsProvider {
   const configured = liveProviderId(bindings);
   if (!configured || configured !== requestedProvider) {
     throw new ServiceError(
       "KS_ERR_LIVE_INTEGRATION_FORBIDDEN",
       "Requested SMS provider is not enabled on this deployment.",
     );
+  }
+  if (configured === "httpsms") {
+    return new HttpsmsSmsProvider({
+      apiKey: requiredSmsSetting(bindings.SMS_API_KEY ?? bindings.SMS_API_SECRET, "SMS_API_KEY"),
+      fromNumber: requiredSmsSetting(bindings.SMS_FROM_NUMBER, "SMS_FROM_NUMBER"),
+      apiBaseUrl: bindings.SMS_API_BASE_URL || undefined,
+      timeoutMs: 3_000,
+    });
   }
   return new SinchSmsProvider({
     servicePlanId: requiredSmsSetting(bindings.SMS_ACCOUNT_ID, "SMS_ACCOUNT_ID"),
@@ -1435,13 +1523,31 @@ function parseProviderWebhookBody(
 }
 
 function normalizeLiveDelivery(
-  provider: "sinch" | "exotel",
+  provider: LiveSmsProviderId,
   payload: Record<string, unknown>,
 ): {
   providerEventId: string;
   providerMessageId: string;
   status: SmsDeliveryState;
 } {
+  if (provider === "httpsms") {
+    const eventId = stringValue(payload.id);
+    const eventType = stringValue(payload.type);
+    const data = isRecord(payload.data) ? payload.data : undefined;
+    const providerMessageId = data
+      ? (stringValue(data.id) ?? stringValue(data.message_id))
+      : undefined;
+    if (!eventId || !eventType || !data || !providerMessageId) {
+      throw new ServiceError("KS_ERR_INVALID_REQUEST", "httpSMS delivery event is incomplete.");
+    }
+    const status = mapHttpsmsDeliveryState(eventType, data);
+    return {
+      providerMessageId,
+      providerEventId: eventId,
+      status,
+    };
+  }
+
   if (provider === "sinch") {
     const firstStatus =
       Array.isArray(payload.statuses) && isRecord(payload.statuses[0])
@@ -1463,22 +1569,28 @@ function normalizeLiveDelivery(
     };
   }
 
-  const providerMessageId = stringValue(payload.SmsSid) ?? stringValue(payload.sms_sid);
-  const rawStatus =
-    stringValue(payload.DetailedStatus) ??
-    stringValue(payload.Status) ??
-    stringValue(payload.status);
-  if (!providerMessageId || !rawStatus) {
-    throw new ServiceError("KS_ERR_INVALID_REQUEST", "Exotel delivery payload is incomplete.");
+  throw new ServiceError("KS_ERR_INVALID_REQUEST", "Unsupported SMS delivery provider.");
+}
+
+function mapHttpsmsDeliveryState(
+  eventType: string,
+  data: Record<string, unknown>,
+): SmsDeliveryState {
+  switch (eventType) {
+    case "message.phone.sent":
+      return "SENT_TO_CARRIER";
+    case "message.phone.delivered":
+      return "DELIVERED";
+    case "message.send.failed":
+      return "FAILED";
+    case "message.send.expired":
+      return data.is_final === false ? "QUEUED" : "EXPIRED";
+    default:
+      throw new ServiceError(
+        "KS_ERR_INVALID_REQUEST",
+        "httpSMS event is not a supported delivery update.",
+      );
   }
-  const status = mapDeliveryState(rawStatus);
-  return {
-    providerMessageId,
-    providerEventId:
-      stringValue(payload.EventSid) ??
-      `${providerMessageId}:${status}:${stringValue(payload.DateUpdated) ?? "event"}`,
-    status,
-  };
 }
 
 function mapDeliveryState(value: string): SmsDeliveryState {
@@ -1520,6 +1632,37 @@ function normalizeE164(value: string): string {
     throw new ServiceError("KS_ERR_INVALID_REQUEST", "SMS sender number is invalid.");
   }
   return normalized;
+}
+
+function configuredDemoPhones(bindings: AppBindings): string[] {
+  const configured =
+    bindings.SMS_DEMO_PHONE_ALLOWLIST?.trim() || bindings.SMS_DEMO_PHONE_E164?.trim() || "";
+  const phones = [
+    ...new Set(
+      configured
+        .split(/[,\n;]/u)
+        .map((phone) => phone.trim())
+        .filter(Boolean)
+        .map(normalizeE164),
+    ),
+  ];
+  if (phones.length > 2) {
+    throw new ServiceError(
+      "KS_ERR_LIVE_INTEGRATION_FORBIDDEN",
+      "The hackathon SMS demo supports at most two allowlisted phones.",
+    );
+  }
+  return phones;
+}
+
+async function isConfiguredDemoPhone(phone: string, bindings: AppBindings): Promise<boolean> {
+  const candidate = normalizeE164(phone);
+  for (const configured of configuredDemoPhones(bindings)) {
+    if (await secretsMatch(configured, candidate)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 async function livePhoneHash(phone: string, secret: string): Promise<string> {
@@ -2040,6 +2183,12 @@ const openApiDocument = {
     },
     "/webhooks/sms/sinch/delivery": {
       post: { summary: "Receive an authenticated Sinch delivery callback" },
+    },
+    "/webhooks/sms/httpsms": {
+      post: { summary: "Receive an authenticated, allowlisted httpSMS CloudEvent" },
+    },
+    "/webhooks/sms/httpsms/delivery": {
+      post: { summary: "Receive an authenticated httpSMS delivery CloudEvent" },
     },
   },
   components: {

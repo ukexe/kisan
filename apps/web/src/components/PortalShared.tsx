@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
-import { LabelChip } from "./Shared";
+import { ExternalResourceLink, LabelChip, StatusBadge } from "./Shared";
 
 export function ServicePageHeader({
   eyebrow,
@@ -58,7 +58,11 @@ export function ServicePageLayout({
       className={`service-page-layout ${aside ? "service-page-layout--with-aside" : ""} ${className}`}
     >
       <div className="service-page-layout__main">{children}</div>
-      {aside && <aside className="service-page-layout__aside">{aside}</aside>}
+      {aside && (
+        <aside className="service-page-layout__aside" aria-label="Related guidance">
+          {aside}
+        </aside>
+      )}
     </div>
   );
 }
@@ -114,7 +118,7 @@ export function StatusCaseCard({
           <small>YOUR PM-KISAN STATUS</small>
           {amount && <strong>{amount}</strong>}
         </div>
-        <LabelChip tone={statusTone}>{status}</LabelChip>
+        <StatusBadge tone={statusTone}>{status}</StatusBadge>
       </header>
       <div className="status-case-card__why">
         <span>Why</span>
@@ -159,6 +163,15 @@ export function ProgressSteps({
           </span>
           <div>
             <strong>{step.label}</strong>
+            <span className="progress-step__status">
+              {step.status === "complete"
+                ? "Completed"
+                : step.status === "current"
+                  ? "Current step"
+                  : step.status === "attention"
+                    ? "Needs action"
+                    : "Not started"}
+            </span>
             {step.description && <small>{step.description}</small>}
           </div>
         </li>
@@ -257,13 +270,13 @@ export function ExplainThis({
       {open && (
         <section aria-label={`${term} explanation`}>
           <div>
-            <LabelChip tone="future">AI-STYLE EXPLANATION</LabelChip>
+            <LabelChip tone="future">PLAIN-LANGUAGE GUIDE</LabelChip>
             <LabelChip tone="neutral">SOURCE CHECKED 23 AUG 2026</LabelChip>
           </div>
           <p>{explanation.summary}</p>
-          <a href={explanation.source} target="_blank" rel="noreferrer">
+          <ExternalResourceLink href={explanation.source}>
             <BookOpen size={15} aria-hidden="true" /> View public source
-          </a>
+          </ExternalResourceLink>
         </section>
       )}
     </div>
@@ -272,7 +285,7 @@ export function ExplainThis({
 
 export function PrototypeBoundaryCard() {
   return (
-    <aside className="prototype-boundary-card">
+    <section className="prototype-boundary-card" aria-label="Prototype boundary">
       <ShieldCheck size={21} aria-hidden="true" />
       <div>
         <strong>What happens in this demo</strong>
@@ -281,7 +294,7 @@ export function PrototypeBoundaryCard() {
           identity, bank, land, and grievance systems are synthetic or mocked.
         </p>
       </div>
-    </aside>
+    </section>
   );
 }
 
@@ -307,5 +320,33 @@ export function SyntheticNotice({ children }: { children: ReactNode }) {
         <p>{children}</p>
       </div>
     </div>
+  );
+}
+
+export function StatusSummary({
+  title,
+  description,
+  status,
+  tone,
+  children,
+}: {
+  title: string;
+  description: string;
+  status: string;
+  tone: "neutral" | "success" | "warning" | "danger" | "info";
+  children?: ReactNode;
+}) {
+  return (
+    <section className={`status-summary status-summary--${tone}`}>
+      <header>
+        <div>
+          <span className="eyebrow">What this means</span>
+          <h2>{title}</h2>
+        </div>
+        <StatusBadge tone={tone}>{status}</StatusBadge>
+      </header>
+      <p>{description}</p>
+      {children}
+    </section>
   );
 }

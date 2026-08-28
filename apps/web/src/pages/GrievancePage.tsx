@@ -19,10 +19,13 @@ import {
 import { ActionButton, LabelChip } from "../components/Shared";
 import { SyntheticServiceFlow } from "../components/SyntheticServiceFlow";
 import { useCitizen } from "../context/CitizenContext";
+import { useLanguage } from "../context/LanguageContext";
+import { formatDisplayDate } from "../lib/format";
 
 export function GrievancePage() {
-  const { account, requestsFor } = useCitizen();
-  const [appropriate, setAppropriate] = useState<boolean>();
+  const { account, requestsFor, error, refreshCitizen } = useCitizen();
+  const { t } = useLanguage();
+  const [appropriate, setAppropriate] = useState<"YES" | "NO" | "UNSURE">();
   const [drafted, setDrafted] = useState(false);
   const existing = requestsFor("GRIEVANCE");
   const openExisting = existing.find((request) =>
@@ -32,12 +35,26 @@ export function GrievancePage() {
   );
   const [existingOnEntry] = useState(() => Boolean(openExisting));
 
+  if (!account) {
+    return (
+      <div className="citizen-loading" role={error ? "alert" : "status"}>
+        <h1>{error ? "We could not prepare Grievance Centre" : "Preparing Grievance Centre"}</h1>
+        <p>{error || "Checking open requests and linked synthetic context…"}</p>
+        {error && (
+          <ActionButton onClick={() => void refreshCitizen()}>
+            Try loading Grievance Centre again
+          </ActionButton>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="grievance-page">
       <ServicePageHeader
         eyebrow="Grievance Centre"
-        title="Raise or track a grievance"
-        description="Understand whether a grievance is appropriate, prepare a factual case, and follow a synthetic timeline."
+        title={t("grievance.title")}
+        description={t("grievance.description")}
         status="NOT FILED WITH GOVERNMENT"
         statusTone="synthetic"
         backTo="/app"
@@ -74,7 +91,8 @@ export function GrievancePage() {
                 {openExisting.receiptReference} instead of creating another copy.
               </p>
             </div>
-            <LabelChip tone="warning">{openExisting.status.replaceAll("_", " ")}</LabelChip>
+            <LabelChip tone="warning">{grievanceStatusLabel(openExisting.status)}</LabelChip>
+            <a href="#grievance-history">View this request</a>
           </div>
         )}
 
@@ -92,8 +110,8 @@ export function GrievancePage() {
                 <input
                   type="radio"
                   name="appropriate"
-                  checked={appropriate === true}
-                  onChange={() => setAppropriate(true)}
+                  checked={appropriate === "YES"}
+                  onChange={() => setAppropriate("YES")}
                 />
                 Yes, the issue remains after a recheck
               </label>
@@ -101,13 +119,22 @@ export function GrievancePage() {
                 <input
                   type="radio"
                   name="appropriate"
-                  checked={appropriate === false}
-                  onChange={() => setAppropriate(false)}
+                  checked={appropriate === "NO"}
+                  onChange={() => setAppropriate("NO")}
                 />
                 No, I still have an action to complete
               </label>
+              <label>
+                <input
+                  type="radio"
+                  name="appropriate"
+                  checked={appropriate === "UNSURE"}
+                  onChange={() => setAppropriate("UNSURE")}
+                />
+                I am not sure — help me decide
+              </label>
             </fieldset>
-            {appropriate === false && (
+            {appropriate === "NO" && (
               <div className="grievance-not-ready" role="status">
                 <Scale size={19} aria-hidden="true" />
                 <div>
@@ -122,15 +149,30 @@ export function GrievancePage() {
                 </Link>
               </div>
             )}
+            {appropriate === "UNSURE" && (
+              <div className="grievance-not-ready" role="status">
+                <Scale size={19} aria-hidden="true" />
+                <div>
+                  <strong>Start with guided help</strong>
+                  <p>
+                    Explain what happened first. Kisan Sahayak will show the relevant service or
+                    recovery action before you prepare a grievance.
+                  </p>
+                </div>
+                <Link className="button button--secondary" to="/help">
+                  Help me choose <ArrowRight size={15} />
+                </Link>
+              </div>
+            )}
           </div>
         </ServicePanel>
 
-        {appropriate && !existingOnEntry && (
+        {appropriate === "YES" && !existingOnEntry && (
           <>
             <ServicePanel
               title="Build a clear case"
-              eyebrow="Contextual AI assistance"
-              action={<LabelChip tone="future">BOUNDED DRAFTING</LabelChip>}
+              eyebrow="Writing assistance"
+              action={<LabelChip tone="future">STRUCTURED HELPER</LabelChip>}
             >
               <div className="grievance-draft-helper">
                 <Sparkles size={22} aria-hidden="true" />
@@ -153,7 +195,7 @@ export function GrievancePage() {
                     DBT steps were reviewed. Please review the attached demo timeline and confirm
                     the next official action.”
                   </p>
-                  <span>AI-style draft · requires user review · no official submission</span>
+                  <span>Assisted draft · requires user review · no official submission</span>
                 </div>
               )}
             </ServicePanel>
@@ -231,7 +273,7 @@ export function GrievancePage() {
         )}
 
         {existing.length > 0 && (
-          <ServicePanel title="Grievance history" eyebrow="Track status">
+          <ServicePanel id="grievance-history" title="Grievance history" eyebrow="Track status">
             <div className="grievance-history">
               {existing.map((request) => (
                 <article key={request.serviceRequestId}>
@@ -239,9 +281,13 @@ export function GrievancePage() {
                   <div>
                     <strong>{request.receiptReference}</strong>
                     <p>{String(request.payload.category ?? "Synthetic grievance")}</p>
-                    <time>{formatDate(request.createdAt)}</time>
+                    <time>{formatDisplayDate(request.createdAt)}</time>
                   </div>
-                  <LabelChip tone="warning">{request.status.replaceAll("_", " ")}</LabelChip>
+                  <LabelChip
+                    tone={request.status === "COMPLETED_SYNTHETIC" ? "success" : "warning"}
+                  >
+                    {grievanceStatusLabel(request.status)}
+                  </LabelChip>
                 </article>
               ))}
             </div>
@@ -251,11 +297,11 @@ export function GrievancePage() {
         <ServicePanel title="Linked case context" eyebrow="No need to start over">
           <DetailList
             items={[
-              { label: "Synthetic account", value: account?.accountId ?? "Loading" },
-              { label: "Registration", value: account?.profile.registrationReference ?? "Loading" },
+              { label: "Synthetic account", value: account.accountId },
+              { label: "Registration", value: account.profile.registrationReference },
               {
                 label: "Payment period",
-                value: account?.installments[0]
+                value: account.installments[0]
                   ? `${account.installments[0].period} ${account.installments[0].financialYear}`
                   : "Loading",
               },
@@ -268,10 +314,10 @@ export function GrievancePage() {
   );
 }
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
+function grievanceStatusLabel(status: string): string {
+  if (status === "COMPLETED_SYNTHETIC") return "Completed in demo";
+  if (status === "ACTION_NEEDED") return "Needs your attention";
+  if (status === "UNDER_SYNTHETIC_REVIEW") return "Under demo review";
+  if (status === "SUBMITTED_TO_DEMO") return "Saved to demo";
+  return status.replaceAll("_", " ").toLowerCase();
 }

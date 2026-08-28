@@ -9,6 +9,7 @@ import type {
   RegisteredEvent,
   SmsDeliveryState,
   SmsMessage,
+  SmsProviderId,
   SyntheticFixture,
 } from "@ks/domain";
 
@@ -160,7 +161,7 @@ export interface InboundSmsMessage {
   recipientAlias: string;
   body: string;
   receivedAt: string;
-  provider: "simulator" | "development" | "sinch" | "exotel" | "production-placeholder";
+  provider: SmsProviderId;
   providerMessageId: string;
   metadata: Record<string, string>;
 }
@@ -179,7 +180,7 @@ export interface SmsWebhookVerificationInput {
 }
 
 export interface SmsProvider {
-  readonly providerId: "simulator" | "development" | "sinch" | "exotel" | "production-placeholder";
+  readonly providerId: SmsProviderId;
   readonly providerLabel: "MOCKED" | "LIVE_SMS" | "FUTURE_AUTHORIZED_PLACEHOLDER";
   sendMessage(
     message: Omit<SmsMessage, "smsMessageId" | "providerMessageId" | "createdAt">,

@@ -14,7 +14,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PrototypeBoundaryCard, StatusCaseCard, TaskRows } from "../components/PortalShared";
-import { LabelChip } from "../components/Shared";
+import { ActionButton, LabelChip } from "../components/Shared";
 import { useCitizen } from "../context/CitizenContext";
 import { useLanguage } from "../context/LanguageContext";
 import { localized, PORTAL_SERVICES, type PortalServiceId } from "../lib/portalCatalog";
@@ -29,7 +29,8 @@ const quickServices: PortalServiceId[] = [
 ];
 
 export function CitizenHomePage() {
-  const { account, serviceRequests, routeQuery, routeResult, loading, error } = useCitizen();
+  const { account, serviceRequests, routeQuery, routeResult, loading, error, refreshCitizen } =
+    useCitizen();
   const { language, t } = useLanguage();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
@@ -56,6 +57,11 @@ export function CitizenHomePage() {
               ? "Loading payments, profile, services, and notifications…"
               : "The synthetic citizen account is not available.")}
         </p>
+        {error && (
+          <ActionButton onClick={() => void refreshCitizen()} disabled={loading}>
+            Try loading my demo again
+          </ActionButton>
+        )}
       </div>
     );
   }
@@ -81,8 +87,8 @@ export function CitizenHomePage() {
           </span>
           <div>
             <small>SYNTHETIC ACCOUNT</small>
-            <strong>{account.profile.displayName}</strong>
-            <em>{account.profile.farmerId}</em>
+            <strong>Demo farmer</strong>
+            <em>{account.profile.displayName}</em>
           </div>
         </div>
       </header>
@@ -185,6 +191,15 @@ export function CitizenHomePage() {
                 </div>
               </article>
             ))}
+            {account.notifications.length === 0 && (
+              <div className="notification-empty">
+                <CheckCircle2 size={20} aria-hidden="true" />
+                <div>
+                  <strong>You’re all caught up</strong>
+                  <p>No new synthetic updates need your attention.</p>
+                </div>
+              </div>
+            )}
           </div>
         </section>
       </div>
@@ -213,7 +228,7 @@ export function CitizenHomePage() {
               description: "The next separate dependency in the payment recovery plan.",
               status: "Next",
               tone: "neutral",
-              to: "/recovery",
+              to: "/payments",
             },
             {
               title: "Review open service requests",

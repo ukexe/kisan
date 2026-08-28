@@ -2,6 +2,13 @@
 
 Research date: 2026-08-22
 
+## Private judging exception
+
+For the builder and one hackathon judge only, the repository includes an
+httpSMS Android-gateway adapter documented in `HTTPSMS_HACKATHON_DEMO.md`.
+That bounded route is not the production recommendation and must not be used
+for OTP, bulk, promotional, or public-farmer traffic.
+
 ## Primary provider
 
 **Sinch India Extended Short Code 2-way**

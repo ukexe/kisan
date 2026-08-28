@@ -28,10 +28,11 @@ second backend.
 
 Live SMS only:
 
-- `SMS_ACCOUNT_ID`
-- `SMS_API_SECRET`
+- `SMS_API_KEY` for httpSMS, or `SMS_ACCOUNT_ID` and `SMS_API_SECRET` for Sinch
 - `SMS_WEBHOOK_SECRET`
-- `SMS_DEMO_PHONE_E164`
+- `SMS_FROM_NUMBER`
+- `SMS_PUBLIC_NUMBER`
+- `SMS_DEMO_PHONE_ALLOWLIST` with one or two comma-separated E.164 numbers
 - `SMS_PHONE_HASH_SECRET`
 
 Secrets must be set with Wrangler and never committed.
@@ -41,8 +42,7 @@ Secrets must be set with Wrangler and never committed.
 ```powershell
 pnpm cf:typegen
 pnpm exec wrangler types --check
-pnpm check
-pnpm test:e2e
+pnpm check:full
 pnpm audit --prod
 ```
 
@@ -61,6 +61,16 @@ synthetic reset is required.
 pnpm deploy:cloudflare
 ```
 
+The private two-person httpSMS demo uses an explicit configuration and must only
+be deployed after completing [HTTPSMS_HACKATHON_DEMO.md](HTTPSMS_HACKATHON_DEMO.md):
+
+```powershell
+pnpm build:httpsms-demo
+pnpm deploy:httpsms-demo
+```
+
+Redeploy `pnpm deploy:cloudflare` to return immediately to simulator-only mode.
+
 ## Smoke test
 
 1. Open `/ready`.
@@ -69,11 +79,13 @@ pnpm deploy:cloudflare
 4. Click the CTA and sign in at `/login`.
 5. Run the complete `KS-42` journey.
 6. Run the `KS-93` packet fallback.
-7. Verify mobile 360px behavior.
+7. Verify 320px, 360px and 390px behavior plus the bottom navigation.
 8. Verify light and dark themes.
-9. Verify login fields are empty and manual.
-10. Verify no dashboard is required.
-11. Verify `/v1/sms/live-feed` says `SYNTHETIC_DEMO` unless the phone gate passed.
+9. Verify English, Hindi and Hinglish headings and service discovery.
+10. Verify login fields are empty and manual.
+11. Verify `/internal/reviewer` is absent from consumer navigation.
+12. Verify no dashboard is required.
+13. Verify `/v1/sms/live-feed` says `SYNTHETIC_DEMO` unless the phone gate passed.
 
 ## Rollback
 
@@ -91,7 +103,8 @@ and secrets. `wrangler.jsonc` keeps live SMS disabled and contains no provider
 credential.
 
 Changing `SMS_PROVIDER`/`SMS_LIVE_ENABLED` is a release decision, not a frontend
-toggle. Follow `SMS_LIVE_INTEGRATION.md` and `LIVE_SMS_DEMO.md`.
+toggle. Follow `HTTPSMS_HACKATHON_DEMO.md` for the private judging route and
+`SMS_LIVE_INTEGRATION.md` for any future production provider.
 
 ## Database credential blocker
 

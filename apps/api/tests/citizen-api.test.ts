@@ -19,6 +19,7 @@ function bindings(): Env & { DEMO_SESSION_SECRET: string; KS_REVIEWER_PASSWORD: 
     OPENAI_TIMEOUT_MS: "8000",
     SMS_PROVIDER: "mock",
     SMS_LIVE_ENABLED: "false",
+    SMS_LIVE_AI_ENABLED: "false",
     SMS_PUBLIC_NUMBER: "",
     SMS_FROM_NUMBER: "",
     CORS_ORIGINS: "http://localhost:5173,http://localhost:8787",

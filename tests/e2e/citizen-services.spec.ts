@@ -15,6 +15,8 @@ test("TEST-CITIZEN registration, beneficiary map, and help are functional", asyn
   await expect(
     page.getByRole("heading", { level: 1, name: "Register without decoding the portal" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: /Next: State and land/i }).click();
+  await page.getByRole("button", { name: /Next: Contact and consent/i }).click();
   await page
     .getByRole("checkbox", { name: /I consent to this synthetic demo registration/i })
     .check();
@@ -26,19 +28,17 @@ test("TEST-CITIZEN registration, beneficiary map, and help are functional", asyn
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: "Find a village list without learning the hierarchy",
+      name: "Find a village without learning the hierarchy",
     }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Map" }).click();
-  await expect(page.getByRole("img", { name: "Synthetic beneficiary coverage map" })).toBeVisible();
+  await expect(page.locator('svg[aria-labelledby*="synthetic-map-title"]')).toBeVisible();
   await expect(
     page.getByText(/shapes do not represent political or administrative boundaries/i),
   ).toBeVisible();
 
   await page.getByRole("link", { name: "Help" }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Understand PM-KISAN in plain language" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Help and guidance" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Explain eKYC/i })).toBeVisible();
 });
 
@@ -55,11 +55,11 @@ test("TEST-CITIZEN compact P2 refund flow creates a mock receipt", async ({ page
     .getByRole("checkbox", { name: /I understand this creates only a mock refund/i })
     .check();
   await page.getByRole("button", { name: "Continue to review" }).click();
-  await page.getByRole("button", { name: "Run mock verification" }).click();
+  await page.getByRole("button", { name: /Check this synthetic request/i }).click();
   await expect(
     page.getByRole("heading", { name: "The demo fields passed synthetic checks" }),
   ).toBeVisible({ timeout: 45_000 });
-  await page.getByRole("button", { name: "Submit to demo" }).click();
+  await page.getByRole("button", { name: /Save this request in the demo/i }).click();
   await expect(page.getByRole("heading", { name: "Request saved in the demo" })).toBeVisible({
     timeout: 45_000,
   });
@@ -74,7 +74,7 @@ test("TEST-CITIZEN dark Hindi mode reflows at 390px", async ({ page }, testInfo)
   await page.getByLabel("Color theme").selectOption("dark");
   await expect(page.locator("html")).toHaveAttribute("lang", "hi");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByRole("link", { name: "भुगतान" })).toBeAttached();
+  await expect(page.getByRole("link", { name: "भुगतान", exact: true })).toBeAttached();
   await expect(page.getByText(/हिन्दी सरल-भाषा मोड चालू है/i)).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth + 1,

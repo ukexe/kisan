@@ -1,13 +1,13 @@
 # UI redesign
 
-Status date: 2026-08-23
+Status date: 2026-08-28
 
 ## Outcome
 
 Kisan Sahayak is now a complete synthetic redesign of the PM-KISAN citizen
 experience. It leads with:
 
-> Everything you need for PM-KISAN. Without figuring out the system.
+> Tell us what you need. We’ll show you where to go.
 
 The recovery engine remains the differentiator, embedded inside Payments rather than
 presented as the whole product. The main journey no longer leads with fixtures, SMS
@@ -40,8 +40,8 @@ Primary navigation:
 - Help
 - Profile
 
-Recovery, Manage Benefits, SMS and Safety remain contextual/secondary. Reviewer tools,
-reset and sign-out remain outside primary citizen navigation.
+Recovery, Manage Benefits, SMS and Safety remain contextual/secondary. Reviewer tools
+live only at `/internal/reviewer`; sign-out remains an account action.
 
 The consumer routes include `/payments`, `/services`, `/profile`, `/registration`,
 `/grievances`, `/beneficiaries`, `/ekyc`, `/help`, `/resources`, `/manage` and `/sms`.
@@ -94,10 +94,12 @@ The reviewer password is a Worker secret, not a Wrangler variable.
 
 ## Design system
 
-The previous override stack was replaced with semantic base/recovery tokens in
-`styles.css` and a separate citizen-service layer in `portal.css`:
+The compatibility styles are now governed by the semantic remaster layer in
+`apps/web/src/design-system.css`, with existing selectors retained only where routes
+still need them:
 
-- surfaces, text, borders and status colours;
+- primary, secondary, accent, surface, text and functional status colours;
+- stable service families for payments, registration, profile, grievance, discovery and help;
 - spacing scale;
 - radii and shadows;
 - typography hierarchy;
@@ -121,6 +123,7 @@ Cards use content-driven grids and `minmax(0, 1fr)`. No desktop card is allowed 
 
 Validated widths:
 
+- 320
 - 360
 - 375
 - 390

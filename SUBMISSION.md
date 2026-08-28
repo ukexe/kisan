@@ -2,8 +2,9 @@
 
 ## Product
 
-Kisan Sahayak is an SMS-first PM-KISAN recovery companion. It turns a missing
-synthetic installment problem into the next responsible actor, exact ask,
+Kisan Sahayak is a modern, task-first PM-KISAN service prototype with recovery
+intelligence throughout. It helps a citizen find a service, understand a synthetic
+status, and turn a missing installment into the next responsible actor, exact ask,
 checklist, self-report, mocked recheck and draft escalation path.
 
 Its primary interface is natural language:
@@ -26,24 +27,24 @@ Its primary interface is natural language:
 - Password: `KISAN-DEMO-2026`
 - Canonical case: `KS-42`
 - Canonical message: `PM Kisan ka paisa nahi aaya`
-- Fallback case: `KS-93`, available from **Reviewer mode**
-- Reset: use **Fresh demo run**; no terminal or database reset is required
+- Fallback case: `KS-93`, available at `/internal/reviewer`
+- Reset: start a fixture at `/internal/reviewer`, or sign out and open a new run
 
 These are public synthetic demo credentials. Do not enter any real government,
 bank, identity or beneficiary information.
 
 ## Three-minute journey
 
-1. Open the public website and understand PM-KISAN in the first viewport.
-2. Click **Try Kisan Sahayak** and sign in.
-3. Start the synthetic conversation.
-4. Send the canonical message in natural language.
-5. See separate eKYC and bank DBT/NPCI recovery cards.
-6. Send `DONE`, then `YES` to record self-report only.
-7. Send `CHECK` for the separate synthetic recheck.
-8. Send `bank wala kar diya`, then explicitly recheck the bank action.
-9. Open the recovery plan and run the synthetic payment cycle.
-10. Use `KS-93` to show the gated, draft-only packet fallback.
+1. Open the public website and enter the canonical message under **What happened?**
+2. Show `You said → Kisan Sahayak understands → service ready`.
+3. Open the matched service and sign in.
+4. See the ₹2,000 Payment Centre and separate eKYC and bank DBT/NPCI recovery cards.
+5. Choose **Mark this step done**, then run the separate synthetic recheck.
+6. Repeat for the bank action.
+7. Open the recovery plan and show the synthetic payment outcome.
+8. Open Registration, Fix details, Grievance, Beneficiary discovery and Help.
+9. Open SMS access for the equivalent guided message journey.
+10. Use `KS-93` at `/internal/reviewer` for the gated, draft-only packet fallback.
 
 ## What is real?
 

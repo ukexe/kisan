@@ -57,11 +57,15 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
   };
 
   return (
-    <section className={`sms-simulator ${className}`} aria-labelledby="sms-simulator-title">
+    <section
+      className={`sms-simulator ${className}`}
+      aria-labelledby="sms-simulator-title"
+      aria-busy={loading}
+    >
       <header className="sms-simulator__header">
         <div>
-          <span className="eyebrow">Tell us what happened</span>
-          <h2 id="sms-simulator-title">Conversation</h2>
+          <span className="eyebrow">Phone message</span>
+          <h2 id="sms-simulator-title">Message Kisan Sahayak</h2>
         </div>
         <LabelChip tone="synthetic" icon={<Smartphone size={13} />}>
           SYNTHETIC DEMO
@@ -99,7 +103,7 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
               <ShieldAlert size={24} aria-hidden="true" />
               <p>Start a private synthetic conversation. Never enter real personal details.</p>
               <ActionButton onClick={ensureSession} disabled={loading}>
-                Start conversation
+                Start synthetic messages
               </ActionButton>
             </div>
           )}
@@ -144,7 +148,7 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
           <button
             type="submit"
             disabled={!message.trim() || !session || loading}
-            aria-label="Send synthetic SMS"
+            aria-label="Send synthetic message"
           >
             <Send size={18} />
           </button>
@@ -152,7 +156,7 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
       </div>
 
       <div className="sms-quick-actions">
-        <span>Try:</span>
+        <span>Suggested messages:</span>
         {suggestedMessages.map((suggestion) => (
           <button
             type="button"
@@ -179,7 +183,8 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
                     : "Ready for a message"}
           </span>
         )}
-        <div className="language-toggle">
+        <fieldset className="language-toggle">
+          <legend className="sr-only">Message language</legend>
           {(["en", "hi", "hi-Latn"] as LanguageCode[]).map((language) => (
             <button
               type="button"
@@ -192,7 +197,7 @@ export function SmsSimulator({ className = "" }: { className?: string }) {
               {language === "en" ? "English" : language === "hi" ? "हिन्दी" : "Hinglish"}
             </button>
           ))}
-        </div>
+        </fieldset>
         <button
           className="text-button"
           type="button"

@@ -34,11 +34,11 @@ test("TEST-CITIZEN mobile correction creates a never-filed receipt", async ({ pa
   await expect(page.getByRole("heading", { level: 1, name: "Update mobile number" })).toBeVisible();
   await page.getByRole("checkbox", { name: /I confirm these are synthetic demo values/i }).check();
   await page.getByRole("button", { name: "Continue to review" }).click();
-  await page.getByRole("button", { name: "Run mock verification" }).click();
+  await page.getByRole("button", { name: /Check the synthetic values/i }).click();
   await expect(
     page.getByRole("heading", { name: "The demo fields passed synthetic checks" }),
   ).toBeVisible({ timeout: 45_000 });
-  await page.getByRole("button", { name: "Submit to demo" }).click();
+  await page.getByRole("button", { name: /Save this correction in the demo/i }).click();
   await expect(page.getByRole("heading", { name: "Request saved in the demo" })).toBeVisible({
     timeout: 45_000,
   });

@@ -12,22 +12,39 @@ import {
 import { ActionButton, LabelChip } from "../components/Shared";
 import { SyntheticServiceFlow } from "../components/SyntheticServiceFlow";
 import { useCitizen } from "../context/CitizenContext";
+import { useLanguage } from "../context/LanguageContext";
+import { formatDisplayDate } from "../lib/format";
 
 export function EkycPage() {
   const { account, requestsFor, transitionServiceRequest, loading } = useCitizen();
+  const { t } = useLanguage();
   const requests = requestsFor("EKYC");
   const latestRequest = requests[0];
-  const completed =
-    account?.eKyc.status === "DONE" || latestRequest?.status === "COMPLETED_SYNTHETIC";
+  const accountComplete = account?.eKyc.status === "DONE";
+  const requestComplete = latestRequest?.status === "COMPLETED_SYNTHETIC";
+  if (!account) {
+    return (
+      <div className="citizen-loading" role="status">
+        <h1>Checking the synthetic eKYC snapshot</h1>
+        <p>Preparing the current state and documented completion choices.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="ekyc-page">
       <ServicePageHeader
         eyebrow="eKYC Centre"
-        title="Understand and complete the right demo step"
-        description="See what eKYC means, why it matters, documented official channels, and what happens after completion."
-        status={completed ? "SYNTHETIC COMPLETE" : "ACTION NEEDED"}
-        statusTone={completed ? "success" : "warning"}
+        title={t("ekyc.title")}
+        description={t("ekyc.description")}
+        status={
+          accountComplete
+            ? "ACCOUNT SNAPSHOT COMPLETE"
+            : requestComplete
+              ? "REQUEST COMPLETE · SNAPSHOT PENDING"
+              : "ACTION NEEDED"
+        }
+        statusTone={accountComplete ? "success" : "warning"}
         backTo="/services"
       />
       <ServicePageLayout
@@ -41,12 +58,20 @@ export function EkycPage() {
         }
       >
         <StatusCaseCard
-          status={completed ? "COMPLETED" : "ACTION NEEDED"}
-          statusTone={completed ? "success" : "warning"}
+          status={
+            accountComplete
+              ? "ACCOUNT COMPLETE"
+              : requestComplete
+                ? "REQUEST COMPLETE"
+                : "ACTION NEEDED"
+          }
+          statusTone={accountComplete ? "success" : "warning"}
           why={
-            completed
-              ? "A synthetic service request completed the demo eKYC state. No identity system was contacted."
-              : "The canonical synthetic payment account shows eKYC as an unresolved prerequisite."
+            accountComplete
+              ? "The synthetic account snapshot records eKYC as complete. No identity system was contacted."
+              : requestComplete
+                ? "The demo service request is complete, but the separate account snapshot still records eKYC as pending. The prototype does not silently merge those records."
+                : "The canonical synthetic payment account shows eKYC as an unresolved prerequisite."
           }
           actions={
             <Link className="button button--secondary" to="/payments">
@@ -56,12 +81,12 @@ export function EkycPage() {
         >
           <DetailList
             items={[
-              { label: "Current state", value: account?.eKyc.status ?? "Loading" },
-              { label: "Financial year", value: account?.eKyc.financialYear ?? "Loading" },
+              { label: "Current state", value: account.eKyc.status },
+              { label: "Financial year", value: account.eKyc.financialYear },
               {
                 label: "Last synthetic check",
-                value: account?.eKyc.lastCheckedAt
-                  ? formatDate(account.eKyc.lastCheckedAt)
+                value: account.eKyc.lastCheckedAt
+                  ? formatDisplayDate(account.eKyc.lastCheckedAt)
                   : "Not checked",
               },
             ]}
@@ -103,7 +128,7 @@ export function EkycPage() {
           </div>
         </ServicePanel>
 
-        {!completed && (
+        {!requestComplete && (
           <ServicePanel title="Demonstrate the eKYC workflow" eyebrow="Synthetic completion">
             <SyntheticServiceFlow
               serviceId="EKYC"
@@ -129,12 +154,17 @@ export function EkycPage() {
                 },
                 {
                   name: "identityToken",
-                  label: "Synthetic identity token",
-                  help: "A clear SYNTH-IDENTITY-* token replaces Aadhaar.",
-                  type: "text",
+                  label: "Demo identity",
+                  help: "Use the bundled synthetic account. No Aadhaar detail is requested.",
+                  type: "select",
                   required: true,
-                  defaultValue: account?.profile.identityToken ?? "SYNTH-IDENTITY-CANONICAL",
-                  safePattern: /^SYNTH-IDENTITY-[A-Z-]+$/u,
+                  defaultValue: account.profile.identityToken,
+                  options: [
+                    {
+                      label: "Current synthetic account",
+                      value: account.profile.identityToken,
+                    },
+                  ],
                 },
                 {
                   name: "consent",
@@ -172,7 +202,7 @@ export function EkycPage() {
                   }
                   disabled={loading}
                 >
-                  <Check size={16} /> Complete and recheck
+                  <Check size={16} /> Record synthetic completion
                 </ActionButton>
               </div>
             </ServicePanel>
@@ -188,12 +218,4 @@ export function EkycPage() {
       </ServicePageLayout>
     </div>
   );
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
 }

@@ -15,7 +15,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ServicePageHeader } from "../components/PortalShared";
 import { LabelChip } from "../components/Shared";
-import { useLanguage } from "../context/LanguageContext";
+import { type UiLanguage, useLanguage } from "../context/LanguageContext";
 import {
   localized,
   PORTAL_SERVICES,
@@ -89,7 +89,7 @@ export function ServicesPage() {
         eyebrow="Task-first service catalog"
         title={t("services.title")}
         description={t("services.description")}
-        status={`${PORTAL_SERVICES.length} WORKING DESTINATIONS`}
+        status={`${PORTAL_SERVICES.length} GUIDED SERVICES`}
         statusTone="success"
         backTo="/app"
         backLabel="Home"
@@ -117,34 +117,39 @@ export function ServicesPage() {
               aria-pressed={category === item.id}
               onClick={() => setCategory(item.id)}
             >
-              {item.label}
+              {categoryFilterLabel(item.id, language)}
             </button>
           ))}
         </fieldset>
       </section>
 
-      <section className="complete-service-grid" aria-live="polite">
+      <p className="service-result-count" aria-live="polite">
+        {services.length} {services.length === 1 ? "service" : "services"} shown
+      </p>
+      <section className="complete-service-grid" aria-label="Available PM-KISAN services">
         {services.map((service) => {
           const Icon = serviceIcon(service.id);
           return (
-            <Link to={service.path} key={service.id}>
+            <Link
+              to={service.path}
+              key={service.id}
+              data-service-family={serviceFamily(service.category)}
+            >
               <header>
                 <span>
                   <Icon size={21} aria-hidden="true" />
                 </span>
                 <div>
-                  <LabelChip tone={service.priority === "P0" ? "warning" : "neutral"}>
-                    {service.priority}
-                  </LabelChip>
+                  <LabelChip tone="neutral">{categoryLabel(service.category)}</LabelChip>
                   {service.observedStatus === "BROKEN_OFFICIAL_ROUTE" && (
-                    <LabelChip tone="danger">OFFICIAL ROUTE GAP</LabelChip>
+                    <LabelChip tone="danger">SOURCE LINK UNAVAILABLE</LabelChip>
                   )}
                 </div>
               </header>
               <h2>{localized(service.title, language)}</h2>
               <p>{localized(service.description, language)}</p>
               <footer>
-                <span>Open service</span>
+                <span>Open {localized(service.title, language)}</span>
                 <ArrowRight size={16} aria-hidden="true" />
               </footer>
             </Link>
@@ -171,4 +176,62 @@ export function ServicesPage() {
       )}
     </div>
   );
+}
+
+function serviceFamily(category: PortalCategory): string {
+  if (category === "PAYMENTS") return "payments";
+  if (category === "REGISTRATION") return "registration";
+  if (category === "PROFILE") return "profile";
+  if (category === "GRIEVANCE") return "grievance";
+  if (category === "DISCOVERY") return "discovery";
+  return "help";
+}
+
+function categoryLabel(category: PortalCategory): string {
+  const labels: Record<PortalCategory, string> = {
+    PAYMENTS: "Payments",
+    REGISTRATION: "Registration",
+    PROFILE: "Fix details",
+    GRIEVANCE: "Grievance",
+    DISCOVERY: "Discovery",
+    MANAGE_BENEFITS: "Manage benefits",
+    HELP: "Help",
+  };
+  return labels[category];
+}
+
+function categoryFilterLabel(category: "ALL" | PortalCategory, language: UiLanguage): string {
+  const labels: Record<UiLanguage, Record<"ALL" | PortalCategory, string>> = {
+    en: {
+      ALL: "All services",
+      PAYMENTS: "Payments",
+      REGISTRATION: "Registration",
+      PROFILE: "Fix details",
+      GRIEVANCE: "Grievance",
+      DISCOVERY: "Beneficiary discovery",
+      MANAGE_BENEFITS: "Manage benefits",
+      HELP: "Help and resources",
+    },
+    hi: {
+      ALL: "सभी सेवाएँ",
+      PAYMENTS: "भुगतान",
+      REGISTRATION: "पंजीकरण",
+      PROFILE: "जानकारी सुधारें",
+      GRIEVANCE: "शिकायत",
+      DISCOVERY: "लाभार्थी खोज",
+      MANAGE_BENEFITS: "लाभ प्रबंधन",
+      HELP: "मदद और संसाधन",
+    },
+    "hi-Latn": {
+      ALL: "Sabhi sevaayein",
+      PAYMENTS: "Payment",
+      REGISTRATION: "Registration",
+      PROFILE: "Details sudhaarein",
+      GRIEVANCE: "Grievance",
+      DISCOVERY: "Beneficiary khoj",
+      MANAGE_BENEFITS: "Benefits sambhalein",
+      HELP: "Madad aur resources",
+    },
+  };
+  return labels[language][category];
 }

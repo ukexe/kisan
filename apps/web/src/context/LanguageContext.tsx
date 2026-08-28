@@ -35,7 +35,19 @@ type CopyKey =
   | "payments.title"
   | "payments.description"
   | "help.title"
-  | "profile.title";
+  | "profile.title"
+  | "profile.description"
+  | "registration.title"
+  | "registration.description"
+  | "registrationStatus.title"
+  | "grievance.title"
+  | "grievance.description"
+  | "beneficiary.title"
+  | "beneficiary.description"
+  | "ekyc.title"
+  | "ekyc.description"
+  | "sms.title"
+  | "sms.description";
 
 const COPY: Record<UiLanguage, Record<CopyKey, string>> = {
   en: {
@@ -74,6 +86,23 @@ const COPY: Record<UiLanguage, Record<CopyKey, string>> = {
       "Status first, explanation second, technical details when you need them.",
     "help.title": "Help and guidance",
     "profile.title": "Your synthetic profile",
+    "profile.description":
+      "See what is recorded, understand why it matters, and fix one thing at a time.",
+    "registration.title": "Register without decoding the portal",
+    "registration.description":
+      "A guided synthetic registration with clear preparation, review, and confirmation.",
+    "registrationStatus.title": "Your registration journey",
+    "grievance.title": "Raise or track a grievance",
+    "grievance.description":
+      "Check whether a grievance is appropriate, prepare a factual case, and follow its demo status.",
+    "beneficiary.title": "Find a village without learning the hierarchy",
+    "beneficiary.description":
+      "Search fictional aggregate coverage with an accessible list and schematic map.",
+    "ekyc.title": "Understand the right eKYC step",
+    "ekyc.description": "See what eKYC means, the documented channels, and what happens next.",
+    "sms.title": "Use Kisan Sahayak through SMS",
+    "sms.description":
+      "Discover a service, understand status, and open a recovery plan through a synthetic message.",
   },
   hi: {
     "nav.home": "होम",
@@ -109,6 +138,18 @@ const COPY: Record<UiLanguage, Record<CopyKey, string>> = {
     "payments.description": "पहले स्थिति, फिर आसान समझ, और ज़रूरत पर तकनीकी विवरण।",
     "help.title": "मदद और मार्गदर्शन",
     "profile.title": "आपकी सिंथेटिक प्रोफ़ाइल",
+    "profile.description": "दर्ज जानकारी देखें, उसका मतलब समझें और एक समय में एक सुधार करें।",
+    "registration.title": "पोर्टल समझे बिना पंजीकरण करें",
+    "registration.description": "तैयारी, समीक्षा और पुष्टि के साथ आसान सिंथेटिक पंजीकरण।",
+    "registrationStatus.title": "आपकी पंजीकरण यात्रा",
+    "grievance.title": "शिकायत बनाएँ या ट्रैक करें",
+    "grievance.description": "पहले देखें शिकायत सही अगला कदम है या नहीं, फिर तथ्यात्मक केस तैयार करें।",
+    "beneficiary.title": "प्रशासनिक क्रम सीखे बिना गाँव खोजें",
+    "beneficiary.description": "सुलभ सूची और सरल मैप से काल्पनिक कुल आँकड़े खोजें।",
+    "ekyc.title": "सही eKYC कदम समझें",
+    "ekyc.description": "eKYC का मतलब, दर्ज चैनल और अगला कदम देखें।",
+    "sms.title": "एसएमएस से किसान सहायक इस्तेमाल करें",
+    "sms.description": "सिंथेटिक संदेश से सेवा खोजें, स्थिति समझें और रिकवरी योजना खोलें।",
   },
   "hi-Latn": {
     "nav.home": "Home",
@@ -145,6 +186,23 @@ const COPY: Record<UiLanguage, Record<CopyKey, string>> = {
     "payments.description": "Pehle status, phir seedhi samajh, aur zaroorat par technical details.",
     "help.title": "Madad aur guidance",
     "profile.title": "Aapki synthetic profile",
+    "profile.description":
+      "Recorded details dekhein, unka matlab samjhein, aur ek baar mein ek correction karein.",
+    "registration.title": "Portal samjhe bina registration karein",
+    "registration.description":
+      "Preparation, review aur confirmation ke saath guided synthetic registration.",
+    "registrationStatus.title": "Aapki registration journey",
+    "grievance.title": "Grievance banayein ya track karein",
+    "grievance.description":
+      "Pehle check karein grievance sahi agla kadam hai, phir factual case taiyar karein.",
+    "beneficiary.title": "Hierarchy seekhe bina gaon dhoondhein",
+    "beneficiary.description":
+      "Accessible list aur simple map se fictional aggregate coverage dekhein.",
+    "ekyc.title": "Sahi eKYC step samjhein",
+    "ekyc.description": "eKYC ka matlab, documented channels aur agla kadam dekhein.",
+    "sms.title": "SMS se Kisan Sahayak use karein",
+    "sms.description":
+      "Synthetic message se service dhoondhein, status samjhein aur recovery plan kholein.",
   },
 };
 
@@ -168,7 +226,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    document.documentElement.lang = language === "hi" ? "hi" : "en";
+    document.documentElement.lang = language;
     document.documentElement.dataset.language = language;
   }, [language]);
 
@@ -210,8 +268,12 @@ export function LanguageToggle({ compact = false }: { compact?: boolean }) {
         aria-label="Language"
       >
         <option value="en">English</option>
-        <option value="hi">हिन्दी</option>
-        <option value="hi-Latn">Hinglish</option>
+        <option value="hi" lang="hi">
+          हिन्दी
+        </option>
+        <option value="hi-Latn" lang="hi-Latn">
+          Hinglish
+        </option>
       </select>
     </label>
   );

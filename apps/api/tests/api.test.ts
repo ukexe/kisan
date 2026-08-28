@@ -34,6 +34,7 @@ function bindings(): Env & { DEMO_SESSION_SECRET: string; KS_REVIEWER_PASSWORD: 
     OPENAI_TIMEOUT_MS: "8000",
     SMS_PROVIDER: "mock",
     SMS_LIVE_ENABLED: "false",
+    SMS_LIVE_AI_ENABLED: "false",
     SMS_PUBLIC_NUMBER: "",
     SMS_FROM_NUMBER: "",
     CORS_ORIGINS: "http://localhost:5173,http://localhost:8787",
@@ -57,6 +58,21 @@ function liveBindings() {
     SMS_API_SECRET: "sinch-api-test",
     SMS_WEBHOOK_SECRET: "sinch-webhook-test",
     SMS_DEMO_PHONE_E164: "+919876543210",
+    SMS_PHONE_HASH_SECRET: "phone-hash-test",
+  };
+}
+
+function httpsmsBindings() {
+  return {
+    ...bindings(),
+    SMS_PROVIDER: "httpsms",
+    SMS_LIVE_ENABLED: "true",
+    SMS_LIVE_AI_ENABLED: "false",
+    SMS_PUBLIC_NUMBER: "+919999999999",
+    SMS_FROM_NUMBER: "+919999999999",
+    SMS_API_KEY: "httpsms-api-test",
+    SMS_WEBHOOK_SECRET: "httpsms-webhook-test",
+    SMS_DEMO_PHONE_ALLOWLIST: "+919876543210,+919123456789",
     SMS_PHONE_HASH_SECRET: "phone-hash-test",
   };
 }
@@ -511,6 +527,143 @@ describe("TEST-API synthetic HTTP contract", () => {
     }
   });
 
+  it("runs a two-phone httpSMS CloudEvent conversation and delivery update", async () => {
+    const app = createKisanSahayakApp({
+      repository: new InMemoryKisanSahayakRepository(),
+    });
+    let sends = 0;
+    vi.stubGlobal(
+      "fetch",
+      async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+        sends += 1;
+        expect(String(input)).toBe("https://api.httpsms.com/v1/messages/send");
+        expect(new Headers(init?.headers).get("x-api-key")).toBe("httpsms-api-test");
+        const body = JSON.parse(String(init?.body)) as Record<string, string>;
+        expect(body.from).toBe("+919999999999");
+        expect(body.to).toBe("+919123456789");
+        expect(body.request_id).toBeTruthy();
+        return new Response(
+          JSON.stringify({
+            status: "success",
+            data: { id: "HTTPSMS-OUT-API-001", status: "pending" },
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        );
+      },
+    );
+
+    const callbackUrl = "http://localhost/webhooks/sms/httpsms";
+    const event = {
+      data: {
+        contact: "+919123456789",
+        content: "PM Kisan ka paisa nahi aaya",
+        message_id: "HTTPSMS-IN-API-001",
+        owner: "+919999999999",
+        sim: "SIM1",
+        timestamp: new Date().toISOString(),
+        user_id: "user-test",
+      },
+      datacontenttype: "application/json",
+      id: "HTTPSMS-EVENT-API-001",
+      source: "/v1/messages/receive",
+      specversion: "1.0",
+      time: new Date().toISOString(),
+      type: "message.phone.received",
+    };
+    const rawBody = JSON.stringify(event);
+    const token = await httpsmsWebhookJwt("httpsms-webhook-test", callbackUrl);
+    const request = {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        "X-Event-Type": "message.phone.received",
+      },
+      body: rawBody,
+    };
+
+    try {
+      const first = await app.request("/webhooks/sms/httpsms", request, httpsmsBindings());
+      expect(first.status).toBe(200);
+      expect(
+        z.object({ accepted: z.literal(true), replayed: z.boolean() }).parse(await first.json())
+          .replayed,
+      ).toBe(false);
+
+      const replay = await app.request("/webhooks/sms/httpsms", request, httpsmsBindings());
+      expect(replay.status).toBe(200);
+      expect(
+        z.object({ accepted: z.literal(true), replayed: z.boolean() }).parse(await replay.json())
+          .replayed,
+      ).toBe(true);
+      expect(sends).toBe(1);
+
+      const deliveryUrl = "http://localhost/webhooks/sms/httpsms/delivery";
+      const deliveryEvent = {
+        data: {
+          contact: "+919123456789",
+          content: "Synthetic reply",
+          id: "HTTPSMS-OUT-API-001",
+          owner: "+919999999999",
+          request_id: "session-test",
+          sim: "SIM1",
+          timestamp: new Date().toISOString(),
+          user_id: "user-test",
+        },
+        datacontenttype: "application/json",
+        id: "HTTPSMS-DELIVERY-EVENT-API-001",
+        source: "/v1/messages/HTTPSMS-OUT-API-001/events",
+        specversion: "1.0",
+        time: new Date().toISOString(),
+        type: "message.phone.delivered",
+      };
+      const deliveryBody = JSON.stringify(deliveryEvent);
+      const deliveryToken = await httpsmsWebhookJwt("httpsms-webhook-test", deliveryUrl);
+      const delivery = await app.request(
+        "/webhooks/sms/httpsms/delivery",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${deliveryToken}`,
+            "Content-Type": "application/json",
+            "X-Event-Type": "message.phone.delivered",
+          },
+          body: deliveryBody,
+        },
+        httpsmsBindings(),
+      );
+      expect(delivery.status).toBe(200);
+      expect(
+        z
+          .object({ accepted: z.literal(true), deliveryState: z.literal("DELIVERED") })
+          .parse(await delivery.json()).deliveryState,
+      ).toBe("DELIVERED");
+
+      const feed = await app.request("/v1/sms/live-feed", undefined, httpsmsBindings());
+      expect(feed.status).toBe(200);
+      const feedPayload = z
+        .object({
+          result: z.object({
+            configured: z.literal(true),
+            provider: z.literal("httpsms"),
+            messages: z.array(
+              z.object({
+                direction: z.string(),
+                deliveryState: z.string(),
+              }),
+            ),
+          }),
+        })
+        .parse(await feed.json()).result;
+      expect(feedPayload.messages.at(-1)?.deliveryState).toBe("DELIVERED");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("rejects unsigned and non-allowlisted live SMS webhooks", async () => {
     const app = createKisanSahayakApp({
       repository: new InMemoryKisanSahayakRepository(),
@@ -572,4 +725,32 @@ async function webhookHmac(value: string, secret: string): Promise<string> {
   );
   const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
   return btoa(String.fromCharCode(...bytes));
+}
+
+async function httpsmsWebhookJwt(secret: string, audience: string): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64Url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const claims = base64Url(
+    JSON.stringify({
+      iss: "api.httpsms.com",
+      sub: "httpsms-user-test",
+      aud: audience,
+      iat: now,
+      nbf: now - 1,
+      exp: now + 10 * 60,
+    }),
+  );
+  const signature = await webhookHmac(`${header}.${claims}`, secret);
+  return `${header}.${claims}.${signature
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/u, "")}`;
+}
+
+function base64Url(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/u, "");
 }

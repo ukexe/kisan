@@ -1,6 +1,6 @@
 # Final validation
 
-Validation date: 2026-08-23
+Validation date: 2026-08-28
 
 ## Build and code quality
 
@@ -11,17 +11,19 @@ Validation date: 2026-08-23
 - Wrangler dry-run bundle: passed;
 - generated Worker bindings: current;
 - production dependency audit: no known vulnerabilities;
-- `pnpm check`: passed.
+- `pnpm check`: passed after the final design-system and route changes.
+- `pnpm check:full`: passed.
+- private httpSMS Wrangler dry run: passed without deploying it.
 
-Local runtime warning: the workstation uses Node 22.11.0 while the repository,
-Vite and `.node-version` require Node 22.12.0 or newer. CI uses 22.12.0.
+The workstation uses Node 22.23.2. `.node-version` and CI remain pinned to the
+supported 22.12.0 baseline.
 
 ## Unit and integration tests
 
-- test files: 11 passed;
-- tests: 104 passed;
-- PostgreSQL integration used an isolated PostgreSQL 17 database;
-- no unit/integration skips in the final database-backed run.
+- test files: 14 passed, 1 PostgreSQL file skipped because `DATABASE_URL` was
+  intentionally absent from the test process;
+- tests: 135 passed, 2 database-dependent tests skipped;
+- all deterministic domain, API, safety, SMS and state-transition tests passed.
 
 Coverage includes:
 
@@ -42,49 +44,46 @@ Coverage includes:
 
 Final local Playwright:
 
-- 26 passed;
-- 10 intentional project skips;
+- 42 passed;
+- 45 intentional project/opt-in skips;
 - desktop Chromium, Pixel-class mobile and explicit 360px project;
-- responsive matrix: 360, 375, 390 and 412px.
+- responsive matrix: 320, 360, 375, 390 and 412px;
+- all consumer route families checked at 390px with no horizontal overflow;
+- canonical `KS-42` and `KS-93` passed on all three projects;
+- public interpretation, Hindi interaction, dark-mode persistence and empty login passed;
+- route-wide Axe checks produced no automated violations;
+- form-error focus/linkage, reduced motion, forced colors, invalid routes and one shared
+  SMS poller are covered.
 
-Final deployed Playwright against
-`https://kisan-sahayak.ukexe06.workers.dev`:
-
-- 26 passed;
-- 10 intentional project skips;
-- canonical `KS-42` passed on all three projects;
-- `KS-93` packet fallback passed on all three projects;
-- public story, Hindi interaction, dark-mode persistence and empty login passed;
-- serious/critical axe checks passed for public, login and diagnosed recovery.
-
-The ten skips are expected: performance runs once on desktop; the four explicit
-viewport-matrix tests run once on desktop rather than repeating in both mobile
-projects.
+The skips are intentional: desktop-only route matrices and performance are not
+repeated in mobile projects, and visual regression is opt-in with
+`VISUAL_REGRESSION=1` on Windows Chromium.
 
 ## Performance
 
-Final deployed three-sample result:
+Final local three-sample result:
 
-- median LCP: 392 ms;
+- median LCP: 500 ms in the dedicated final run (348 ms in the full gate);
 - CLS: 0;
-- maximum measured interaction latency: 136 ms;
-- worst first deployed sample LCP: 1,772 ms;
+- median measured interaction latency: 80 ms;
+- median TTFB: 53.5 ms;
+- worst cold sample LCP: 928 ms;
 - performance budgets passed.
 
 Built initial application assets:
 
-- main JS: approximately 89.65 KB gzip;
-- main CSS: approximately 9.81 KB gzip;
+- loaded JavaScript: approximately 334 KB decoded on the public route;
+- CSS: approximately 155 KB decoded / 24.5 KB gzip;
 - no video, heavy animation library, analytics or tracker.
 
 ## Visual QA
 
 Manually inspected:
 
-- public, login, conversation and recovery routes;
-- 1440px desktop and 360px mobile;
+- public hub, login, services, payment, recovery, grievance and beneficiary map;
+- 1280px desktop and 390px mobile;
 - light and dark themes;
-- mobile drawer/backdrop;
+- mobile drawer, bottom navigation and desktop shell;
 - interpretation stages;
 - recovery cards and collapsed secondary detail;
 - empty login and storage;
@@ -92,23 +91,19 @@ Manually inspected:
 - no collapsed card columns;
 - no citizen audit trail/internal IDs.
 
-Representative deployed screenshots:
-
-- public desktop: `page-2026-08-22T20-55-58-981Z.png`;
-- empty mobile login: `page-2026-08-22T20-56-58-155Z.png`.
+Eight committed Playwright baselines cover public desktop/light, public mobile/dark,
+empty login, services, Payment Centre, recovery cards, Grievance Centre and the
+beneficiary map. The opt-in visual suite passed after the final snapshot update.
 
 ## Deployment
 
 - Cloudflare Worker: `kisan-sahayak`;
 - public URL: <https://kisan-sahayak.ukexe06.workers.dev/>;
-- runtime implementation commit: `2330817`;
-- code upload version: `482a3446-d1d7-4a80-943d-87f88ae63895`;
-- current secret-change version: `94fc844c-c98b-4083-b7c9-41ce8871c543`;
-- Worker startup time reported by deploy: 41 ms;
-- PostgreSQL through Hyperdrive: ready;
-- `/ready`: passed;
-- `/health`: passed;
-- final deployed browser suite: passed.
+- Wrangler 4.127.1 authentication: passed;
+- runtime implementation commit: recorded after the remaster commit;
+- final code upload version: recorded after deployment;
+- PostgreSQL through Hyperdrive, `/ready`, `/health`, and deployed browser smoke:
+  verified after deployment.
 
 Configured secret names:
 
@@ -137,21 +132,21 @@ Implemented:
 
 - `SmsProvider` abstraction;
 - mock provider;
-- selected Sinch live adapter;
+- Sinch and private httpSMS live adapters;
 - inbound and delivery webhooks;
 - raw-body HMAC, timestamp/nonce and replay checks;
-- one-phone allowlist and keyed hash;
+- maximum two-phone allowlist and keyed hashes;
 - fixed/template outbound response layer;
 - redacted live browser polling projection;
 - STOP/HELP precedence;
 - duplicate-safe processing.
 
-Not externally available:
+Not enabled in the safe public release:
 
-- no Sinch India Extended Short Code;
-- no DLT/provider approval;
-- no live SMS credentials;
-- no actual-phone test.
+- no public India production sender route;
+- no claim of DLT/provider production approval;
+- no public live-SMS credentials or phone allowlist;
+- no live-phone result is substituted with a fake carrier event.
 
 Therefore the deployed UI correctly reports `SYNTHETIC DEMO`. Real SMS must not be
 claimed.

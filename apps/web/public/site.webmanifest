@@ -1,11 +1,11 @@
 {
   "name": "Kisan Sahayak",
   "short_name": "Kisan Sahayak",
-  "description": "Independent SMS-first PM-KISAN recovery prototype.",
+  "description": "Independent public-service prototype for finding PM-KISAN tasks, understanding synthetic status, and following a recovery plan.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f5f7f2",
-  "theme_color": "#163c33",
+  "background_color": "#f7f6f1",
+  "theme_color": "#0d4d42",
   "icons": [
     {
       "src": "/favicon.svg",

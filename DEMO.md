@@ -26,11 +26,12 @@ No terminal or database edit is needed during judging.
 
 1. Open the public page:
 
-   > Everything you need for PM-KISAN. Without figuring out the system.
+   > Tell us what you need. We’ll show you where to go.
 
 2. Point out **Check payment**, **Register**, **Fix details**, **Grievance**,
    **Beneficiary list**, **eKYC**, and the independent-prototype disclosure.
-3. Click **Open synthetic demo**, sign in, and type:
+3. Type the message in **What happened?**, show the interpretation preview, open the matched
+   service, and sign in:
 
    ```text
    PM Kisan ka paisa nahi aaya
@@ -80,7 +81,7 @@ Show:
 
 ### 1:35–2:15 — truthful completion and recheck
 
-Choose **I did this** on the eKYC card. Explain that this records self-report only;
+Choose **Mark this step done** on the eKYC card. Explain that this records self-report only;
 it does not update PM-KISAN or eKYC. Then choose **Recheck synthetic case**.
 
 Repeat for the bank card. The separate deterministic recheck clears only the selected
@@ -91,7 +92,7 @@ or `bank wala kar diya`; the same recovery case and state boundaries apply.
 
 ### 2:15–2:40 — outcome
 
-Open **Recovery plan** and choose **Continue synthetic example** after both visible prerequisites clear.
+Open **Recovery plan** and choose **Show the synthetic payment outcome** after both visible prerequisites clear.
 
 Say clearly:
 
@@ -123,7 +124,7 @@ Current status: no Sinch India Extended Short Code is provisioned, so this path 
 
 ## Packet fallback
 
-1. Open **Reviewer tools**.
+1. Open the protected `/internal/reviewer` route.
 2. Select **Start packet fallback**.
 3. Send `STATUS`.
 4. Open **Recovery plan**.
@@ -147,6 +148,7 @@ The workflow never depends on model availability.
 
 ## Reset
 
-Use **Fresh demo run** or **Reviewer tools**. This rotates only the signed synthetic reviewer run.
+Use `/internal/reviewer` to start a fresh fixture, or sign out and open a new reviewer session.
+This rotates only the signed synthetic reviewer run.
 
 The future live-SMS canonical contact requires an operator-only reset and repeated phone preflight; see `LIVE_SMS_DEMO.md`.

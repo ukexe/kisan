@@ -1,46 +1,49 @@
 # Live SMS demo
 
-Status: architecture complete; telecom route not provisioned
+Status: private two-person httpSMS route implemented; credentials and phone provisioning required
 
 ## SMS provider
 
-Primary target: **Sinch India Extended Short Code 2-way**.
+Private hackathon route: **httpSMS with one team-owned Android gateway**.
+
+Future production target: **Sinch India Extended Short Code 2-way** or another
+DLT-capable A2P route.
 
 The current deployment uses `MockSmsProvider`.
 
+The private setup and acceptance test are in
+[HTTPSMS_HACKATHON_DEMO.md](HTTPSMS_HACKATHON_DEMO.md).
+
 ## Number
 
-Not provisioned.
+The private gateway number is supplied at deployment time and is not committed.
 
-Do not publish a number until Sinch confirms MO+MT carrier reachability and the route passes repeated phone tests.
+Share it only with the builder and judge after the closed-loop phone test passes.
 
 ## Webhook
 
 Inbound:
 
 ```text
-POST https://kisan-sahayak.ukexe06.workers.dev/webhooks/sms/sinch
+POST https://kisan-sahayak.ukexe06.workers.dev/webhooks/sms/httpsms
 ```
 
 Delivery:
 
 ```text
-POST https://kisan-sahayak.ukexe06.workers.dev/webhooks/sms/sinch/delivery
+POST https://kisan-sahayak.ukexe06.workers.dev/webhooks/sms/httpsms/delivery
 ```
 
 Both are closed while `SMS_LIVE_ENABLED=false`.
 
 ## Setup
 
-1. Complete provider/KYC/DLT onboarding.
-2. Allocate the extended short code.
-3. Approve the bounded localized response templates.
-4. Enable HMAC callback authentication.
-5. Configure the inbound and delivery URLs.
-6. Add Cloudflare secrets from `SMS_LIVE_INTEGRATION.md`.
-7. Set the public/from code.
-8. Set `SMS_PROVIDER=sinch` and `SMS_LIVE_ENABLED=true`.
-9. deploy and run the real-phone gate.
+1. Prepare the team-owned Android gateway and confirm it is online.
+2. Configure the inbound and delivery webhooks with one signing key.
+3. Add the six SMS secrets from `HTTPSMS_HACKATHON_DEMO.md`.
+4. Add the builder and judge to the two-phone allowlist.
+5. Deploy with `pnpm deploy:httpsms-demo`.
+6. Run the real-phone acceptance test.
 
 ## Environment
 
@@ -48,7 +51,8 @@ Use separate development, preview and production provider credentials. Never use
 
 ## Demo phone
 
-One consented, team-owned Indian handset stored as the Cloudflare secret `SMS_DEMO_PHONE_E164`.
+One or two consented test handsets stored as the comma-separated Cloudflare
+secret `SMS_DEMO_PHONE_ALLOWLIST`.
 
 It maps to canonical synthetic case `KS-42`. It is a channel identifier, not identity proof.
 
@@ -106,7 +110,7 @@ Never use a prerecorded or fabricated phone event as live.
 
 Simulator:
 
-- use **Fresh demo run** or **Reviewer tools**.
+- use `/internal/reviewer` to start a selected fixture, or sign out and open a new reviewer run.
 
 Future live route:
 

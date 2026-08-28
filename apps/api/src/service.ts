@@ -19,6 +19,7 @@ import {
   RULE_VERSION,
   SENSITIVE_DATA_WARNING,
   type SmsMessage,
+  type SmsProviderId,
   type SmsSession,
   type StatusFlags,
   SYNTHETIC_WATERMARK,
@@ -52,12 +53,13 @@ import type { KisanSahayakRepository } from "./repository";
 export interface ServiceConfiguration {
   openAi?: OpenAiConfiguration;
   smsProvider?: SmsProvider;
+  smsRecipientForPhoneHash?: (phoneHash: string) => Promise<string | undefined>;
   mockAdapters?: MockPMKisanAdapter;
   now?: () => Date;
 }
 
 export interface InboundSmsInput {
-  provider: "simulator" | "development" | "sinch" | "exotel" | "production-placeholder";
+  provider: SmsProviderId;
   providerMessageId: string;
   phoneHash: string;
   body: string;
@@ -111,6 +113,7 @@ export class KisanSahayakService {
   readonly metrics = new MetricsRegistry();
   private readonly adapters: MockPMKisanAdapter;
   private readonly smsProvider: SmsProvider;
+  private readonly smsRecipientForPhoneHash: (phoneHash: string) => Promise<string | undefined>;
   private readonly now: () => Date;
   private readonly openAi: OpenAiConfiguration;
 
@@ -120,6 +123,8 @@ export class KisanSahayakService {
   ) {
     this.adapters = configuration.mockAdapters ?? createMockPMKisanAdapter();
     this.smsProvider = configuration.smsProvider ?? new MockSmsProvider();
+    this.smsRecipientForPhoneHash =
+      configuration.smsRecipientForPhoneHash ?? (async () => undefined);
     this.now = configuration.now ?? (() => new Date());
     this.openAi = configuration.openAi ?? {};
   }
@@ -1682,7 +1687,14 @@ export class KisanSahayakService {
       (session) => session.caseId === caseState.caseId && session.optInStatus === "OPTED_IN",
     );
     for (const session of sessions) {
-      const message = await this.sendTemplate(session, templateId, variables, session.languageCode);
+      const recipient = await this.smsRecipientForPhoneHash(session.phoneHash);
+      const message = await this.sendTemplate(
+        session,
+        templateId,
+        variables,
+        session.languageCode,
+        recipient,
+      );
       session.messages.push(message);
       session.currentSmsState = "KS_SMS_AWAITING_INTENT";
       await this.repository.saveSmsSession(session);

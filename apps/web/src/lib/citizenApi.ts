@@ -316,6 +316,7 @@ export const citizenApi = {
 };
 
 function normalizeAccount(account: DomainCitizenAccount): SyntheticCitizenAccount {
+  const eKycDone = account.eKyc.status === "DONE_SYNTHETIC";
   const installments = account.installments
     .map((installment, index): CitizenInstallment => {
       const credited = installment.status === "CREDITED_SYNTHETIC";
@@ -341,14 +342,14 @@ function normalizeAccount(account: DomainCitizenAccount): SyntheticCitizenAccoun
           : returned
             ? "RETURNED_SYNTHETIC"
             : processing
-              ? "ACTION_NEEDED"
+              ? "PROCESSING"
               : "NOT_STARTED",
         bankAlias: installment.detail.bankAlias,
         paymentMode: installment.detail.paymentMode,
         utrReference: installment.detail.transactionReference,
         creditedAt: installment.detail.creditedDate,
         reason: installment.detail.stageDetail,
-        stages: paymentStages(installment.status, installment.detail.creditedDate),
+        stages: paymentStages(installment.status, installment.detail.creditedDate, eKycDone),
       };
     })
     .reverse();
@@ -404,17 +405,33 @@ function normalizeAccount(account: DomainCitizenAccount): SyntheticCitizenAccoun
 function paymentStages(
   status: DomainCitizenAccount["installments"][number]["status"],
   creditedDate?: string,
+  eKycDone = false,
 ): CitizenInstallmentStage[] {
   const credited = status === "CREDITED_SYNTHETIC";
   const returned = status === "RETURNED_SYNTHETIC";
+  const processing = status === "PROCESSING_SYNTHETIC";
   return [
     { id: "eligibility", label: "Eligibility and record", status: "COMPLETE" },
-    { id: "ekyc", label: "eKYC prerequisite", status: "COMPLETE" },
-    { id: "order", label: "Payment order", status: "COMPLETE" },
+    {
+      id: "ekyc",
+      label: "Identity verification (eKYC)",
+      status: eKycDone ? "COMPLETE" : "ATTENTION",
+    },
+    {
+      id: "order",
+      label: "Payment order",
+      status: credited || returned || processing || eKycDone ? "COMPLETE" : "PENDING",
+    },
     {
       id: "bank",
       label: "Bank processing",
-      status: returned ? "ATTENTION" : credited ? "COMPLETE" : "CURRENT",
+      status: returned
+        ? "ATTENTION"
+        : credited
+          ? "COMPLETE"
+          : processing || eKycDone
+            ? "CURRENT"
+            : "PENDING",
     },
     {
       id: "credited",
@@ -480,16 +497,12 @@ function flattenGeography(catalog: SyntheticGeographyCatalog): GeographyNode[] {
       geographyId: id,
       parentId,
       level,
-      name,
+      name: friendlyGeographyName(name),
       beneficiaryCount,
       paidCurrentCount: Math.max(0, beneficiaryCount - requestCount),
       pendingCount: requestCount,
       eKycCompleteCount: Math.floor(beneficiaryCount * 0.88),
       trendPercent: Number((((id.length % 7) - 2) / 2).toFixed(1)),
-      aliases:
-        level === "VILLAGE"
-          ? ["SYNTH-BENEFICIARY-A", "SYNTH-BENEFICIARY-B", "SYNTH-BENEFICIARY-C"]
-          : undefined,
     });
   };
   for (const state of catalog.states) {
@@ -543,6 +556,15 @@ function flattenGeography(catalog: SyntheticGeographyCatalog): GeographyNode[] {
     }
   }
   return nodes;
+}
+
+function friendlyGeographyName(value: string): string {
+  const words = value
+    .replace(/^SYNTH-(?:STATE|DISTRICT|SUB-DISTRICT|SUBDISTRICT|BLOCK|VILLAGE)-/u, "")
+    .split("-")
+    .filter(Boolean)
+    .map((word) => `${word.charAt(0)}${word.slice(1).toLocaleLowerCase("en-IN")}`);
+  return `${words.join(" ") || "Demo area"} (fictional)`;
 }
 
 function normalizeContact(contact: SyntheticPointOfContact): SyntheticContact {

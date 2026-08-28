@@ -2,6 +2,7 @@ import {
   applyMonotonicDeliveryState,
   ExotelSmsProvider,
   estimateSmsSegments,
+  HttpsmsSmsProvider,
   parseSmsCommand,
   renderSmsTemplate,
   SinchSmsProvider,
@@ -116,6 +117,120 @@ describe("TEST-SMS templates and delivery", () => {
 });
 
 describe("TEST-SMS live provider adapters", () => {
+  it("sends an httpSMS reply with API authentication and stable request correlation", async () => {
+    const provider = new HttpsmsSmsProvider({
+      apiKey: "httpsms-api-test",
+      fromNumber: "+919999999999",
+      fetchImpl: async (input, init) => {
+        expect(String(input)).toBe("https://api.httpsms.com/v1/messages/send");
+        expect(init?.method).toBe("POST");
+        expect(new Headers(init?.headers).get("x-api-key")).toBe("httpsms-api-test");
+        const body = JSON.parse(String(init?.body)) as Record<string, string>;
+        expect(body).toEqual({
+          from: "+919999999999",
+          to: "+919876543210",
+          content: "Synthetic recovery plan ready.",
+          request_id: "session-test:reply:1",
+        });
+        return new Response(
+          JSON.stringify({
+            status: "success",
+            data: { id: "httpsms-out-001", status: "pending" },
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        );
+      },
+    });
+    const message = await provider.sendMessage(
+      {
+        smsSessionId: "session-test",
+        provider: "httpsms",
+        direction: "OUTBOUND",
+        body: "Synthetic recovery plan ready.",
+        languageCode: "en",
+        deliveryState: "QUEUED",
+        safetyResult: "PASS",
+      },
+      { to: "+919876543210", idempotencyKey: "session-test:reply:1" },
+    );
+    expect(message.providerMessageId).toBe("httpsms-out-001");
+    expect(message.deliveryState).toBe("SUBMITTED");
+    expect(JSON.stringify(message)).not.toContain("+919876543210");
+  });
+
+  it("verifies and normalizes an httpSMS CloudEvent webhook", async () => {
+    const provider = new HttpsmsSmsProvider({
+      apiKey: "httpsms-api-test",
+      fromNumber: "+919999999999",
+    });
+    const callbackUrl = "https://example.test/webhooks/sms/httpsms";
+    const event = {
+      data: {
+        contact: "+919876543210",
+        content: "PM Kisan ka paisa nahi aaya",
+        message_id: "httpsms-in-001",
+        owner: "+919999999999",
+        sim: "SIM1",
+        timestamp: new Date().toISOString(),
+        user_id: "user-test",
+      },
+      datacontenttype: "application/json",
+      id: "httpsms-event-001",
+      source: "/v1/messages/receive",
+      specversion: "1.0",
+      time: new Date().toISOString(),
+      type: "message.phone.received",
+    };
+    const rawBody = JSON.stringify(event);
+    const token = await httpsmsJwt("httpsms-webhook-test", callbackUrl);
+    await expect(
+      provider.validateWebhookSignature({
+        rawBody,
+        url: callbackUrl,
+        secret: "httpsms-webhook-test",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "x-event-type": "message.phone.received",
+        },
+      }),
+    ).resolves.toBe(true);
+    await expect(
+      provider.validateWebhookSignature({
+        rawBody,
+        url: `${callbackUrl}/wrong`,
+        secret: "httpsms-webhook-test",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "x-event-type": "message.phone.received",
+        },
+      }),
+    ).resolves.toBe(false);
+    await expect(
+      provider.validateWebhookSignature({
+        rawBody: JSON.stringify({
+          ...event,
+          data: { ...event.data, owner: "+918888888888" },
+        }),
+        url: callbackUrl,
+        secret: "httpsms-webhook-test",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "x-event-type": "message.phone.received",
+        },
+      }),
+    ).resolves.toBe(false);
+
+    const inbound = provider.normalizeMessage(event);
+    expect(inbound.provider).toBe("httpsms");
+    expect(inbound.providerMessageId).toBe("httpsms-in-001");
+    expect(inbound.metadata.providerEventId).toBe("httpsms-event-001");
+    expect(inbound.senderAddress).toBe("+919876543210");
+    expect(inbound.recipientAddress).toBe("+919999999999");
+  });
+
   it("verifies and normalizes a signed Sinch inbound webhook", async () => {
     const provider = new SinchSmsProvider({
       servicePlanId: "plan-test",
@@ -243,4 +358,32 @@ async function hmac(value: string, secret: string, encoding: "base64" | "hex"): 
     return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   }
   return btoa(String.fromCharCode(...bytes));
+}
+
+async function httpsmsJwt(secret: string, audience: string): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64Url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const claims = base64Url(
+    JSON.stringify({
+      iss: "api.httpsms.com",
+      sub: "httpsms-user-test",
+      aud: audience,
+      iat: now,
+      nbf: now - 1,
+      exp: now + 10 * 60,
+    }),
+  );
+  const signature = await hmac(`${header}.${claims}`, secret, "base64");
+  return `${header}.${claims}.${signature
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/u, "")}`;
+}
+
+function base64Url(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/u, "");
 }
