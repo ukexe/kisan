@@ -1294,11 +1294,33 @@
     min-inline-size: 0;
   }
 
+  .sms-access-simulator {
+    inline-size: 100%;
+    max-inline-size: none;
+    margin: 0;
+  }
+
   .sms-simulator {
+    display: block;
+    inline-size: 100%;
+    max-inline-size: none;
+    margin: 0;
     padding: 0;
     border: 0;
     background: transparent;
     box-shadow: none;
+    grid-template-columns: none;
+  }
+
+  .sms-access-simulator
+    :where(
+      .phone-shell,
+      .sms-quick-actions,
+      .sms-simulator__footer,
+      .simulator-case-note
+    ) {
+    grid-row: auto;
+    grid-column: auto;
   }
 
   .sms-conversation {
@@ -1952,6 +1974,17 @@
     color: var(--color-text);
   }
 
+  :root[data-theme="dark"]
+    :where(
+      .sms-conversation .message-bubble--inbound .message-bubble__sender,
+      .sms-conversation .message-bubble--inbound footer,
+      .sms-conversation .message-bubble--inbound .sms-delivery-label,
+      .live-conversation article.is-citizen small,
+      .live-conversation article.is-citizen .sms-delivery-label
+    ) {
+    color: var(--color-on-primary-fill);
+  }
+
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme])
       :where(
@@ -1962,6 +1995,17 @@
         .live-conversation article .sms-delivery-label
       ) {
       color: var(--color-text);
+    }
+
+    :root:not([data-theme])
+      :where(
+        .sms-conversation .message-bubble--inbound .message-bubble__sender,
+        .sms-conversation .message-bubble--inbound footer,
+        .sms-conversation .message-bubble--inbound .sms-delivery-label,
+        .live-conversation article.is-citizen small,
+        .live-conversation article.is-citizen .sms-delivery-label
+      ) {
+      color: var(--color-on-primary-fill);
     }
   }
 
@@ -2318,7 +2362,7 @@
     }
   }
 
-  @container sms-region (min-width: 42rem) {
+  @container sms-region (min-width: 60rem) {
     .sms-access-primary {
       grid-template-columns: minmax(0, 25rem) minmax(0, 28rem);
       justify-content: center;

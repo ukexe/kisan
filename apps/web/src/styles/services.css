@@ -542,14 +542,17 @@
   .home-service-catalog__grid {
     display: grid;
     gap: var(--space-3);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .home-service-card {
     display: grid;
+    min-block-size: 0;
     align-items: start;
+    align-content: start;
     gap: var(--space-3);
     padding: var(--space-4);
+    overflow: visible;
     border: var(--border-1) solid var(--color-border);
     border-block-start: var(--border-accent) solid var(--service-accent);
     border-radius: var(--radius-md);
@@ -557,6 +560,7 @@
     color: var(--color-text);
     text-decoration: none;
     grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
     transition:
       border-color var(--motion-fast) var(--motion-ease),
       background-color var(--motion-fast) var(--motion-ease),
@@ -597,6 +601,18 @@
     font-size: var(--type-control);
     font-weight: var(--weight-bold);
     grid-column: 1 / -1;
+  }
+
+  @container card-grid (min-width: 42rem) {
+    .home-service-catalog__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @container card-grid (min-width: 60rem) {
+    .home-service-catalog__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 
   .services-page__header {

@@ -494,7 +494,7 @@
 
   .profile-field-row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
     padding-block: var(--space-4);
     border-block-start: var(--border-1, 1px) solid var(--color-border);
@@ -510,13 +510,19 @@
   }
 
   .profile-field-row dt {
+    display: grid;
+    min-inline-size: 0;
+    align-items: center;
+    gap: var(--space-3);
     color: var(--color-text-muted);
     font-size: var(--type-label, var(--type-small));
     font-weight: var(--weight-semibold, 600);
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
   .profile-field-row dd {
     margin: 0;
+    padding-inline-start: calc(2.75rem + var(--space-3));
     color: var(--color-text);
     font-size: var(--type-body);
     font-weight: var(--weight-bold, 700);
@@ -527,7 +533,7 @@
   }
 
   .profile-field-row__action {
-    grid-column: 2;
+    grid-column: 1;
   }
 
   .profile-technical-details,
