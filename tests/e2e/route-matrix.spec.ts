@@ -1,14 +1,11 @@
-import { expect, type Page, test } from "@playwright/test";
-import { loginReviewer } from "./helpers";
-
-async function navigateInsideApp(page: Page, route: string) {
-  await page.evaluate((nextRoute) => {
-    window.history.pushState({}, "", nextRoute);
-    window.dispatchEvent(new PopStateEvent("popstate"));
-  }, route);
-  await expect(page).toHaveURL(new RegExp(`${route.replaceAll("/", "\\/")}$`));
-  await expect(page.locator("main h1")).toBeVisible();
-}
+import { expect, test } from "@playwright/test";
+import {
+  expectNoClippedText,
+  expectNotCoveredByFixedUi,
+  expectNoUnexpectedOverflow,
+  loginReviewer,
+  navigateInsideApp,
+} from "./helpers";
 
 test("TEST-ROUTES public safety and not-found pages remain usable", async ({ page }) => {
   await page.goto("/about-safety");
@@ -25,8 +22,8 @@ test("TEST-ROUTES every consumer route reflows at 390px", async ({ page }, testI
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await loginReviewer(page);
-  await expect(page.locator("#app-sidebar")).toHaveAttribute("aria-hidden", "true");
-  await expect(page.locator("#app-sidebar")).toBeHidden();
+  await expect(page.locator(".app-sidebar")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Primary mobile navigation" })).toBeVisible();
 
   const routes = [
     "/app",
@@ -58,10 +55,8 @@ test("TEST-ROUTES every consumer route reflows at 390px", async ({ page }, testI
 
   for (const route of routes) {
     await navigateInsideApp(page, route);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1,
-    );
-    expect(overflow, `${route} must not scroll horizontally`).toBe(false);
+    await expectNoUnexpectedOverflow(page);
+    await expectNoClippedText(page);
   }
 });
 
@@ -69,9 +64,45 @@ test("TEST-ROUTES invalid dynamic services explain the problem", async ({ page }
   test.skip(testInfo.project.name !== "desktop-chromium", "Invalid-route matrix runs once.");
   await loginReviewer(page);
   await navigateInsideApp(page, "/profile/not-a-correction");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Choose the detail");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Choose the detail you want to fix",
+  );
   await navigateInsideApp(page, "/manage/not-a-service");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("not available");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "That manage-benefit service is not available",
+  );
+});
+
+test("TEST-ROUTES canonical reviewer aliases replace-redirect exactly", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Redirect matrix runs once.");
+  await loginReviewer(page);
+  for (const alias of ["/demo", "/reviewer"] as const) {
+    await page.evaluate((route) => {
+      window.history.pushState({}, "", route);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, alias);
+    await expect(page).toHaveURL(/\/internal\/reviewer$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Run the two judged journeys" }),
+    ).toBeVisible();
+  }
+});
+
+test("TEST-SHELL compact drawer traps, closes, and restores focus", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Drawer semantics run once.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginReviewer(page);
+  const opener = page.getByRole("button", { name: "Open application navigation" });
+  await expectNotCoveredByFixedUi(opener);
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "Application navigation" });
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close application navigation" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
 
 test("TEST-SMS one shared live feed serves the SMS page", async ({ page }, testInfo) => {
@@ -102,7 +133,8 @@ test("TEST-FORM errors are focused, linked, and recoverable", async ({ page }, t
   });
   await expect(confirmation).toHaveAttribute("aria-invalid", "true");
   await confirmation.check();
-  await expect(confirmation).toHaveAttribute("aria-invalid", "false");
+  await expect(confirmation).not.toHaveAttribute("aria-invalid", "true");
+  await expect(confirmation).toBeChecked();
 });
 
 test("TEST-A11Y reduced motion and forced colors keep controls available", async ({
@@ -111,10 +143,10 @@ test("TEST-A11Y reduced motion and forced colors keep controls available", async
   test.skip(testInfo.project.name !== "desktop-chromium", "Media preference check runs once.");
   await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
   await page.goto("/");
-  await expect(page.getByLabel("What happened?")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Understand my need" })).toBeVisible();
+  await expect(page.getByLabel("What went wrong?")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show my next action" })).toBeVisible();
   const motion = await page
-    .locator(".portal-service-card")
+    .locator(".public-service-card")
     .first()
     .evaluate((element) => {
       const style = getComputedStyle(element);
@@ -123,6 +155,6 @@ test("TEST-A11Y reduced motion and forced colors keep controls available", async
         transitionDuration: style.transitionDuration,
       };
     });
-  expect(["0.00001s", "1e-05s"]).toContain(motion.animationDuration);
-  expect(["0.00001s", "1e-05s"]).toContain(motion.transitionDuration);
+  expect(Number.parseFloat(motion.animationDuration)).toBeLessThanOrEqual(0.00001);
+  expect(Number.parseFloat(motion.transitionDuration)).toBeLessThanOrEqual(0.00001);
 });

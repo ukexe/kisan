@@ -5,6 +5,7 @@ import type {
   CitizenRouteResult as DomainRouteResult,
   ServiceId as DomainServiceId,
   SyntheticServiceRequest as DomainServiceRequest,
+  SyntheticServiceRequestTransition as DomainServiceRequestTransition,
   SyntheticGeographyCatalog,
   SyntheticPointOfContact,
 } from "@ks/domain";
@@ -113,6 +114,15 @@ export type ServiceRequestStatus =
   | "COMPLETED_SYNTHETIC"
   | "CANCELLED";
 
+export type CitizenServiceRequestEvent =
+  | "MOCK_VERIFY"
+  | "SUBMIT_TO_DEMO"
+  | "START_REVIEW"
+  | "RESUME_DEMO_REVIEW"
+  | "COMPLETE_SYNTHETIC"
+  | "REQUEST_CORRECTION"
+  | "CANCEL";
+
 export interface ServiceRequestTimelineItem {
   eventId: string;
   label: string;
@@ -154,6 +164,19 @@ export interface KnowledgeArticle {
   status?: "CURRENT" | "HISTORICAL" | "ROUTE_GAP";
   terms?: string[];
   relatedServiceId?: PortalServiceId;
+  leadSummary?: string;
+  sections?: Array<{
+    heading: string;
+    body: string;
+  }>;
+  reviewedOn?: string;
+  sources?: Array<{
+    sourceId: string;
+    title: string;
+    url: string;
+    sourceDate: string;
+    publisher: string;
+  }>;
 }
 
 export interface GeographyNode {
@@ -292,16 +315,7 @@ export const citizenApi = {
       "/v1/citizen/service-requests",
       post(buildCreateRequest(account, type, serviceId, payload), "SYNTHETIC"),
     ).then((result) => normalizeServiceRequest(result.serviceRequest)),
-  transitionServiceRequest: (
-    serviceRequestId: string,
-    event:
-      | "MOCK_VERIFY"
-      | "SUBMIT_TO_DEMO"
-      | "START_REVIEW"
-      | "COMPLETE_SYNTHETIC"
-      | "REQUEST_CORRECTION"
-      | "CANCEL",
-  ) =>
+  transitionServiceRequest: (serviceRequestId: string, event: CitizenServiceRequestEvent) =>
     request<{ serviceRequest: DomainServiceRequest }>(
       `/v1/citizen/service-requests/${encodeURIComponent(serviceRequestId)}/transition`,
       post(
@@ -327,14 +341,15 @@ function normalizeAccount(account: DomainCitizenAccount): SyntheticCitizenAccoun
       const periodCode = cycle?.[2] ?? "A";
       const period =
         periodCode === "A"
-          ? "April–July"
+          ? "December–March"
           : periodCode === "B"
-            ? "August–November"
-            : "December–March";
+            ? "April–July"
+            : "August–November";
+      const financialYearStart = periodCode === "A" ? year - 1 : year;
       return {
         installmentId: installment.installmentId,
         installmentNumber: index + 1,
-        financialYear: `${year}–${String(year + 1).slice(-2)}`,
+        financialYear: `${financialYearStart}–${String(financialYearStart + 1).slice(-2)}`,
         period,
         amountInr: 2000,
         status: credited
@@ -480,6 +495,19 @@ function normalizeKnowledgeArticle(article: DomainKnowledgeArticle): KnowledgeAr
     status: "CURRENT",
     terms: article.sections.map((section) => section.heading),
     relatedServiceId: article.serviceIds[0] ? toPortalServiceId(article.serviceIds[0]) : undefined,
+    leadSummary: article.summary,
+    sections: article.sections.map((section) => ({
+      heading: section.heading,
+      body: section.body,
+    })),
+    reviewedOn: article.reviewedOn,
+    sources: article.sources.map((articleSource) => ({
+      sourceId: articleSource.sourceId,
+      title: articleSource.title,
+      url: articleSource.url,
+      sourceDate: articleSource.sourceDate,
+      publisher: articleSource.publisher,
+    })),
   };
 }
 
@@ -608,13 +636,14 @@ function buildCreateRequest(
     accountId: account.accountId,
   };
   if (type === "REGISTRATION") {
+    const registrationMode = payload.registrationMode === "CSC_DEMO" ? "CSC_DEMO" : "SELF_DEMO";
     return {
       ...common,
       type,
       serviceId: "REGISTRATION",
       safePayload: {
-        farmerAlias: `SYNTH-FARMER-${runMarker}-NEW`,
-        mode: "SELF_DEMO",
+        farmerAlias: runBoundToken("SYNTH-FARMER-", runMarker, payload.identityToken, "NEW-FARMER"),
+        mode: registrationMode,
         declaration: "SYNTHETIC_ONLY",
       },
     };
@@ -626,9 +655,12 @@ function buildCreateRequest(
       serviceId: "MOBILE_CORRECTION",
       safePayload: {
         currentMobileToken: account.profile.mobileAlias,
-        requestedMobileToken: `DEMO-MOBILE-${runMarker}-${tokenSuffix(
-          String(payload.newMobileAlias ?? "UPDATED"),
-        )}`,
+        requestedMobileToken: runBoundToken(
+          "DEMO-MOBILE-",
+          runMarker,
+          payload.newMobileAlias,
+          "UPDATED",
+        ),
         reason: "Synthetic mobile correction requested by the reviewer.",
       },
     };
@@ -640,7 +672,12 @@ function buildCreateRequest(
       serviceId: "NAME_CORRECTION",
       safePayload: {
         currentNameAlias: account.profile.displayName,
-        requestedNameAlias: `SYNTH-FARMER-${runMarker}-CORRECTED`,
+        requestedNameAlias: runBoundToken(
+          "SYNTH-FARMER-",
+          runMarker,
+          payload.targetName,
+          "CORRECTED",
+        ),
         reason: "Synthetic name alias correction.",
       },
     };
@@ -695,16 +732,19 @@ function buildCreateRequest(
     };
   }
   if (type === "REFUND") {
-    const chooseTwo = String(payload.refundCase).includes("TWO");
+    const selectedInstallmentId = String(payload.installmentId ?? "");
+    const installmentId = account.installments.some(
+      (installment) => installment.installmentId === selectedInstallmentId,
+    )
+      ? selectedInstallmentId
+      : account.installments[0]?.installmentId;
     return {
       ...common,
       type,
       serviceId: "REFUND",
       safePayload: {
-        installmentId:
-          account.installments[chooseTwo ? 1 : 0]?.installmentId ??
-          account.installments[0]?.installmentId,
-        reason: "Synthetic refund demonstration.",
+        installmentId,
+        reason: String(payload.reason ?? "SYNTH-INELIGIBLE-SELF-REPORT"),
       },
     };
   }
@@ -714,7 +754,7 @@ function buildCreateRequest(
       type,
       serviceId: "SURRENDER",
       safePayload: {
-        reason: "Synthetic voluntary surrender demonstration.",
+        reason: String(payload.reason ?? "SYNTH-NO-LONGER-REQUIRED"),
         declaration: "SYNTHETIC_SURRENDER_DEMO",
       },
     };
@@ -725,8 +765,13 @@ function buildCreateRequest(
       type: "REVOCATION",
       serviceId: "REVOCATION",
       safePayload: {
-        surrenderRequestRef: `DEMO-REFERENCE-${runMarker}-SURRENDER`,
-        reason: "Synthetic surrender revocation demonstration.",
+        surrenderRequestRef: runBoundToken(
+          "DEMO-REFERENCE-",
+          runMarker,
+          payload.surrenderReference,
+          "SURRENDER",
+        ),
+        reason: String(payload.reason ?? "SYNTH-REQUEST-RECONSIDERED"),
       },
     };
   }
@@ -738,8 +783,10 @@ function buildCreateRequest(
       safePayload: {
         fromStateAlias: account.profile.state,
         toStateAlias: String(payload.targetLocation ?? "SYNTH-STATE-RIVERLAND"),
-        addressAlias: `SYNTH-ADDRESS-${runMarker}-TARGET`,
-        reason: "Synthetic State or District location correction.",
+        addressAlias: `SYNTH-ADDRESS-${runMarker}-${tokenSuffix(
+          String(payload.targetLocation ?? "TARGET"),
+        )}`,
+        reason: String(payload.ineligibilityReason ?? "SYNTH-WRONG-STATE-DISTRICT"),
       },
     };
   }
@@ -754,16 +801,17 @@ function buildCreateRequest(
   };
 }
 
-function transitionFor(event: string): string {
-  const transitions: Record<string, string> = {
+function transitionFor(event: CitizenServiceRequestEvent): DomainServiceRequestTransition {
+  const transitions: Record<CitizenServiceRequestEvent, DomainServiceRequestTransition> = {
     MOCK_VERIFY: "START_DEMO_REVIEW",
     START_REVIEW: "START_DEMO_REVIEW",
+    RESUME_DEMO_REVIEW: "RESUME_DEMO_REVIEW",
     SUBMIT_TO_DEMO: "COMPLETE_DEMO",
     COMPLETE_SYNTHETIC: "COMPLETE_DEMO",
     REQUEST_CORRECTION: "REQUEST_DEMO_ACTION",
     CANCEL: "CANCEL_DEMO",
   };
-  return transitions[event] ?? "START_DEMO_REVIEW";
+  return transitions[event];
 }
 
 function toFrontendStatus(status: DomainServiceRequest["status"]): ServiceRequestStatus {
@@ -881,4 +929,17 @@ function tokenSuffix(value: string): string {
       .replace(/^-|-$/gu, "")
       .slice(-36) || "UPDATED"
   );
+}
+
+function runBoundToken(
+  prefix: "DEMO-MOBILE-" | "DEMO-REFERENCE-" | "SYNTH-FARMER-",
+  runMarker: string,
+  value: unknown,
+  fallbackSuffix: string,
+): string {
+  const candidate = String(value ?? "").toUpperCase();
+  if (candidate.startsWith(prefix) && candidate.includes(runMarker)) {
+    return candidate;
+  }
+  return `${prefix}${runMarker}-${tokenSuffix(candidate || fallbackSuffix)}`;
 }

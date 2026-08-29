@@ -1,37 +1,49 @@
-import {
-  Check,
-  CheckCheck,
-  Copy,
-  MessageSquareText,
-  Radio,
-  RefreshCw,
-  Smartphone,
-} from "lucide-react";
-import { useState } from "react";
+import { Copy, MessageSquareText, Radio, RefreshCw, ShieldCheck, Smartphone } from "lucide-react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { isLiveSmsTransport, liveSmsProviderLabel, useLiveSmsFeed } from "../hooks/useLiveSmsFeed";
+import { isLiveSmsTransport, useLiveSmsFeed } from "../hooks/useLiveSmsFeed";
 import { ActionButton, LabelChip } from "./Shared";
+import { SmsDeliveryLabel } from "./SmsDeliveryLabel";
+import { SmsSafetyStrip } from "./SmsSafetyStrip";
 
-export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
+export function LiveSmsMirror({
+  compact = false,
+  showSafety = true,
+}: {
+  compact?: boolean;
+  showSafety?: boolean;
+}) {
   const { feed, loading, refresh, stale, unavailable } = useLiveSmsFeed();
-  const [copied, setCopied] = useState(false);
+  const titleId = `live-sms-${useId().replaceAll(":", "")}`;
+  const [copyResult, setCopyResult] = useState("");
+  const [refreshResult, setRefreshResult] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const live = isLiveSmsTransport(feed);
-  const providerLabel = liveSmsProviderLabel(feed.provider);
+  const safeServiceRoute =
+    feed.serviceRoute?.path.startsWith("/") && !feed.serviceRoute.path.startsWith("//")
+      ? feed.serviceRoute
+      : null;
 
   const copyNumber = async () => {
     if (!feed.publicNumber) {
       return;
     }
-    await navigator.clipboard.writeText(feed.publicNumber);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(feed.publicNumber);
+      setCopyResult("Demo SMS number copied.");
+    } catch {
+      setCopyResult("The number could not be copied. Select and copy it manually.");
+    }
   };
 
   const refreshStatus = async () => {
     setRefreshing(true);
+    setRefreshResult("");
     try {
       await refresh();
+      setRefreshResult("Live demo SMS check completed. See the channel status above.");
+    } catch {
+      setRefreshResult("Live demo SMS status could not be refreshed.");
     } finally {
       setRefreshing(false);
     }
@@ -40,16 +52,16 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
   return (
     <section
       className={`live-sms-mirror ${compact ? "live-sms-mirror--compact" : ""}`}
-      aria-labelledby="live-sms-title"
+      aria-labelledby={titleId}
     >
       <header>
         <div>
-          <span className="eyebrow">Phone ↔ web</span>
-          <h3 id="live-sms-title">
+          <span className="eyebrow">SMS continuity</span>
+          <h3 id={titleId}>
             {loading
-              ? "Checking the SMS channel"
+              ? "Checking live demo SMS"
               : live
-                ? "Live SMS conversation"
+                ? "Live demo conversation"
                 : "Simulator-first SMS access"}
           </h3>
         </div>
@@ -58,37 +70,43 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
           icon={live ? <Radio size={13} /> : <Smartphone size={13} />}
         >
           {loading
-            ? "SIMULATOR DEFAULT · CHECKING"
+            ? "CHECKING · SIMULATOR READY"
             : live
-              ? `${providerLabel} · ${unavailable ? "FEED STALE" : "LIVE"}`
-              : "SIMULATOR · DEFAULT"}
+              ? unavailable
+                ? "LAST REDACTED FEED · UPDATES UNAVAILABLE"
+                : "LIVE DEMO AVAILABLE"
+              : unavailable
+                ? "SIMULATOR · LIVE DEMO UNAVAILABLE"
+                : "SIMULATOR READY"}
         </LabelChip>
       </header>
 
+      {showSafety && <SmsSafetyStrip compact />}
+
       {loading ? (
-        <div className="live-not-configured" role="status" aria-live="polite">
+        <div className="live-not-configured">
           <Smartphone size={27} aria-hidden="true" />
           <div>
-            <strong>Checking whether allowlisted live SMS transport is available.</strong>
+            <strong>Checking whether live demo SMS is available.</strong>
             <p>
-              The built-in simulator remains the default while this one shared feed performs its
-              initial status check.
+              The built-in simulator remains ready. No carrier delivery is claimed during this
+              check.
             </p>
           </div>
         </div>
       ) : live ? (
         <>
           {unavailable && (
-            <div className="live-service-route" role="status" aria-live="polite">
+            <div className="live-service-route">
               <RefreshCw size={18} aria-hidden="true" />
               <div>
-                <small>LIVE FEED TEMPORARILY UNAVAILABLE</small>
+                <small>LIVE DEMO UPDATES TEMPORARILY UNAVAILABLE</small>
                 <strong>
                   {stale
-                    ? "Showing the last successfully received redacted feed."
-                    : "Live status could not be refreshed."}
+                    ? "Showing the last successfully received redacted conversation."
+                    : "Live demo status could not be refreshed."}
                 </strong>
-                <span>No messages were cleared or replaced with simulated carrier events.</span>
+                <span>No message was replaced with a simulated delivery event.</span>
                 <ActionButton
                   variant="secondary"
                   onClick={() => void refreshStatus()}
@@ -97,90 +115,67 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
                   <RefreshCw size={15} aria-hidden="true" />
                   {refreshing ? "Refreshing…" : "Refresh status"}
                 </ActionButton>
+                <span role="status" aria-live="polite" aria-atomic="true">
+                  {refreshResult}
+                </span>
               </div>
             </div>
           )}
           <div className="live-number">
             <div>
-              <small>Send a normal SMS through {providerLabel} to</small>
+              <small>Private live-demo SMS number</small>
               <strong>{feed.publicNumber ?? "Number pending"}</strong>
             </div>
             {feed.publicNumber && (
               <ActionButton variant="secondary" onClick={() => void copyNumber()}>
-                <Copy size={15} /> {copied ? "Copied" : "Copy"}
+                <Copy size={15} aria-hidden="true" /> Copy number
               </ActionButton>
             )}
           </div>
-          <p className="live-prompt">
-            Send: <strong>PM Kisan ka paisa nahi aaya</strong>
+          <p className="live-copy-result" role="status" aria-live="polite" aria-atomic="true">
+            {copyResult}
           </p>
-          <div className="live-mirror-grid">
-            <div className="live-conversation" role="log" aria-live="polite">
-              {feed.messages.length > 0 ? (
-                feed.messages.map((message) => (
-                  <article
-                    className={message.direction === "INBOUND" ? "is-citizen" : "is-service"}
-                    key={`${message.direction}-${message.createdAt}-${message.body}`}
-                  >
-                    <small>{message.direction === "INBOUND" ? "Citizen" : "Kisan Sahayak"}</small>
-                    <p>{message.body}</p>
-                    <span>
-                      {new Date(message.createdAt).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                      {message.direction === "OUTBOUND" && (
-                        <> · {message.deliveryState.toLowerCase().replaceAll("_", " ")}</>
-                      )}
-                    </span>
-                  </article>
-                ))
-              ) : (
-                <div className="live-waiting">
-                  <MessageSquareText size={23} />
-                  <p>Waiting for one of the two allowlisted demo phones.</p>
-                </div>
-              )}
-            </div>
-            <ol className="live-stages">
-              {feed.stages.length > 0 ? (
-                feed.stages.map((stage) => (
-                  <li key={stage.key}>
-                    <span>
-                      <Check size={14} />
-                    </span>
-                    <div>
-                      <strong>{stage.label}</strong>
-                      <time dateTime={stage.at}>
-                        {new Date(stage.at).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          second: "2-digit",
-                        })}
-                      </time>
-                    </div>
-                  </li>
-                ))
-              ) : (
-                <li className="is-waiting">
-                  <span>
-                    <CheckCheck size={14} />
-                  </span>
-                  <div>
-                    <strong>Waiting for a real provider event</strong>
-                    <time>Live stages appear without a page refresh.</time>
-                  </div>
-                </li>
-              )}
-            </ol>
+          <p className="live-prompt">
+            Safe example: <strong>PM Kisan ka paisa nahi aaya</strong>
+          </p>
+          <div
+            className="live-conversation"
+            role="log"
+            aria-live="off"
+            aria-relevant="additions text"
+          >
+            {feed.messages.length > 0 ? (
+              feed.messages.map((message) => (
+                <article
+                  className={message.direction === "INBOUND" ? "is-citizen" : "is-service"}
+                  key={`${message.direction}-${message.createdAt}-${message.body}`}
+                  aria-label={
+                    message.direction === "INBOUND"
+                      ? "Citizen demo message"
+                      : "Kisan Sahayak demo reply"
+                  }
+                >
+                  <small>{message.direction === "INBOUND" ? "You" : "Kisan Sahayak"}</small>
+                  <p lang={message.languageCode}>{message.body}</p>
+                  {message.direction === "OUTBOUND" && (
+                    <SmsDeliveryLabel state={message.deliveryState} />
+                  )}
+                </article>
+              ))
+            ) : (
+              <div className="live-waiting">
+                <MessageSquareText size={23} aria-hidden="true" />
+                <p>Waiting for the first permitted demo message.</p>
+              </div>
+            )}
           </div>
-          {feed.serviceRoute && (
-            <div className="live-service-route" role="status">
+          {safeServiceRoute && (
+            <div className="live-service-route">
               <Radio size={18} aria-hidden="true" />
               <div>
-                <small>RELEVANT SERVICE CONTEXT</small>
-                <strong>{feed.serviceRoute.label}</strong>
-                <Link className="button button--secondary" to={feed.serviceRoute.path}>
+                <small>RELEVANT SERVICE FOUND</small>
+                <strong>{safeServiceRoute.label}</strong>
+                <Link className="button button--secondary" to={safeServiceRoute.path}>
                   Open recovery plan
                 </Link>
               </div>
@@ -188,7 +183,7 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
           )}
           {feed.actions.length > 0 && (
             <div className="live-actions">
-              <strong>Recovery plan from the received SMS</strong>
+              <strong>Safe recovery preview from the message</strong>
               <div>
                 {feed.actions.map((action, index) => (
                   <article key={`${action.title}-${action.who}`}>
@@ -197,6 +192,7 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
                       <small>{action.who}</small>
                       <h4>{action.title}</h4>
                       <p>Ask: “{action.ask}”</p>
+                      <p>Next: {action.next}</p>
                     </div>
                   </article>
                 ))}
@@ -204,25 +200,22 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
             </div>
           )}
           <p className="live-disclosure">
-            Allowlisted {providerLabel} transport for the private hackathon demo · synthetic
-            beneficiary, bank, government and payment data.
+            Private live-demo transport · redacted messages · synthetic beneficiary, bank,
+            government, and payment context.
           </p>
         </>
       ) : (
         <div className="live-not-configured">
-          <Smartphone size={27} />
+          <Smartphone size={27} aria-hidden="true" />
           <div>
             <strong>Live SMS is off; the built-in simulator remains the default.</strong>
             <p>
-              The signed provider webhook, two-phone allowlist, deduplication and live browser feed
-              are implemented. The product remains in the simulator until a private hackathon
-              gateway is configured and passes real-phone tests.
+              No real SMS will be sent. Continue with the same safe conversation in the simulator.
             </p>
             {unavailable && (
               <>
-                <small role="status" aria-live="polite">
-                  The live-status endpoint is temporarily unavailable. No live delivery is being
-                  claimed.
+                <small>
+                  Live demo SMS is temporarily unavailable. No live delivery is claimed.
                 </small>
                 <ActionButton
                   variant="secondary"
@@ -232,11 +225,19 @@ export function LiveSmsMirror({ compact = false }: { compact?: boolean }) {
                   <RefreshCw size={15} aria-hidden="true" />
                   {refreshing ? "Refreshing…" : "Refresh status"}
                 </ActionButton>
+                <span role="status" aria-live="polite" aria-atomic="true">
+                  {refreshResult}
+                </span>
               </>
             )}
           </div>
         </div>
       )}
+      <p className="live-sms-mirror__boundary">
+        <ShieldCheck size={16} aria-hidden="true" />
+        This citizen preview contains redacted conversation context only. Internal demo evidence is
+        available to signed-in reviewers.
+      </p>
     </section>
   );
 }

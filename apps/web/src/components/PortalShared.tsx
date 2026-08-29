@@ -1,17 +1,18 @@
-import {
-  ArrowLeft,
-  BookOpen,
-  Check,
-  ChevronRight,
-  Circle,
-  Info,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { Link } from "react-router-dom";
-import { ServiceIllustration, type ServiceIllustrationKind } from "./ServiceIllustration";
+import { BookOpen, ShieldCheck, Sparkles } from "lucide-react";
+import { type ReactNode, useId } from "react";
+import { useLocation } from "react-router-dom";
+import { matchRouteUi } from "../lib/uiManifest";
+import { ServiceIllustration } from "./ServiceIllustration";
 import { ExternalResourceLink, LabelChip, StatusBadge } from "./Shared";
+import {
+  DetailsList,
+  Disclosure,
+  PageHeader,
+  PageLayout,
+  TaskList,
+  TaskRow,
+  ProgressSteps as UiProgressSteps,
+} from "./ui";
 
 export function ServicePageHeader({
   eyebrow,
@@ -30,39 +31,21 @@ export function ServicePageHeader({
   backTo?: string;
   backLabel?: string;
 }) {
+  const { pathname } = useLocation();
+  const routeUi = matchRouteUi(pathname);
   return (
-    <header className="service-page-header">
-      <div className="service-page-header__content">
-        <Link className="service-back-link" to={backTo}>
-          <ArrowLeft size={16} aria-hidden="true" /> {backLabel}
-        </Link>
-        <div>
-          <span className="eyebrow">{eyebrow}</span>
-          {status && <LabelChip tone={statusTone}>{status}</LabelChip>}
-        </div>
-        <h1>{title}</h1>
-        <p>{description}</p>
-      </div>
-      <div className="service-page-header__visual">
-        <ServiceIllustration kind={headerIllustration(eyebrow, title)} />
-      </div>
-    </header>
+    <PageHeader
+      className="service-page-header"
+      eyebrow={eyebrow}
+      title={title}
+      description={description}
+      backTo={backTo}
+      backLabel={backLabel}
+      family={routeUi.family}
+      status={status && <LabelChip tone={statusTone}>{status}</LabelChip>}
+      visual={<ServiceIllustration kind={routeUi.headerIllustration} />}
+    />
   );
-}
-
-function headerIllustration(eyebrow: string, title: string): ServiceIllustrationKind {
-  const value = `${eyebrow} ${title}`.toLocaleLowerCase("en-IN");
-  if (value.includes("payment") || value.includes("recovery")) return "payment";
-  if (value.includes("registration") || value.includes("register")) return "registration";
-  if (value.includes("grievance") || value.includes("complaint")) return "grievance";
-  if (value.includes("beneficiary") || value.includes("location") || value.includes("village"))
-    return "location";
-  if (value.includes("sms") || value.includes("message")) return "sms";
-  if (value.includes("help") || value.includes("resource") || value.includes("contact"))
-    return "help";
-  if (value.includes("profile") || value.includes("correction")) return "profile";
-  if (value.includes("farmer")) return "welcome";
-  return "documents";
 }
 
 export function ServicePageLayout({
@@ -75,16 +58,12 @@ export function ServicePageLayout({
   className?: string;
 }) {
   return (
-    <div
+    <PageLayout
+      aside={aside}
       className={`service-page-layout ${aside ? "service-page-layout--with-aside" : ""} ${className}`}
     >
-      <div className="service-page-layout__main">{children}</div>
-      {aside && (
-        <aside className="service-page-layout__aside" aria-label="Related guidance">
-          {aside}
-        </aside>
-      )}
-    </div>
+      {children}
+    </PageLayout>
   );
 }
 
@@ -103,12 +82,14 @@ export function ServicePanel({
   id?: string;
   tone?: "default" | "attention" | "success" | "info";
 }) {
+  const generatedId = useId().replace(/:/g, "");
+  const headingId = id ?? `service-panel-${generatedId}`;
   return (
-    <section className={`service-panel service-panel--${tone}`} aria-labelledby={id}>
+    <section className={`service-panel service-panel--${tone}`} aria-labelledby={headingId}>
       <header>
         <div>
           {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-          <h2 id={id}>{title}</h2>
+          <h2 id={headingId}>{title}</h2>
         </div>
         {action}
       </header>
@@ -165,40 +146,7 @@ export function ProgressSteps({
   steps: readonly ProgressStep[];
   label?: string;
 }) {
-  return (
-    <ol className="portal-progress-steps" aria-label={label}>
-      {steps.map((step) => (
-        <li
-          className={`is-${step.status}`}
-          key={step.id}
-          aria-current={step.status === "current" ? "step" : undefined}
-        >
-          <span aria-hidden="true">
-            {step.status === "complete" ? (
-              <Check size={15} />
-            ) : step.status === "pending" ? (
-              <Circle size={13} />
-            ) : (
-              <Info size={15} />
-            )}
-          </span>
-          <div>
-            <strong>{step.label}</strong>
-            <span className="progress-step__status">
-              {step.status === "complete"
-                ? "Completed"
-                : step.status === "current"
-                  ? "Current step"
-                  : step.status === "attention"
-                    ? "Needs action"
-                    : "Not started"}
-            </span>
-            {step.description && <small>{step.description}</small>}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
+  return <UiProgressSteps steps={steps} label={label} className="portal-progress-steps" />;
 }
 
 export function TaskRows({
@@ -214,30 +162,20 @@ export function TaskRows({
   }>;
 }) {
   return (
-    <div className="portal-task-rows">
-      {tasks.map((task) => {
-        const content = (
-          <>
-            <span className="portal-task-rows__marker" aria-hidden="true" />
-            <div>
-              <strong>{task.title}</strong>
-              <small>{task.description}</small>
-            </div>
-            <LabelChip tone={task.tone ?? "neutral"}>{task.status}</LabelChip>
-            {(task.to || task.action) && <ChevronRight size={17} aria-hidden="true" />}
-          </>
-        );
-        return task.to ? (
-          <Link to={task.to} key={task.title}>
-            {content}
-          </Link>
-        ) : (
-          <button type="button" onClick={task.action} key={task.title} disabled={!task.action}>
-            {content}
-          </button>
-        );
-      })}
-    </div>
+    <TaskList className="portal-task-rows" label="Available tasks">
+      {tasks.map((task) => (
+        <TaskRow
+          id={task.title}
+          key={task.title}
+          title={task.title}
+          description={task.description}
+          status={task.status}
+          tone={task.tone ?? "neutral"}
+          to={task.to}
+          onAction={task.action}
+        />
+      ))}
+    </TaskList>
   );
 }
 
@@ -278,29 +216,30 @@ export function ExplainThis({
   term: keyof typeof TERM_EXPLANATIONS;
   prompt?: string;
 }) {
-  const [open, setOpen] = useState(false);
   const explanation = TERM_EXPLANATIONS[term];
   if (!explanation) {
     return null;
   }
   return (
-    <div className={`explain-this ${open ? "is-open" : ""}`}>
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
-        <Sparkles size={16} aria-hidden="true" /> {prompt ?? `Explain ${term}`}
-      </button>
-      {open && (
-        <section aria-label={`${term} explanation`}>
-          <div>
-            <LabelChip tone="future">PLAIN-LANGUAGE GUIDE</LabelChip>
-            <LabelChip tone="neutral">SOURCE CHECKED 23 AUG 2026</LabelChip>
-          </div>
-          <p>{explanation.summary}</p>
-          <ExternalResourceLink href={explanation.source}>
-            <BookOpen size={15} aria-hidden="true" /> View public source
-          </ExternalResourceLink>
-        </section>
-      )}
-    </div>
+    <Disclosure
+      className="explain-this"
+      summary={
+        <>
+          <Sparkles size={16} aria-hidden="true" /> {prompt ?? `Explain ${term}`}
+        </>
+      }
+    >
+      <section aria-label={`${term} explanation`}>
+        <div>
+          <LabelChip tone="future">PLAIN-LANGUAGE GUIDE</LabelChip>
+          <LabelChip tone="neutral">SOURCE CHECKED 23 AUG 2026</LabelChip>
+        </div>
+        <p>{explanation.summary}</p>
+        <ExternalResourceLink href={explanation.source}>
+          <BookOpen size={15} aria-hidden="true" /> View public source
+        </ExternalResourceLink>
+      </section>
+    </Disclosure>
   );
 }
 
@@ -321,14 +260,14 @@ export function PrototypeBoundaryCard() {
 
 export function DetailList({ items }: { items: Array<{ label: string; value: ReactNode }> }) {
   return (
-    <dl className="portal-detail-list">
-      {items.map((item) => (
-        <div key={item.label}>
-          <dt>{item.label}</dt>
-          <dd>{item.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <DetailsList
+      className="portal-detail-list"
+      items={items.map((item) => ({
+        id: item.label,
+        term: item.label,
+        value: item.value,
+      }))}
+    />
   );
 }
 

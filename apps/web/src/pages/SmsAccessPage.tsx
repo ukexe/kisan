@@ -1,97 +1,117 @@
-import { ArrowRight, CheckCircle2, MessageSquareText, ShieldCheck, Smartphone } from "lucide-react";
+import { ArrowRight, MessageSquareText, ShieldCheck, Smartphone } from "lucide-react";
 import { Link } from "react-router-dom";
 import { LiveSmsMirror } from "../components/LiveSmsMirror";
-import { ServicePageHeader, ServicePanel, SyntheticNotice } from "../components/PortalShared";
+import { ServicePageHeader, ServicePanel } from "../components/PortalShared";
+import { type SmsChannelContext, SmsContextCard } from "../components/SmsContextCard";
+import { SmsSafetyStrip } from "../components/SmsSafetyStrip";
 import { SmsSimulator } from "../components/SmsSimulator";
+import { useDemo } from "../context/DemoContext";
 import { useLanguage } from "../context/LanguageContext";
-import { isLiveSmsTransport, liveSmsProviderLabel, useLiveSmsFeed } from "../hooks/useLiveSmsFeed";
+import { isLiveSmsTransport, useLiveSmsFeed } from "../hooks/useLiveSmsFeed";
 
 export function SmsAccessPage() {
-  const { feed, loading, unavailable } = useLiveSmsFeed();
-  const { t } = useLanguage();
+  const { feed, loading, stale, unavailable } = useLiveSmsFeed();
+  const { activeCase, session, interpretation } = useDemo();
+  const { language } = useLanguage();
   const live = isLiveSmsTransport(feed);
-  const providerLabel = liveSmsProviderLabel(feed.provider);
-  const status = loading
-    ? "SIMULATOR DEFAULT · CHECKING LIVE SMS"
-    : live
-      ? unavailable
-        ? `LAST KNOWN LIVE · ${providerLabel} · FEED STALE`
-        : `LIVE SMS ACTIVE · ${providerLabel}`
-      : unavailable
-        ? "SIMULATOR ACTIVE (DEFAULT) · LIVE STATUS UNAVAILABLE"
-        : "SIMULATOR ACTIVE (DEFAULT) · LIVE SMS OFF";
+  const channel: SmsChannelContext = loading
+    ? "checking"
+    : live && unavailable && stale
+      ? "stale"
+      : live && unavailable
+        ? "unavailable"
+        : live
+          ? "live"
+          : unavailable
+            ? "unavailable"
+            : "simulator";
+  const copy = SMS_PAGE_COPY[language];
 
   return (
     <div className="sms-access-page">
       <ServicePageHeader
-        eyebrow="Alternate access channel"
-        title={t("sms.title")}
-        description={t("sms.description")}
-        status={status}
-        statusTone={unavailable ? "warning" : live ? "success" : "synthetic"}
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+        description={copy.description}
+        status="SYNTHETIC CASE · NOT A GOVERNMENT SMS SERVICE"
+        statusTone={unavailable ? "warning" : "synthetic"}
         backTo="/services"
+        backLabel={copy.back}
       />
-      <div className="sms-access-intro">
-        <article>
-          <Smartphone size={22} aria-hidden="true" />
-          <strong>Feature-phone friendly</strong>
-          <p>Natural English, Hindi, and Hinglish plus short deterministic commands.</p>
-        </article>
-        <article>
-          <MessageSquareText size={22} aria-hidden="true" />
-          <strong>Same service context</strong>
-          <p>
-            A payment message offers a recovery-plan link; it never redirects without your choice.
-          </p>
-        </article>
-        <article>
-          <ShieldCheck size={22} aria-hidden="true" />
-          <strong>Safe by design</strong>
-          <p>Sensitive identifiers are blocked before AI, storage, or browser display.</p>
-        </article>
-      </div>
-      <Link className="button button--secondary sms-guided-journey-link" to="/conversation">
-        Open the guided message-to-recovery journey
-        <ArrowRight size={16} aria-hidden="true" />
-      </Link>
-      <ServicePanel
-        title="Try the default high-fidelity simulator"
-        eyebrow="Default · synthetic SMS"
-      >
-        <SyntheticNotice>
-          No real SMS is sent. Try “PM Kisan ka paisa nahi aaya”, then use DONE, YES, and CHECK as
-          separate truthful steps.
-        </SyntheticNotice>
+      <SmsSafetyStrip />
+
+      <section className="sms-access-primary" aria-label="SMS conversation and current context">
         <div className="sms-access-simulator">
           <SmsSimulator />
         </div>
-      </ServicePanel>
+        <SmsContextCard
+          channel={channel}
+          session={session}
+          activeCase={activeCase}
+          interpretation={interpretation}
+          serviceRoute={feed.serviceRoute}
+        />
+      </section>
+
       <ServicePanel
-        title="Phone-to-browser mirror"
-        eyebrow={
-          loading
-            ? "Checking the shared live feed"
-            : live
-              ? unavailable
-                ? "Last successful allowlisted feed"
-                : `${providerLabel} · two-person live demo`
-              : "Optional allowlisted transport · simulator remains default"
-        }
+        title="Continue between a demo phone and this browser"
+        eyebrow="Optional live demo · simulator remains available"
       >
-        <div className="sms-wow-explanation">
-          <CheckCircle2 size={20} aria-hidden="true" />
-          <p>
-            {loading
-              ? "One shared feed is checking live transport. The simulator stays active by default during this initial check."
-              : live
-                ? unavailable
-                  ? `The ${providerLabel} feed is temporarily unavailable, so the mirror keeps only its last successfully received redacted data.`
-                  : `The allowlisted test phones use real ${providerLabel} transport while every beneficiary, government, bank and payment record remains synthetic.`
-                : "The signed webhook and redacted feed remain ready for a configured demo gateway. Until then, the built-in simulator stays the default and the product does not fake carrier delivery."}
-          </p>
-        </div>
-        <LiveSmsMirror />
+        <LiveSmsMirror showSafety={false} />
       </ServicePanel>
+
+      <section className="sms-access-secondary" aria-labelledby="sms-access-secondary-title">
+        <header>
+          <span className="eyebrow">More ways to continue</span>
+          <h2 id="sms-access-secondary-title">Use the same safe service context</h2>
+        </header>
+        <div className="sms-access-intro">
+          <article>
+            <Smartphone size={22} aria-hidden="true" />
+            <strong>Feature-phone familiar</strong>
+            <p>Natural English, Hindi, and Hinglish plus short commands when a state needs them.</p>
+          </article>
+          <article>
+            <MessageSquareText size={22} aria-hidden="true" />
+            <strong>Suggestions fill only</strong>
+            <p>
+              You review and send every suggested reply. No suggestion silently advances a task.
+            </p>
+          </article>
+          <article>
+            <ShieldCheck size={22} aria-hidden="true" />
+            <strong>Transport truth</strong>
+            <p>Unavailable or stale live updates never become simulated carrier success.</p>
+          </article>
+        </div>
+        <Link className="button button--secondary sms-guided-journey-link" to="/conversation">
+          Open the guided message-to-recovery journey
+          <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      </section>
     </div>
   );
 }
+
+const SMS_PAGE_COPY = {
+  en: {
+    eyebrow: "SMS access",
+    title: "Message Kisan Sahayak",
+    description:
+      "Use a normal SMS-style conversation to find a service or continue a synthetic recovery task.",
+    back: "All services",
+  },
+  hi: {
+    eyebrow: "SMS सहायता",
+    title: "किसान सहायक को संदेश भेजें",
+    description: "सेवा खोजने या सिंथेटिक रिकवरी काम जारी रखने के लिए सामान्य SMS जैसी बातचीत करें।",
+    back: "सभी सेवाएँ",
+  },
+  "hi-Latn": {
+    eyebrow: "SMS access",
+    title: "Kisan Sahayak ko message bhejein",
+    description:
+      "Service dhoondhne ya synthetic recovery task jaari rakhne ke liye normal SMS-style conversation use karein.",
+    back: "Sabhi services",
+  },
+} as const;

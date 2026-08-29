@@ -6,7 +6,7 @@ import {
   LoaderCircle,
   ShieldCheck,
 } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useCitizen } from "../context/CitizenContext";
 import type { ServiceRequestType, SyntheticServiceRequest } from "../lib/citizenApi";
 import { formatDisplayDate } from "../lib/format";
@@ -14,15 +14,21 @@ import type { PortalServiceId } from "../lib/portalCatalog";
 import { DetailList, ProgressSteps, SyntheticNotice } from "./PortalShared";
 import { ActionButton, LabelChip } from "./Shared";
 
+export type SyntheticFlowValues = Record<string, string | boolean>;
+export type SyntheticFlowStage = "INPUT" | "REVIEW" | "VERIFY" | "CONFIRMATION";
+
 export interface SyntheticFlowField {
   name: string;
   label: string;
   help: string;
-  type: "text" | "textarea" | "select" | "checkbox";
+  type: "text" | "textarea" | "select" | "checkbox" | "hidden";
   options?: Array<{ label: string; value: string }>;
   defaultValue?: string | boolean;
   required?: boolean;
   safePattern?: RegExp;
+  maxLength?: number;
+  persistence?: "REQUEST_FIELD" | "UI_ONLY_PREPARATION";
+  reviewValue?: (value: string | boolean, values: SyntheticFlowValues) => ReactNode;
 }
 
 export interface SyntheticFlowGroup {
@@ -32,8 +38,25 @@ export interface SyntheticFlowGroup {
   fieldNames: string[];
 }
 
-type FlowStage = "INPUT" | "REVIEW" | "VERIFY" | "CONFIRMATION";
+export interface SyntheticFlowInputJourney {
+  eyebrow?: string;
+  explainTitle: string;
+  explainDescription: string;
+  appliesWhen: string[];
+  doesNotDo: string[];
+  continueLabel: string;
+  notForMe?: ReactNode;
+  confirmTitle: string;
+  confirmDescription: string;
+  acknowledgements?: Array<{
+    id: string;
+    label: string;
+    help: string;
+  }>;
+}
+
 type FlowOperation = "VERIFY" | "SUBMIT";
+type FlowInputSubstate = "EXPLAIN" | "CONFIRM";
 
 interface OperationFailure {
   operation: FlowOperation;
@@ -47,13 +70,26 @@ export function SyntheticServiceFlow({
   requestType,
   fields,
   reviewTitle = "Check your answers",
-  verificationTitle = "Run mock verification",
-  confirmationTitle = "Request saved in the demo",
+  verificationTitle = "Create the request and start synthetic review",
+  confirmationTitle = "Synthetic flow completed",
   confirmationDescription,
-  submitLabel = "Submit to demo",
+  submitLabel = "Complete the synthetic flow",
   destructive = false,
   beforeForm,
   groups,
+  inputJourney,
+  progressLabels,
+  reviewEyebrow = "Before request creation",
+  verificationResultEyebrow = "Request created · review started",
+  verificationResultTitle = "The request was created and synthetic review started",
+  verificationResultDescription = "The request was created and submitted to this demo, then synthetic review started. No government, identity, mobile, bank, land, or payment record was checked.",
+  verificationResultItems,
+  reviewNote,
+  confirmationNote,
+  renderComparison,
+  reviewBlock,
+  onValuesChange,
+  onRequestCreated,
 }: {
   serviceId: PortalServiceId;
   requestType: ServiceRequestType;
@@ -66,8 +102,27 @@ export function SyntheticServiceFlow({
   destructive?: boolean;
   beforeForm?: ReactNode;
   groups?: SyntheticFlowGroup[];
+  inputJourney?: SyntheticFlowInputJourney;
+  progressLabels?: Partial<Record<"input" | "review" | "verify" | "receipt", string>>;
+  reviewEyebrow?: string;
+  verificationResultEyebrow?: string;
+  verificationResultTitle?: string;
+  verificationResultDescription?: string;
+  verificationResultItems?: Array<{ label: string; value: ReactNode }>;
+  reviewNote?: ReactNode;
+  confirmationNote?: ReactNode;
+  renderComparison?: (
+    values: SyntheticFlowValues,
+    stage: SyntheticFlowStage,
+    request?: SyntheticServiceRequest,
+  ) => ReactNode;
+  reviewBlock?: ReactNode;
+  onValuesChange?: (values: SyntheticFlowValues) => void;
+  onRequestCreated?: (request: SyntheticServiceRequest) => void;
 }) {
   const { createServiceRequest, transitionServiceRequest, loading } = useCitizen();
+  const reactId = useId();
+  const instanceId = `synthetic-flow-${reactId.replaceAll(":", "")}`;
   const initialValues = useMemo(
     () =>
       Object.fromEntries(
@@ -75,11 +130,17 @@ export function SyntheticServiceFlow({
           field.name,
           field.defaultValue ?? (field.type === "checkbox" ? false : ""),
         ]),
-      ) as Record<string, string | boolean>,
+      ) as SyntheticFlowValues,
     [fields],
   );
-  const [values, setValues] = useState<Record<string, string | boolean>>(initialValues);
-  const [stage, setStage] = useState<FlowStage>("INPUT");
+  const [values, setValues] = useState<SyntheticFlowValues>(initialValues);
+  const [stage, setStage] = useState<SyntheticFlowStage>("INPUT");
+  const [inputSubstate, setInputSubstate] = useState<FlowInputSubstate>(
+    inputJourney ? "EXPLAIN" : "CONFIRM",
+  );
+  const [journeyAcknowledgements, setJourneyAcknowledgements] = useState<Record<string, boolean>>(
+    {},
+  );
   const [request, setRequest] = useState<SyntheticServiceRequest>();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [errorSummaryFocusRequest, setErrorSummaryFocusRequest] = useState(0);
@@ -89,36 +150,54 @@ export function SyntheticServiceFlow({
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const operationErrorRef = useRef<HTMLDivElement>(null);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
+  const inputHeadingRef = useRef<HTMLHeadingElement>(null);
   const groupHeadingRef = useRef<HTMLHeadingElement>(null);
   const operationRef = useRef<FlowOperation | null>(null);
+  const mountedRef = useRef(true);
+  const previousInputSubstateRef = useRef(inputSubstate);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      operationRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (errorSummaryFocusRequest > 0) {
-      errorSummaryRef.current?.focus();
+      focusAndReveal(errorSummaryRef.current);
     }
   }, [errorSummaryFocusRequest]);
 
   useEffect(() => {
     if (stage !== "INPUT") {
-      stageHeadingRef.current?.focus();
+      focusAndReveal(stageHeadingRef.current);
     }
   }, [stage]);
 
   useEffect(() => {
     if (operationFailure) {
-      operationErrorRef.current?.focus();
+      focusAndReveal(operationErrorRef.current);
     }
   }, [operationFailure]);
+
+  useEffect(() => {
+    if (previousInputSubstateRef.current !== inputSubstate) {
+      previousInputSubstateRef.current = inputSubstate;
+      focusAndReveal(inputHeadingRef.current);
+    }
+  }, [inputSubstate]);
 
   const progress = [
     {
       id: "details",
-      label: "Details",
+      label: progressLabels?.input ?? (inputJourney ? "Explain and confirm" : "Details"),
       status: stage === "INPUT" ? ("current" as const) : ("complete" as const),
     },
     {
       id: "review",
-      label: "Review",
+      label: progressLabels?.review ?? "Review",
       status:
         stage === "REVIEW"
           ? ("current" as const)
@@ -128,7 +207,7 @@ export function SyntheticServiceFlow({
     },
     {
       id: "verify",
-      label: "Mock verification",
+      label: progressLabels?.verify ?? "Request and review",
       status:
         stage === "VERIFY"
           ? ("current" as const)
@@ -138,7 +217,7 @@ export function SyntheticServiceFlow({
     },
     {
       id: "receipt",
-      label: "Receipt",
+      label: progressLabels?.receipt ?? "Completion",
       status: stage === "CONFIRMATION" ? ("complete" as const) : ("pending" as const),
     },
   ];
@@ -150,6 +229,9 @@ export function SyntheticServiceFlow({
   const validate = (fieldsToValidate = fields) => {
     const nextErrors: Record<string, string> = {};
     for (const field of fieldsToValidate) {
+      if (field.type === "hidden") {
+        continue;
+      }
       const value = values[field.name];
       if (field.required && (value === "" || value === false)) {
         nextErrors[field.name] = `${field.label} is required.`;
@@ -160,7 +242,15 @@ export function SyntheticServiceFlow({
         !field.safePattern.test(value)
       ) {
         nextErrors[field.name] =
-          "Use only the clearly synthetic format shown. Do not enter a real identifier.";
+          `${field.label}: use only the clearly synthetic format shown. Do not enter a real identifier.`;
+      }
+    }
+    if (!activeGroup || !groups || groupIndex === groups.length - 1) {
+      for (const acknowledgement of inputJourney?.acknowledgements ?? []) {
+        if (!journeyAcknowledgements[acknowledgement.id]) {
+          nextErrors[`acknowledgement-${acknowledgement.id}`] =
+            `${acknowledgement.label} must be confirmed.`;
+        }
       }
     }
     setErrors(nextErrors);
@@ -172,7 +262,11 @@ export function SyntheticServiceFlow({
   };
 
   const updateField = (name: string, value: string | boolean) => {
-    setValues((current) => ({ ...current, [name]: value }));
+    setValues((current) => {
+      const next = { ...current, [name]: value };
+      onValuesChange?.(next);
+      return next;
+    });
     setErrors((current) => {
       if (!current[name]) {
         return current;
@@ -185,17 +279,29 @@ export function SyntheticServiceFlow({
     setRequest(undefined);
   };
 
+  const updateAcknowledgement = (id: string, checked: boolean) => {
+    setJourneyAcknowledgements((current) => ({ ...current, [id]: checked }));
+    setErrors((current) => {
+      const key = `acknowledgement-${id}`;
+      if (!current[key]) {
+        return current;
+      }
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
+
   const review = (event: FormEvent) => {
     event.preventDefault();
     if (validate(visibleFields)) {
       setOperationFailure(undefined);
       if (groups && groupIndex < groups.length - 1) {
         setGroupIndex((current) => current + 1);
-        window.requestAnimationFrame(() => groupHeadingRef.current?.focus());
+        focusAndReveal(groupHeadingRef.current);
       } else {
         setStage("REVIEW");
       }
-      window.scrollTo({ top: 0, behavior: "auto" });
     }
   };
 
@@ -221,29 +327,43 @@ export function SyntheticServiceFlow({
             ]),
           ),
         );
+        if (!mountedRef.current) {
+          return;
+        }
         setRequest(currentRequest);
+        onRequestCreated?.(currentRequest);
       }
 
       const verified = await transitionServiceRequest(
         currentRequest.serviceRequestId,
         "MOCK_VERIFY",
       );
+      if (!mountedRef.current) {
+        return;
+      }
       setRequest(verified);
       setOperationFailure(undefined);
       setStage("VERIFY");
-      window.scrollTo({ top: 0, behavior: "auto" });
     } catch (caught) {
+      if (!mountedRef.current) {
+        return;
+      }
       setOperationFailure({
         operation: "VERIFY",
-        title: "Synthetic checks did not finish",
-        message: operationErrorMessage(caught, "The demo could not complete the synthetic checks."),
+        title: "Request creation or synthetic review start did not finish",
+        message: operationErrorMessage(
+          caught,
+          "The demo could not create the request and start its synthetic review.",
+        ),
         guidance: currentRequest
-          ? "The demo request was created. Retry the checks for this same request; nothing was sent to a government service."
-          : "Your answers are unchanged. Retry creating the demo request and running its synthetic checks.",
+          ? "The request was created and submitted to this demo. Retry the review start for this same request; nothing was filed with a government service."
+          : "Your answers are unchanged. Retry creating the submitted demo request and starting its synthetic review.",
       });
     } finally {
       operationRef.current = null;
-      setOperation(undefined);
+      if (mountedRef.current) {
+        setOperation(undefined);
+      }
     }
   };
 
@@ -258,37 +378,43 @@ export function SyntheticServiceFlow({
 
     try {
       const submitted = await transitionServiceRequest(request.serviceRequestId, "SUBMIT_TO_DEMO");
+      if (!mountedRef.current) {
+        return;
+      }
       setRequest(submitted);
       setOperationFailure(undefined);
       setStage("CONFIRMATION");
-      window.scrollTo({ top: 0, behavior: "auto" });
     } catch (caught) {
+      if (!mountedRef.current) {
+        return;
+      }
       setOperationFailure({
         operation: "SUBMIT",
-        title: "Demo save was not confirmed",
+        title: "Synthetic completion was not confirmed",
         message: operationErrorMessage(
           caught,
-          "The demo could not confirm that the request was saved.",
+          "The demo could not confirm the synthetic completion.",
         ),
         guidance:
-          "Your synthetic check result and answers remain available. Retry this demo-only step; nothing was filed with a government service.",
+          "The request remains in its previous synthetic review state. Retry completion for this same request; nothing was filed with a government service.",
       });
     } finally {
       operationRef.current = null;
-      setOperation(undefined);
+      if (mountedRef.current) {
+        setOperation(undefined);
+      }
     }
   };
 
   const changeAnswers = () => {
     setOperationFailure(undefined);
     setStage("INPUT");
-    window.scrollTo({ top: 0, behavior: "auto" });
   };
 
   const previousGroup = () => {
     setErrors({});
     setGroupIndex((current) => Math.max(0, current - 1));
-    window.requestAnimationFrame(() => groupHeadingRef.current?.focus());
+    focusAndReveal(groupHeadingRef.current);
   };
 
   const flowBusy = operation !== undefined || loading;
@@ -298,41 +424,104 @@ export function SyntheticServiceFlow({
   const verificationButtonLabel =
     operation === "VERIFY"
       ? request
-        ? "Running synthetic checks…"
-        : "Creating demo request and running synthetic checks…"
+        ? "Starting synthetic review…"
+        : "Creating submitted demo request and starting synthetic review…"
       : verificationFailure
         ? request
-          ? "Retry synthetic checks and show results"
-          : "Retry demo request and synthetic checks"
+          ? "Retry synthetic review start"
+          : "Retry request creation and review start"
         : verificationTitle;
   const verificationActionLabel =
     operation === "VERIFY"
       ? verificationButtonLabel
       : verificationFailure
         ? verificationButtonLabel
-        : `${verificationTitle}: create the demo request and show synthetic check results`;
+        : `${verificationTitle}: create and submit the demo request, then start synthetic review`;
   const submissionButtonLabel =
     operation === "SUBMIT"
-      ? "Saving to the demo and preparing its receipt…"
+      ? "Completing the synthetic flow and preparing its receipt…"
       : submissionFailure
-        ? "Retry saving to the demo and show its receipt"
+        ? "Retry synthetic completion and show its receipt"
         : submitLabel;
   const submissionActionLabel =
     operation === "SUBMIT"
       ? submissionButtonLabel
       : submissionFailure
         ? submissionButtonLabel
-        : `${submitLabel}: save the request in the demo and show its demo receipt`;
+        : `${submitLabel}: complete this request in the demo and show its returned receipt`;
+  const errorSummaryTitleId = `${instanceId}-error-summary-title`;
+  const verificationTitleId = `${instanceId}-verification-title`;
+  const confirmationTitleId = `${instanceId}-confirmation-title`;
+  const verificationErrorId = `${instanceId}-verification-operation-error`;
+  const verificationErrorTitleId = `${verificationErrorId}-title`;
+  const submissionErrorId = `${instanceId}-submission-operation-error`;
+  const submissionErrorTitleId = `${submissionErrorId}-title`;
+
+  const controlIdForError = (name: string) =>
+    name.startsWith("acknowledgement-") ? `${instanceId}-${name}` : `${instanceId}-field-${name}`;
 
   return (
     <div
       className="synthetic-service-flow"
+      data-stage={stage}
+      data-input-substate={stage === "INPUT" ? inputSubstate : undefined}
       aria-busy={operation !== undefined ? "true" : undefined}
     >
       <ProgressSteps steps={progress} label="Synthetic service request progress" />
 
-      {stage === "INPUT" && (
-        <>
+      {stage === "INPUT" && inputJourney && inputSubstate === "EXPLAIN" && (
+        <section
+          className="flow-input-substate flow-input-substate--explain"
+          aria-labelledby={`${instanceId}-explain-title`}
+        >
+          <span className="eyebrow">{inputJourney.eyebrow ?? "Before you continue"}</span>
+          <h2 id={`${instanceId}-explain-title`} ref={inputHeadingRef} tabIndex={-1}>
+            {inputJourney.explainTitle}
+          </h2>
+          <p className="flow-input-substate__lead">{inputJourney.explainDescription}</p>
+          <div className="flow-consequence-grid">
+            <section aria-labelledby={`${instanceId}-applies-title`}>
+              <h3 id={`${instanceId}-applies-title`}>Use this when</h3>
+              <ul>
+                {inputJourney.appliesWhen.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </section>
+            <section aria-labelledby={`${instanceId}-limits-title`}>
+              <h3 id={`${instanceId}-limits-title`}>What this demo will not do</h3>
+              <ul>
+                {inputJourney.doesNotDo.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </section>
+          </div>
+          <div className="flow-actions">
+            {inputJourney.notForMe}
+            <button
+              className="button button--primary"
+              type="button"
+              onClick={() => setInputSubstate("CONFIRM")}
+            >
+              {inputJourney.continueLabel}
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+      )}
+
+      {stage === "INPUT" && (!inputJourney || inputSubstate === "CONFIRM") && (
+        <div className="flow-input-stage" data-enter={inputJourney ? "result" : undefined}>
+          {inputJourney && (
+            <header className="flow-question-intro flow-question-intro--confirm">
+              <span className="eyebrow">Input · Confirm</span>
+              <h2 ref={inputHeadingRef} tabIndex={-1}>
+                {inputJourney.confirmTitle}
+              </h2>
+              <p>{inputJourney.confirmDescription}</p>
+            </header>
+          )}
           {beforeForm}
           {activeGroup && (
             <header className="flow-question-intro">
@@ -345,38 +534,66 @@ export function SyntheticServiceFlow({
               <p>{activeGroup.description}</p>
             </header>
           )}
+          {renderComparison?.(values, stage, request)}
           {Object.keys(errors).length > 0 && (
             <div
               ref={errorSummaryRef}
               className="form-error-summary"
               role="alert"
-              aria-labelledby="flow-error-summary-title"
+              aria-labelledby={errorSummaryTitleId}
               tabIndex={-1}
             >
-              <strong id="flow-error-summary-title">There is a problem</strong>
+              <strong id={errorSummaryTitleId}>There is a problem</strong>
+              <p>Correct the following answers. Your other entries are unchanged.</p>
               <ul>
-                {Object.entries(errors).map(([name, message]) => (
-                  <li key={name}>
-                    <a
-                      href={`#field-${name}`}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        document.getElementById(`field-${name}`)?.focus();
-                      }}
-                    >
-                      {message}
-                    </a>
-                  </li>
-                ))}
+                {Object.entries(errors).map(([name, message]) => {
+                  const controlId = controlIdForError(name);
+                  return (
+                    <li key={name}>
+                      <a
+                        href={`#${controlId}`}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          const control = document.getElementById(controlId);
+                          control?.focus({ preventScroll: true });
+                          control?.scrollIntoView({ behavior: "auto", block: "center" });
+                        }}
+                      >
+                        {message}
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
           <form className="synthetic-flow-form" onSubmit={review} noValidate>
             {visibleFields.map((field) => {
+              const fieldId = `${instanceId}-field-${field.name}`;
+              if (field.type === "hidden") {
+                return (
+                  <input
+                    id={fieldId}
+                    key={field.name}
+                    name={field.name}
+                    type="hidden"
+                    value={String(values[field.name])}
+                  />
+                );
+              }
+
               const fieldError = errors[field.name];
-              const helpId = `help-${field.name}`;
-              const errorId = `error-${field.name}`;
-              const describedBy = `${helpId}${fieldError ? ` ${errorId}` : ""}`;
+              const helpId = `${instanceId}-help-${field.name}`;
+              const errorId = `${instanceId}-error-${field.name}`;
+              const countId = `${instanceId}-count-${field.name}`;
+              const maxLength = field.maxLength ?? 500;
+              const describedBy = [
+                helpId,
+                field.type === "textarea" ? countId : undefined,
+                fieldError ? errorId : undefined,
+              ]
+                .filter(Boolean)
+                .join(" ");
 
               return (
                 <div
@@ -385,54 +602,62 @@ export function SyntheticServiceFlow({
                 >
                   {field.type === "checkbox" ? (
                     <>
-                      <label className="synthetic-checkbox" htmlFor={`field-${field.name}`}>
+                      <label className="synthetic-checkbox" htmlFor={fieldId}>
                         <input
-                          id={`field-${field.name}`}
+                          id={fieldId}
+                          name={field.name}
                           type="checkbox"
                           checked={Boolean(values[field.name])}
                           onChange={(event) => updateField(field.name, event.target.checked)}
                           required={field.required}
-                          aria-required={field.required}
-                          aria-invalid={Boolean(fieldError)}
+                          aria-required={field.required || undefined}
+                          aria-invalid={fieldError ? "true" : undefined}
                           aria-describedby={describedBy}
                         />
                         <span>
                           <strong>
                             {field.label}
-                            {field.required && <span aria-hidden="true"> *</span>}
+                            {field.required && (
+                              <>
+                                <span aria-hidden="true"> *</span>
+                                <span className="sr-only"> (required)</span>
+                              </>
+                            )}
                           </strong>
                           <small id={helpId}>{field.help}</small>
                         </span>
                       </label>
                       {fieldError && (
                         <p id={errorId} className="field-error">
-                          Error: {fieldError}
+                          <span aria-hidden="true">Error: </span>
+                          {fieldError}
                         </p>
                       )}
                     </>
                   ) : (
                     <>
-                      <label htmlFor={`field-${field.name}`}>
+                      <label htmlFor={fieldId}>
                         {field.label}
-                        {field.required && <span aria-hidden="true"> *</span>}
+                        {field.required && (
+                          <>
+                            <span aria-hidden="true"> *</span>
+                            <span className="sr-only"> (required)</span>
+                          </>
+                        )}
                       </label>
                       <small id={helpId}>{field.help}</small>
-                      {fieldError && (
-                        <p id={errorId} className="field-error">
-                          Error: {fieldError}
-                        </p>
-                      )}
                       {field.type === "select" ? (
                         <select
-                          id={`field-${field.name}`}
+                          id={fieldId}
+                          name={field.name}
                           value={String(values[field.name])}
                           onChange={(event) => updateField(field.name, event.target.value)}
                           required={field.required}
-                          aria-required={field.required}
-                          aria-invalid={Boolean(fieldError)}
+                          aria-required={field.required || undefined}
+                          aria-invalid={fieldError ? "true" : undefined}
                           aria-describedby={describedBy}
                         >
-                          <option value="">Select</option>
+                          <option value="">Select an option</option>
                           {field.options?.map((option) => (
                             <option value={option.value} key={option.value}>
                               {option.label}
@@ -440,30 +665,86 @@ export function SyntheticServiceFlow({
                           ))}
                         </select>
                       ) : field.type === "textarea" ? (
-                        <textarea
-                          id={`field-${field.name}`}
-                          value={String(values[field.name])}
-                          onChange={(event) => updateField(field.name, event.target.value)}
-                          rows={6}
-                          maxLength={500}
-                          required={field.required}
-                          aria-required={field.required}
-                          aria-invalid={Boolean(fieldError)}
-                          aria-describedby={describedBy}
-                        />
+                        <>
+                          <textarea
+                            id={fieldId}
+                            name={field.name}
+                            value={String(values[field.name])}
+                            onChange={(event) => updateField(field.name, event.target.value)}
+                            rows={6}
+                            maxLength={maxLength}
+                            required={field.required}
+                            aria-required={field.required || undefined}
+                            aria-invalid={fieldError ? "true" : undefined}
+                            aria-describedby={describedBy}
+                          />
+                          <small id={countId} className="field-character-count">
+                            {String(values[field.name]).length} of {maxLength} characters
+                          </small>
+                        </>
                       ) : (
                         <input
-                          id={`field-${field.name}`}
+                          id={fieldId}
+                          name={field.name}
+                          type="text"
                           value={String(values[field.name])}
                           onChange={(event) => updateField(field.name, event.target.value)}
                           autoComplete="off"
                           required={field.required}
-                          aria-required={field.required}
-                          aria-invalid={Boolean(fieldError)}
+                          aria-required={field.required || undefined}
+                          aria-invalid={fieldError ? "true" : undefined}
                           aria-describedby={describedBy}
                         />
                       )}
+                      {fieldError && (
+                        <p id={errorId} className="field-error">
+                          <span aria-hidden="true">Error: </span>
+                          {fieldError}
+                        </p>
+                      )}
                     </>
+                  )}
+                </div>
+              );
+            })}
+            {(inputJourney?.acknowledgements ?? []).map((acknowledgement) => {
+              const errorKey = `acknowledgement-${acknowledgement.id}`;
+              const acknowledgementId = `${instanceId}-${errorKey}`;
+              const helpId = `${acknowledgementId}-help`;
+              const errorId = `${acknowledgementId}-error`;
+              const acknowledgementError = errors[errorKey];
+              return (
+                <div
+                  className={`synthetic-flow-field ${acknowledgementError ? "has-error" : ""}`}
+                  key={acknowledgement.id}
+                >
+                  <label className="synthetic-checkbox" htmlFor={acknowledgementId}>
+                    <input
+                      id={acknowledgementId}
+                      type="checkbox"
+                      checked={Boolean(journeyAcknowledgements[acknowledgement.id])}
+                      onChange={(event) =>
+                        updateAcknowledgement(acknowledgement.id, event.target.checked)
+                      }
+                      required
+                      aria-required="true"
+                      aria-invalid={acknowledgementError ? "true" : undefined}
+                      aria-describedby={`${helpId}${acknowledgementError ? ` ${errorId}` : ""}`}
+                    />
+                    <span>
+                      <strong>
+                        {acknowledgement.label}
+                        <span aria-hidden="true"> *</span>
+                        <span className="sr-only"> (required)</span>
+                      </strong>
+                      <small id={helpId}>{acknowledgement.help}</small>
+                    </span>
+                  </label>
+                  {acknowledgementError && (
+                    <p id={errorId} className="field-error">
+                      <span aria-hidden="true">Error: </span>
+                      {acknowledgementError}
+                    </p>
                   )}
                 </div>
               );
@@ -472,13 +753,27 @@ export function SyntheticServiceFlow({
               Do not enter Aadhaar, OTP, bank, phone, land, registration, or grievance details. Only
               conspicuous demo tokens are accepted.
             </SyntheticNotice>
+            {reviewBlock && <div className="flow-review-block">{reviewBlock}</div>}
             <div className="flow-actions">
+              {inputJourney && (
+                <button
+                  className="button button--secondary"
+                  type="button"
+                  onClick={() => setInputSubstate("EXPLAIN")}
+                >
+                  <ArrowLeft size={16} aria-hidden="true" /> Back to consequence
+                </button>
+              )}
               {activeGroup && groupIndex > 0 && (
                 <button className="button button--secondary" type="button" onClick={previousGroup}>
                   <ArrowLeft size={16} aria-hidden="true" /> Previous step
                 </button>
               )}
-              <button className="button button--primary" type="submit">
+              <button
+                className="button button--primary"
+                type="submit"
+                disabled={Boolean(reviewBlock)}
+              >
                 {activeGroup && groups && groupIndex < groups.length - 1
                   ? `Next: ${groups[groupIndex + 1]?.label}`
                   : "Continue to review"}{" "}
@@ -486,27 +781,35 @@ export function SyntheticServiceFlow({
               </button>
             </div>
           </form>
-        </>
+        </div>
       )}
 
       {stage === "REVIEW" && (
-        <section className="flow-review" aria-labelledby="flow-review-title" aria-busy={flowBusy}>
-          <span className="eyebrow">Before mock verification</span>
-          <h2 id="flow-review-title" ref={stageHeadingRef} tabIndex={-1}>
+        <section
+          className="flow-review"
+          data-enter="stage"
+          aria-labelledby={`${instanceId}-review-title`}
+          aria-busy={flowBusy}
+        >
+          <span className="eyebrow">{reviewEyebrow}</span>
+          <h2 id={`${instanceId}-review-title`} ref={stageHeadingRef} tabIndex={-1}>
             {reviewTitle}
           </h2>
-          <p>Confirm the synthetic details below. Nothing is sent to a government service.</p>
+          <p>
+            Confirm the synthetic details below. No request has been created yet, and nothing is
+            filed with a government service.
+          </p>
+          {renderComparison?.(values, stage, request)}
           <DetailList
             items={fields.map((field) => ({
-              label: field.label,
-              value:
-                typeof values[field.name] === "boolean"
-                  ? values[field.name]
-                    ? "Yes"
-                    : "No"
-                  : String(values[field.name]),
+              label:
+                field.persistence === "UI_ONLY_PREPARATION"
+                  ? `${field.label} · UI-only preparation`
+                  : field.label,
+              value: formatReviewValue(field, values),
             }))}
           />
+          {reviewNote}
           {destructive && (
             <div className="destructive-warning">
               <ShieldCheck size={19} aria-hidden="true" />
@@ -518,16 +821,14 @@ export function SyntheticServiceFlow({
           )}
           {verificationFailure && (
             <div
-              id="flow-verification-operation-error"
+              id={verificationErrorId}
               ref={operationErrorRef}
               className="form-error-summary"
               role="alert"
-              aria-labelledby="flow-verification-operation-error-title"
+              aria-labelledby={verificationErrorTitleId}
               tabIndex={-1}
             >
-              <strong id="flow-verification-operation-error-title">
-                {verificationFailure.title}
-              </strong>
+              <strong id={verificationErrorTitleId}>{verificationFailure.title}</strong>
               <p>{verificationFailure.message}</p>
               <p>{verificationFailure.guidance}</p>
             </div>
@@ -541,9 +842,7 @@ export function SyntheticServiceFlow({
               disabled={flowBusy}
               aria-disabled={flowBusy}
               aria-label={verificationActionLabel}
-              aria-describedby={
-                verificationFailure ? "flow-verification-operation-error" : undefined
-              }
+              aria-describedby={verificationFailure ? verificationErrorId : undefined}
             >
               {operation === "VERIFY" ? (
                 <LoaderCircle className="spin" size={16} aria-hidden="true" />
@@ -559,37 +858,38 @@ export function SyntheticServiceFlow({
       {stage === "VERIFY" && request && (
         <section
           className="flow-verification"
-          aria-labelledby="flow-verification-title"
+          data-enter="stage"
+          aria-labelledby={verificationTitleId}
           aria-busy={flowBusy}
         >
           <span className="flow-success-icon">
             <Check size={23} aria-hidden="true" />
           </span>
-          <span className="eyebrow">Mock verification complete</span>
-          <h2 id="flow-verification-title" ref={stageHeadingRef} tabIndex={-1}>
-            The demo fields passed synthetic checks
+          <span className="eyebrow">{verificationResultEyebrow}</span>
+          <h2 id={verificationTitleId} ref={stageHeadingRef} tabIndex={-1}>
+            {verificationResultTitle}
           </h2>
-          <p>
-            No government, identity, mobile, bank, land, or payment record was checked. The request
-            is ready for the demo inbox.
-          </p>
+          <p>{verificationResultDescription}</p>
           <DetailList
-            items={[
-              { label: "Checks", value: "Synthetic values passed" },
-              { label: "Next", value: "Save this request to the demo" },
-              { label: "Official filing", value: "Not filed" },
-            ]}
+            items={
+              verificationResultItems ?? [
+                { label: "Request", value: "Created and submitted to this demo" },
+                { label: "Review", value: "Synthetic review started" },
+                { label: "Next", value: "Complete this synthetic flow" },
+                { label: "Official filing", value: "Not filed" },
+              ]
+            }
           />
           {submissionFailure && (
             <div
-              id="flow-submission-operation-error"
+              id={submissionErrorId}
               ref={operationErrorRef}
               className="form-error-summary"
               role="alert"
-              aria-labelledby="flow-submission-operation-error-title"
+              aria-labelledby={submissionErrorTitleId}
               tabIndex={-1}
             >
-              <strong id="flow-submission-operation-error-title">{submissionFailure.title}</strong>
+              <strong id={submissionErrorTitleId}>{submissionFailure.title}</strong>
               <p>{submissionFailure.message}</p>
               <p>{submissionFailure.guidance}</p>
             </div>
@@ -599,7 +899,7 @@ export function SyntheticServiceFlow({
             disabled={flowBusy}
             aria-disabled={flowBusy}
             aria-label={submissionActionLabel}
-            aria-describedby={submissionFailure ? "flow-submission-operation-error" : undefined}
+            aria-describedby={submissionFailure ? submissionErrorId : undefined}
           >
             {operation === "SUBMIT" ? (
               <LoaderCircle className="spin" size={16} aria-hidden="true" />
@@ -612,21 +912,30 @@ export function SyntheticServiceFlow({
       )}
 
       {stage === "CONFIRMATION" && request && (
-        <section className="flow-confirmation" aria-labelledby="flow-confirmation-title">
+        <section
+          className="flow-confirmation"
+          data-enter="result"
+          aria-labelledby={confirmationTitleId}
+        >
           <span className="flow-success-icon">
             <Check size={26} aria-hidden="true" />
           </span>
-          <LabelChip tone="mocked">SUBMITTED TO DEMO ONLY</LabelChip>
-          <h2 id="flow-confirmation-title" ref={stageHeadingRef} tabIndex={-1}>
+          <LabelChip tone="mocked">COMPLETED IN DEMO · NOT OFFICIAL</LabelChip>
+          <h2 id={confirmationTitleId} ref={stageHeadingRef} tabIndex={-1}>
             {confirmationTitle}
           </h2>
           <p>{confirmationDescription}</p>
+          {renderComparison?.(values, stage, request)}
           <div className="flow-receipt">
             <strong>Demo receipt</strong>
             <DetailList
               items={[
-                { label: "Reference", value: request.receiptReference },
-                { label: "Current status", value: request.status.replaceAll("_", " ") },
+                {
+                  label: "Reference",
+                  value: <span className="technical-reference">{request.receiptReference}</span>,
+                },
+                { label: "Current status", value: requestStatusLabel(request.status) },
+                { label: "Current step", value: request.currentStep },
                 {
                   label: "Created",
                   value: formatDisplayDate(request.createdAt, {
@@ -640,7 +949,22 @@ export function SyntheticServiceFlow({
                 { label: "Official filing", value: "Not filed in prototype" },
               ]}
             />
+            {Object.keys(request.payload).length > 0 && (
+              <>
+                <p>
+                  These recorded values come from the request returned by the API. Form values
+                  marked “UI-only preparation” are not claimed as stored.
+                </p>
+                <DetailList
+                  items={Object.entries(request.payload).map(([key, value]) => ({
+                    label: humanizePayloadKey(key),
+                    value: Array.isArray(value) ? value.join(", ") : String(value),
+                  }))}
+                />
+              </>
+            )}
           </div>
+          {confirmationNote}
           <details className="flow-timeline">
             <summary>View request timeline</summary>
             <ol>
@@ -668,6 +992,48 @@ export function SyntheticServiceFlow({
       )}
     </div>
   );
+}
+
+function focusAndReveal(node: HTMLElement | null): void {
+  window.requestAnimationFrame(() => {
+    node?.focus({ preventScroll: true });
+    node?.scrollIntoView({ behavior: "auto", block: "start" });
+  });
+}
+
+function formatReviewValue(field: SyntheticFlowField, values: SyntheticFlowValues): ReactNode {
+  const value = values[field.name] ?? (field.type === "checkbox" ? false : "");
+  if (field.reviewValue) {
+    return field.reviewValue(value, values);
+  }
+  if (typeof value === "boolean") {
+    return value ? "Yes" : "No";
+  }
+  if (field.type === "select") {
+    return field.options?.find((option) => option.value === value)?.label ?? value;
+  }
+  return value;
+}
+
+function requestStatusLabel(status: SyntheticServiceRequest["status"]): string {
+  const labels: Record<SyntheticServiceRequest["status"], string> = {
+    DRAFT: "Draft in this demo",
+    READY_FOR_REVIEW: "Ready for demo review",
+    MOCK_VERIFIED: "Synthetic review start recorded",
+    SUBMITTED_TO_DEMO: "Created and submitted to demo",
+    UNDER_SYNTHETIC_REVIEW: "Synthetic review started",
+    ACTION_NEEDED: "Needs another demo step",
+    COMPLETED_SYNTHETIC: "Completed in demo",
+    CANCELLED: "Cancelled in demo",
+  };
+  return labels[status];
+}
+
+function humanizePayloadKey(value: string): string {
+  return value
+    .replace(/([a-z])([A-Z])/gu, "$1 $2")
+    .replaceAll("_", " ")
+    .replace(/^./u, (character) => character.toUpperCase());
 }
 
 function operationErrorMessage(caught: unknown, fallback: string): string {

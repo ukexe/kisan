@@ -1,33 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
-  <title id="title">Kisan Sahayak</title>
-  <desc id="description">An independent public-service prototype that turns a natural-language PM-KISAN question into a clear synthetic next step.</desc>
-  <rect width="1200" height="630" fill="#f7f6f1"/>
-  <rect x="0" y="0" width="28" height="630" fill="#176b5b"/>
-  <rect x="28" y="0" width="10" height="630" fill="#b9601c"/>
-  <g transform="translate(86 64)">
-    <rect width="64" height="64" rx="16" fill="#173b34"/>
-    <path d="M18 39c8-14 20-20 30-22-2 13-8 25-23 28" fill="none" stroke="#ffd493" stroke-width="6" stroke-linecap="round"/>
-    <path d="M23 47V31" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-    <text x="86" y="44" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#17332d">Kisan Sahayak</text>
+  <title id="title">Kisan Sahayak service guide</title>
+  <desc id="description">A person uses a feature phone and follows a clear route to independent service guidance.</desc>
+  <rect width="1200" height="630" fill="#fff8ed"/>
+  <rect x="42" y="42" width="1116" height="546" rx="56" fill="#f1f5f2" stroke="#cbd7d1" stroke-width="4"/>
+  <circle cx="1090" cy="113" r="31" fill="#fff0dc"/>
+  <circle cx="1090" cy="113" r="13" fill="#e9863b"/>
+  <g transform="translate(86 82)">
+    <rect width="82" height="82" rx="24" fill="#143d33"/>
+    <path d="M22 59V39c0-14 9-23 23-23h15" fill="none" stroke="#fff8ed" stroke-width="9" stroke-linecap="round"/>
+    <path d="M32 61c3-15 13-24 29-28-2 15-11 27-27 29" fill="#fff0dc" stroke="#e9863b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M59 16v15h15" fill="none" stroke="#82d8bd" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="86" y="238" font-family="Arial, sans-serif" font-size="64" font-weight="700" fill="#17332d">
-    <tspan x="86" dy="0">Tell us what you need.</tspan>
-    <tspan x="86" dy="76" fill="#176b5b">See what to do next.</tspan>
-  </text>
-  <text x="90" y="405" font-family="Arial, sans-serif" font-size="25" fill="#536a63">Find a service · understand status · recover with confidence</text>
-  <rect x="86" y="486" width="392" height="55" rx="12" fill="#173b34"/>
-  <text x="112" y="522" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#fff">INDEPENDENT · SYNTHETIC PROTOTYPE</text>
-  <g transform="translate(790 108)">
-    <rect width="320" height="400" rx="34" fill="#fffefb" stroke="#9fb3aa" stroke-width="3"/>
-    <rect x="28" y="28" width="264" height="76" rx="14" fill="#e8effc"/>
-    <text x="48" y="59" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#275eb0">YOU SAID</text>
-    <text x="48" y="85" font-family="Arial, sans-serif" font-size="18" fill="#17332d">PM Kisan ka paisa nahi aaya</text>
-    <path d="M160 118v28m-8-8 8 8 8-8" fill="none" stroke="#536a63" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="28" y="160" width="264" height="92" rx="14" fill="#fff0e5"/>
-    <text x="48" y="191" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#a64d19">UNDERSTOOD AS</text>
-    <text x="48" y="222" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#17332d">Payment issue</text>
-    <rect x="28" y="272" width="264" height="96" rx="14" fill="#e2f3e9"/>
-    <text x="48" y="304" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#176b47">RECOVERY PLAN READY</text>
-    <text x="48" y="335" font-family="Arial, sans-serif" font-size="18" fill="#17332d">2 clear next actions</text>
+  <path d="M99 515h1002" stroke="#748c81" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+  <g transform="translate(235 426)">
+    <path d="M-80 61c5-96 39-141 84-141 46 0 79 45 85 141Z" fill="#08756e" stroke="#1d302a" stroke-width="5" stroke-linejoin="round"/>
+    <circle cx="0" cy="-119" r="43" fill="#ae6e42" stroke="#1d302a" stroke-width="5"/>
+    <path d="M-39-130c8-46 61-49 80-7-25-2-45-14-60-31-4 18-18 30-37 34" fill="#1d302a" stroke="#1d302a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-19-106c14 8 28 8 40 0" fill="none" stroke="#1d302a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M-58-35 3 3l79-49" fill="none" stroke="#ae6e42" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-42-66c23 25 52 33 88 24" fill="none" stroke="#e9863b" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(365 168)">
+    <rect width="175" height="292" rx="34" fill="#143d33" stroke="#1d302a" stroke-width="6"/>
+    <rect x="24" y="35" width="127" height="137" rx="14" fill="#ffffff"/>
+    <path d="M44 75h88M44 106h62M44 137h76" stroke="#176c5c" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="88" cy="220" r="25" fill="#e9863b"/>
+    <path d="M46 265h84" stroke="#fff8ed" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <path d="M544 309h76c37 0 37-101 76-101h36m-112 101c37 0 37 102 76 102h36" fill="none" stroke="#176c5c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m714 194 20 14-20 14m0 175 20 14-20 14" fill="none" stroke="#176c5c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(746 114)">
+    <rect width="326" height="189" rx="26" fill="#ffffff" stroke="#a45110" stroke-width="6"/>
+    <rect x="30" y="34" width="266" height="43" rx="13" fill="#fff0df"/>
+    <circle cx="66" cy="126" r="27" fill="#fff0df" stroke="#a45110" stroke-width="5"/>
+    <path d="M112 111h143M112 142h96" stroke="#a45110" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(746 326)">
+    <rect width="326" height="163" rx="26" fill="#ffffff" stroke="#6743a0" stroke-width="6"/>
+    <circle cx="78" cy="82" r="43" fill="#f0eafb"/>
+    <circle cx="78" cy="67" r="18" fill="#7c4a31" stroke="#1d302a" stroke-width="4"/>
+    <path d="M44 118c5-35 16-53 34-53s30 18 35 53Z" fill="#6743a0" stroke="#1d302a" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M143 59h142M143 90h102M143 121h125" stroke="#6743a0" stroke-width="8" stroke-linecap="round"/>
   </g>
 </svg>

@@ -1,0 +1,266 @@
+@layer utilities {
+  .sr-only {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    border: 0;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .safe-wrap {
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+
+  .measure-reading {
+    max-inline-size: var(--measure-reading);
+  }
+
+  .measure-compact {
+    max-inline-size: var(--measure-compact);
+  }
+
+  .surface-strong {
+    background: var(--color-surface-strong);
+    color: var(--color-on-surface-strong);
+  }
+
+  .surface-strong :where(p, small) {
+    color: var(--color-on-surface-strong-muted);
+  }
+
+  .skip-link {
+    position: fixed;
+    z-index: var(--z-skip-link);
+    inset-block-start: max(var(--space-3), env(safe-area-inset-top));
+    inset-inline-start: max(var(--space-3), env(safe-area-inset-left));
+    min-block-size: var(--control-target-min);
+    padding: var(--space-3) var(--space-4);
+    border: var(--border-2) solid var(--color-focus-ring);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font-size: var(--type-control);
+    font-weight: var(--weight-bold);
+    transform: translateY(-180%);
+  }
+
+  .skip-link:focus {
+    transform: none;
+  }
+}
+
+@layer a11y {
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: var(--border-focus) solid var(--color-focus-ring);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--color-focus-gap);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation: none;
+      scroll-behavior: auto;
+      transition: none;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    :where(
+        .ui-card,
+        .ui-service-card,
+        .service-panel,
+        .status-case-card,
+        .resource-grid > article,
+        .resource-grid__scheme-card
+      ) {
+      border-color: var(--color-border-control);
+    }
+
+    :where(
+        [aria-current]:not([aria-current="false"]),
+        [aria-selected="true"],
+        [aria-pressed="true"],
+        .is-selected
+      ) {
+      border-width: var(--border-2);
+    }
+  }
+
+  @media (forced-colors: active) {
+    :root {
+      --color-canvas: Canvas;
+      --color-surface: Canvas;
+      --color-surface-raised: Canvas;
+      --color-surface-muted: Canvas;
+      --color-surface-strong: Canvas;
+      --color-on-surface-strong: CanvasText;
+      --color-on-surface-strong-muted: CanvasText;
+      --color-text: CanvasText;
+      --color-text-muted: CanvasText;
+      --color-text-subtle: CanvasText;
+      --color-border: CanvasText;
+      --color-border-control: ButtonText;
+      --color-primary-fg: LinkText;
+      --color-primary-soft: Canvas;
+      --color-primary-fill: Highlight;
+      --color-primary-fill-hover: Highlight;
+      --color-primary-fill-active: Highlight;
+      --color-on-primary-fill: HighlightText;
+      --color-secondary-fg: LinkText;
+      --color-secondary-soft: Canvas;
+      --color-secondary-fill: Highlight;
+      --color-secondary-fill-hover: Highlight;
+      --color-secondary-fill-active: Highlight;
+      --color-on-secondary-fill: HighlightText;
+      --color-warm-fg: CanvasText;
+      --color-warm-soft: Canvas;
+      --color-warm-fill: Highlight;
+      --color-on-warm-fill: HighlightText;
+      --color-focus-ring: Highlight;
+      --color-focus-gap: Canvas;
+      --color-overlay: Canvas;
+      --status-success-fg: CanvasText;
+      --status-success-soft: Canvas;
+      --status-success-fill: Highlight;
+      --status-success-on-fill: HighlightText;
+      --status-warning-fg: CanvasText;
+      --status-warning-soft: Canvas;
+      --status-warning-fill: Highlight;
+      --status-warning-on-fill: HighlightText;
+      --status-danger-fg: CanvasText;
+      --status-danger-soft: Canvas;
+      --status-danger-fill: Highlight;
+      --status-danger-on-fill: HighlightText;
+      --status-info-fg: CanvasText;
+      --status-info-soft: Canvas;
+      --status-info-fill: Highlight;
+      --status-info-on-fill: HighlightText;
+      --service-payments-fg: LinkText;
+      --service-payments-soft: Canvas;
+      --service-payments-fill: Highlight;
+      --service-payments-on-fill: HighlightText;
+      --service-registration-fg: LinkText;
+      --service-registration-soft: Canvas;
+      --service-registration-fill: Highlight;
+      --service-registration-on-fill: HighlightText;
+      --service-profile-fg: LinkText;
+      --service-profile-soft: Canvas;
+      --service-profile-fill: Highlight;
+      --service-profile-on-fill: HighlightText;
+      --service-grievance-fg: LinkText;
+      --service-grievance-soft: Canvas;
+      --service-grievance-fill: Highlight;
+      --service-grievance-on-fill: HighlightText;
+      --service-discovery-fg: LinkText;
+      --service-discovery-soft: Canvas;
+      --service-discovery-fill: Highlight;
+      --service-discovery-on-fill: HighlightText;
+      --service-help-fg: LinkText;
+      --service-help-soft: Canvas;
+      --service-help-fill: Highlight;
+      --service-help-on-fill: HighlightText;
+    }
+
+    *,
+    *::before,
+    *::after {
+      background-image: none;
+      backdrop-filter: none;
+      box-shadow: none;
+      text-shadow: none;
+    }
+
+    body {
+      background: Canvas;
+      color: CanvasText;
+    }
+
+    :where(button, input, select, textarea, summary, [role="button"]) {
+      border: var(--border-1) solid ButtonText;
+      background: ButtonFace;
+      color: ButtonText;
+    }
+
+    :where(
+        [aria-current]:not([aria-current="false"]),
+        [aria-selected="true"],
+        [aria-pressed="true"],
+        .is-selected
+      ) {
+      border: var(--border-2) solid Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    a {
+      color: LinkText;
+      text-decoration: underline;
+    }
+
+    :where(:disabled, [aria-disabled="true"]) {
+      border-color: GrayText;
+      background: Canvas;
+      color: GrayText;
+      opacity: 1;
+    }
+
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+      outline: var(--border-focus) solid Highlight;
+      outline-offset: 3px;
+      box-shadow: none;
+    }
+
+    .ui-dialog__backdrop,
+    .loading-overlay,
+    .ui-busy-overlay {
+      background: Canvas;
+    }
+
+    :where(.service-illustration, .ui-route-visual) {
+      background-image: none;
+    }
+  }
+
+  @media print {
+    :root {
+      color-scheme: light;
+    }
+
+    body {
+      background: #ffffff;
+      color: #000000;
+    }
+
+    :where(
+        .public-nav,
+        .app-sidebar,
+        .app-topbar,
+        .mobile-bottom-nav,
+        .app-shell__mobile-toggle,
+        .ui-dialog,
+        .ui-toast-region,
+        .error-toast
+      ) {
+      display: none;
+    }
+
+    .app-main,
+    .container,
+    .ui-page-container {
+      inline-size: 100%;
+      max-inline-size: none;
+      padding: 0;
+    }
+  }
+}

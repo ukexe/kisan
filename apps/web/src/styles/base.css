@@ -1,0 +1,224 @@
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    max-inline-size: 100%;
+  }
+
+  html {
+    scroll-padding-block-start: calc(var(--app-topbar-block) + var(--space-3));
+  }
+
+  body {
+    margin: 0;
+  }
+
+  :where(h1, h2, h3, h4, p, blockquote, dl, dd, ol, ul, fieldset) {
+    margin-block-start: 0;
+  }
+
+  :where(button, input, select, textarea) {
+    font: inherit;
+  }
+
+  :where(img, svg) {
+    display: block;
+    max-inline-size: 100%;
+  }
+}
+
+@layer base {
+  :root {
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  html {
+    min-block-size: 100%;
+    background: var(--color-canvas);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-block-size: 100svh;
+    background: var(--color-canvas);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--type-body);
+    font-weight: var(--weight-regular);
+    line-height: 1.6;
+  }
+
+  #root {
+    min-block-size: 100svh;
+  }
+
+  :lang(hi):not(:lang(hi-Latn)),
+  html[data-language="hi"] {
+    font-family: var(--font-devanagari);
+  }
+
+  :lang(en),
+  :lang(hi-Latn) {
+    font-family: var(--font-sans);
+  }
+
+  :where(h1, h2, h3, h4) {
+    margin-block-end: var(--space-4);
+    color: var(--color-text);
+    font-weight: var(--weight-bold);
+  }
+
+  h1 {
+    max-inline-size: var(--measure-title);
+    font-size: var(--type-h1);
+    line-height: 1.14;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  h2 {
+    max-inline-size: var(--measure-section-title);
+    font-size: var(--type-h2);
+    line-height: 1.22;
+    text-wrap: balance;
+  }
+
+  h3 {
+    max-inline-size: 40ch;
+    font-size: var(--type-h3);
+    line-height: 1.3;
+  }
+
+  h4 {
+    font-size: var(--type-body);
+    line-height: 1.4;
+  }
+
+  :where(p, li, dd) {
+    text-wrap: pretty;
+  }
+
+  :where(p, li, dd, label, button, a, small) {
+    overflow-wrap: break-word;
+  }
+
+  :where(.technical-id, .reference, .url, code) {
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+
+  :where(.numeric, time, data, .reference) {
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  :where(.technical-id, .reference, code) {
+    font-family: var(--font-mono);
+    font-size: var(--type-code);
+    font-weight: var(--weight-medium);
+    line-height: 1.5;
+    unicode-bidi: isolate;
+  }
+
+  :where(a) {
+    color: var(--color-primary-fg);
+    text-decoration-line: underline;
+    text-decoration-thickness: 0.08em;
+    text-underline-offset: 0.18em;
+  }
+
+  :where(nav a, .brand, .button, .ui-action, .ui-service-card__link) {
+    text-decoration: none;
+  }
+
+  :where(button, input, select, textarea) {
+    color: var(--color-text);
+  }
+
+  :where(input, select, textarea) {
+    min-block-size: var(--control-height);
+    border: var(--border-1) solid var(--color-border-control);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--type-input);
+    line-height: 1.5;
+  }
+
+  textarea {
+    min-block-size: 8rem;
+    resize: vertical;
+  }
+
+  :where(input, textarea)::placeholder {
+    color: var(--color-text-subtle);
+    opacity: 1;
+  }
+
+  :where(input, select, textarea)[aria-invalid="true"] {
+    border: var(--border-2) solid var(--status-danger-fg);
+  }
+
+  :where(input, select, textarea, progress) {
+    accent-color: var(--color-primary-fill);
+  }
+
+  :where(button, input, select, textarea):disabled,
+  [aria-disabled="true"] {
+    border-color: var(--color-disabled-border);
+    background: var(--color-disabled-surface);
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+    opacity: 1;
+  }
+
+  ::selection {
+    background: var(--color-primary-soft);
+    color: var(--color-text);
+  }
+
+  :where([id], [data-route-focus]) {
+    scroll-margin-block: calc(var(--app-topbar-block) + var(--space-4))
+      calc(var(--bottom-nav-block) + var(--space-4));
+  }
+
+  :where(h1, h2, h3, h4, .eyebrow, .label-chip, .status-badge):lang(hi):not(:lang(hi-Latn)) {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  h1:lang(hi):not(:lang(hi-Latn)) {
+    line-height: 1.25;
+  }
+
+  h2:lang(hi):not(:lang(hi-Latn)) {
+    line-height: 1.32;
+  }
+
+  h3:lang(hi):not(:lang(hi-Latn)) {
+    line-height: 1.4;
+  }
+
+  :where(p, li, dd):lang(hi):not(:lang(hi-Latn)) {
+    line-height: 1.7;
+  }
+
+  :where(label, .ui-field__label):lang(hi):not(:lang(hi-Latn)) {
+    line-height: 1.5;
+  }
+
+  :where(button, [role="tab"]):lang(hi):not(:lang(hi-Latn)) {
+    line-height: 1.25;
+  }
+
+  :where(input, select, textarea):lang(hi):not(:lang(hi-Latn)) {
+    line-height: 1.6;
+  }
+}

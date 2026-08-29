@@ -1,28 +1,23 @@
 import {
   Check,
   CheckCheck,
-  CircleDot,
   Languages,
   ListChecks,
   MessageSquareText,
-  RefreshCcw,
   Search,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { ActionButton, LabelChip } from "../components/Shared";
+import { type ReactNode, useEffect, useRef } from "react";
+import { CaseWorkspace } from "../components/CaseWorkspace";
+import { LabelChip } from "../components/Shared";
 import { SmsSimulator } from "../components/SmsSimulator";
 import { useDemo } from "../context/DemoContext";
-import { adapterByFailure, recoveryActor } from "../lib/recoveryPresentation";
 
 export function AppHome() {
-  const { activeCase, session, interpretation, markTaskDone, applyMockTask, loading } = useDemo();
-  const [recentlyMarked, setRecentlyMarked] = useState<string>();
-  const recoveryRef = useRef<HTMLDivElement>(null);
+  const { activeCase, session, interpretation, loading } = useDemo();
+  const recoveryRef = useRef<HTMLElement>(null);
   const announcedMessage = useRef<string | undefined>(undefined);
-  const diagnosed = Boolean(activeCase?.diagnosis.length);
   const journeyStarted = Boolean(activeCase?.tasks.length || activeCase?.diagnosis.length);
   const prerequisitesClear =
     journeyStarted && activeCase?.activeFailureIds.length === 0 && !activeCase.packet;
@@ -38,25 +33,57 @@ export function AppHome() {
   useEffect(() => {
     if (
       !interpretation ||
+      !journeyStarted ||
       announcedMessage.current === interpretation.receivedAt ||
-      !window.matchMedia("(max-width: 900px)").matches
+      window.matchMedia("(min-width: 64rem)").matches
     ) {
       return;
     }
     announcedMessage.current = interpretation.receivedAt;
     const frame = window.requestAnimationFrame(() => {
-      recoveryRef.current?.scrollIntoView({
-        block: "start",
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
+      const heading = recoveryRef.current?.querySelector<HTMLElement>("[data-recovery-heading]");
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [interpretation]);
+  }, [interpretation, journeyStarted]);
 
-  const markDone = async (taskId: string) => {
-    await markTaskDone(taskId);
-    setRecentlyMarked(taskId);
-  };
+  const interpretationAndRecovery = (
+    <section
+      ref={recoveryRef}
+      className="recovery-conversation-output"
+      aria-label="Message interpretation and recovery output"
+    >
+      <InterpretationPanel
+        interpretation={interpretation}
+        checked={journeyStarted}
+        planReady={journeyStarted || prerequisitesClear}
+        replyReady={replyPrepared}
+        loading={loading}
+      />
+      {journeyStarted && activeCase ? (
+        <CaseWorkspace variant="conversation-preview" caseDetail={activeCase} />
+      ) : (
+        <section className="recovery-reveal" aria-labelledby="recovery-reveal-title">
+          <header className="card-header">
+            <div>
+              <span className="eyebrow">Your recovery output</span>
+              <h2 id="recovery-reveal-title">Start with one payment message</h2>
+            </div>
+            <LabelChip tone="neutral">WAITING</LabelChip>
+          </header>
+          <div className="recovery-empty">
+            <MessageSquareText size={30} aria-hidden="true" />
+            <h3>Try “PM Kisan ka paisa nahi aaya”</h3>
+            <p>
+              Kisan Sahayak will interpret the message, check the canonical synthetic case, and show
+              the recovery output here. Rules—not generated prose—decide every task.
+            </p>
+          </div>
+        </section>
+      )}
+    </section>
+  );
 
   return (
     <div className="app-home app-home--consumer">
@@ -68,182 +95,54 @@ export function AppHome() {
         </div>
         <ul className="consumer-hero__promise" aria-label="Service promises">
           <li>
-            <Languages size={18} /> English · हिन्दी · Hinglish
+            <Languages size={18} aria-hidden="true" /> English · हिन्दी · Hinglish
           </li>
           <li>
-            <ShieldCheck size={18} /> Never share Aadhaar, OTP, PIN or passwords
+            <ShieldCheck size={18} aria-hidden="true" /> Never share Aadhaar, OTP, PIN or passwords
           </li>
         </ul>
       </header>
 
-      <div className="consumer-stage">
-        <SmsSimulator className="sms-simulator--primary" />
+      <aside className="recovery-conversation-guidance" aria-label="SMS recovery command meaning">
+        <strong>Keep the steps separate:</strong> DONE chooses an action, YES confirms only what you
+        report, and CHECK runs a separate synthetic recheck. None confirms a government or bank
+        change.
+      </aside>
 
-        <section
-          ref={recoveryRef}
-          className="recovery-experience"
-          tabIndex={-1}
-          aria-label="Message interpretation and recovery plan"
-        >
-          <InterpretationPanel
-            interpretation={interpretation}
-            checked={journeyStarted}
-            planReady={diagnosed || prerequisitesClear}
-            replyReady={replyPrepared}
-            loading={loading}
-          />
-
-          <section className="recovery-reveal" aria-labelledby="recovery-reveal-title">
-            <header className="card-header">
-              <div>
-                <span className="eyebrow">Your recovery plan</span>
-                <h2 id="recovery-reveal-title">
-                  {prerequisitesClear
-                    ? "The visible steps are clear"
-                    : diagnosed
-                      ? `We found ${activeCase?.diagnosis.length} ${activeCase?.diagnosis.length === 1 ? "thing that needs" : "things that need"} action`
-                      : "Start with one message"}
-                </h2>
-              </div>
-              <LabelChip tone={diagnosed ? "warning" : prerequisitesClear ? "success" : "neutral"}>
-                {diagnosed ? "ACTION NEEDED" : prerequisitesClear ? "READY TO CONTINUE" : "WAITING"}
-              </LabelChip>
-            </header>
-
-            {!journeyStarted ? (
-              <div className="recovery-empty">
-                <MessageSquareText size={30} aria-hidden="true" />
-                <h3>Try “PM Kisan ka paisa nahi aaya”</h3>
-                <p>
-                  Kisan Sahayak will understand the issue, check the canonical synthetic case, and
-                  turn the result into a practical recovery plan.
-                </p>
-              </div>
-            ) : prerequisitesClear ? (
-              <div className="recovery-success">
-                <Check size={30} aria-hidden="true" />
-                <h3>Your self-reported steps passed the synthetic recheck</h3>
-                <p>
-                  No bank or government record was checked. The visible blockers are clear only in
-                  this synthetic case, so this is not a payment promise.
-                </p>
-                <Link className="button button--primary button--full" to="/recovery">
-                  See what happens next
-                </Link>
-              </div>
-            ) : (
-              <>
-                <p className="recovery-lead">
-                  You do not need to decode the PM-KISAN workflow. Work through these steps one at a
-                  time.
-                </p>
-                <div className="recovery-card-list">
-                  {activeCase?.diagnosis.map((output, index) => {
-                    const task = activeCase.tasks.find(
-                      (candidate) => candidate.failureId === output.failureId,
-                    );
-                    const adapterId = task ? adapterByFailure[task.failureId] : undefined;
-                    const actor = recoveryActor(output.actorId);
-                    const selfReported = task?.status === "MARKED_DONE_BY_USER";
-                    return (
-                      <article
-                        className={index === 0 ? "recovery-card is-current" : "recovery-card"}
-                        key={output.failureId}
-                      >
-                        <header>
-                          <span className="recovery-card__number">{index + 1}</span>
-                          <div>
-                            <small>{index === 0 ? "START HERE" : "NEXT STEP"}</small>
-                            <h3>{task?.title ?? output.blockerLabel}</h3>
-                          </div>
-                          {selfReported ? <Check size={20} /> : <CircleDot size={20} />}
-                        </header>
-                        <p>{output.whyItMatters}</p>
-                        <dl>
-                          <div>
-                            <dt>Responsible</dt>
-                            <dd>
-                              <LabelChip tone="neutral">{actor.badge}</LabelChip>{" "}
-                              {output.actorLabel}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>Where to go</dt>
-                            <dd>{actor.where}</dd>
-                          </div>
-                          <div>
-                            <dt>What to ask</dt>
-                            <dd>“{output.whatToAsk}”</dd>
-                          </div>
-                        </dl>
-                        <details className="recovery-more">
-                          <summary>Bring, safety, and what happens after</summary>
-                          <dl>
-                            <div>
-                              <dt>What to bring</dt>
-                              <dd>{output.whatToCarry.join(" · ")}</dd>
-                            </div>
-                            <div>
-                              <dt>Do not share</dt>
-                              <dd>OTP, Aadhaar number, PIN, card or bank password</dd>
-                            </div>
-                            <div>
-                              <dt>What happens after</dt>
-                              <dd>{output.whatHappensNext}</dd>
-                            </div>
-                          </dl>
-                        </details>
-                        <footer className="recovery-card__actions">
-                          {task?.status === "OPEN" && (
-                            <ActionButton
-                              onClick={() => void markDone(task.taskId)}
-                              disabled={loading}
-                            >
-                              <Check size={16} /> Mark this step done
-                            </ActionButton>
-                          )}
-                          {task && selfReported && adapterId && (
-                            <ActionButton
-                              onClick={() => void applyMockTask(task.taskId, adapterId)}
-                              disabled={loading}
-                            >
-                              <RefreshCcw size={16} /> Recheck synthetic case
-                            </ActionButton>
-                          )}
-                          {(selfReported || recentlyMarked === task?.taskId) && (
-                            <p role="status">
-                              Marked from your confirmation only. No official status changed.
-                            </p>
-                          )}
-                        </footer>
-                      </article>
-                    );
-                  })}
-                </div>
-                <Link className="button button--secondary button--full" to="/recovery">
-                  Open the full recovery plan
-                </Link>
-              </>
-            )}
-          </section>
-        </section>
+      <div
+        className={`recovery-conversation-layout ${
+          journeyStarted ? "recovery-conversation-layout--diagnosed" : ""
+        }`}
+      >
+        {journeyStarted ? (
+          <>
+            {interpretationAndRecovery}
+            <SmsSimulator className="sms-simulator--primary" />
+          </>
+        ) : (
+          <>
+            <SmsSimulator className="sms-simulator--primary" />
+            {interpretationAndRecovery}
+          </>
+        )}
       </div>
 
       <section className="demo-boundary-strip" aria-label="Demo transparency">
         <div>
-          <Check size={18} />
+          <Check size={18} aria-hidden="true" />
           <span>
             <strong>Real</strong> application, interpretation layer, rules and workflow
           </span>
         </div>
         <div>
-          <Sparkles size={18} />
+          <Sparkles size={18} aria-hidden="true" />
           <span>
-            <strong>Bounded</strong> AI when configured, deterministic language fallback otherwise
+            <strong>Bounded</strong> interpretation when configured, deterministic language fallback
+            otherwise
           </span>
         </div>
         <div>
-          <ShieldCheck size={18} />
+          <ShieldCheck size={18} aria-hidden="true" />
           <span>
             <strong>Synthetic</strong> beneficiary, bank, government and payment state
           </span>
@@ -271,21 +170,15 @@ function InterpretationPanel({
   replyReady: boolean;
   loading: boolean;
 }) {
-  const sourceLabel =
-    interpretation?.source === "OPENAI_STRUCTURED"
-      ? "Validated AI interpretation"
-      : interpretation
-        ? "Deterministic language fallback"
-        : "Waiting for your message";
   return (
     <section className="interpretation-panel" aria-labelledby="interpretation-title">
       <header>
         <span>
-          <Sparkles size={18} />
-          <strong id="interpretation-title">Kisan Sahayak understands</strong>
+          <Sparkles size={18} aria-hidden="true" />
+          <strong id="interpretation-title">Message interpretation</strong>
         </span>
-        <LabelChip tone={interpretation?.source === "OPENAI_STRUCTURED" ? "future" : "neutral"}>
-          {sourceLabel}
+        <LabelChip tone={interpretation ? "future" : "neutral"}>
+          {interpretation ? "INTERPRETATION READY" : "WAITING FOR MESSAGE"}
         </LabelChip>
       </header>
 
@@ -305,11 +198,15 @@ function InterpretationPanel({
         <p className="interpretation-empty">
           {loading
             ? "Sending your message to Kisan Sahayak…"
-            : "Your safe interpretation will appear here."}
+            : "The interpreted need and rule-owned recovery result will appear here."}
         </p>
       )}
 
-      <ol className="experience-trace">
+      <p className="interpretation-authority">
+        Interpretation identifies the need. Deterministic rules own blockers, tasks, and outcomes.
+      </p>
+
+      <ol className="experience-trace" aria-label="Message-to-recovery trace">
         <TraceStep
           icon={<MessageSquareText size={16} />}
           label="Message received"
@@ -324,7 +221,7 @@ function InterpretationPanel({
         <TraceStep icon={<Search size={16} />} label="Synthetic case checked" complete={checked} />
         <TraceStep
           icon={<ListChecks size={16} />}
-          label="Recovery plan ready"
+          label="Recovery output ready"
           complete={planReady}
         />
         <TraceStep
@@ -350,8 +247,10 @@ function TraceStep({
 }) {
   return (
     <li className={complete ? "is-complete" : active ? "is-active" : ""}>
-      <span>{complete ? <Check size={14} /> : icon}</span>
-      <span>
+      <span className="experience-trace__icon" aria-hidden="true">
+        {complete ? <Check size={14} /> : icon}
+      </span>
+      <span className="experience-trace__copy">
         {label}
         <small>{complete ? "Completed" : active ? "In progress" : "Waiting"}</small>
       </span>

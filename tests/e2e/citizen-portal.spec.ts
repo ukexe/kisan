@@ -8,7 +8,7 @@ test("TEST-CITIZEN natural language opens Payment Centre with recovery", async (
   test.setTimeout(240_000);
   await loginReviewer(page);
   await page.getByLabel("How can we help?").fill("PM Kisan ka paisa nahi aaya");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Find my service" }).click();
   await expect(page).toHaveURL(/\/payments$/);
   await expect(
     page.getByRole("heading", { level: 1, name: "Your PM-KISAN payments" }),
@@ -59,17 +59,25 @@ test("TEST-CITIZEN grievance is guided, drafted, and submitted only to demo", as
     page.getByRole("heading", { level: 1, name: "Raise or track a grievance" }),
   ).toBeVisible();
   await page.getByRole("radio", { name: "Yes, the issue remains after a recheck" }).check();
+  await page.getByRole("radio", { name: /Payment not received or returned/ }).check();
   await page.getByRole("button", { name: "Build safe draft" }).click();
-  await expect(page.getByText(/STRUCTURED FROM SYNTHETIC CASE FACTS/i)).toBeVisible();
-  await page.getByRole("checkbox", { name: /I reviewed the synthetic case summary/i }).check();
+  await expect(page.getByText("EDITABLE STARTING POINT", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Requires your review · not sent or filed/i)).toBeVisible();
+  await page
+    .getByRole("checkbox", {
+      name: /I reviewed this factual demo grievance.*saved only in Kisan Sahayak/i,
+    })
+    .check();
   await page.getByRole("button", { name: "Continue to review" }).click();
-  await page.getByRole("button", { name: "Check category and duplicates" }).click();
+  await page
+    .getByRole("button", { name: /Check for a matching request and prepare the demo save/i })
+    .click();
   await expect(
-    page.getByRole("heading", { name: "The demo fields passed synthetic checks" }),
+    page.getByRole("heading", { name: "The grievance is ready for the demo inbox" }),
   ).toBeVisible({ timeout: 45_000 });
-  await page.getByRole("button", { name: "Submit to demo grievance inbox" }).click();
-  await expect(page.getByRole("heading", { name: "Grievance saved in the demo" })).toBeVisible({
+  await page.getByRole("button", { name: /Save grievance to demo inbox/i }).click();
+  await expect(page.getByRole("heading", { name: "Grievance saved in this demo" })).toBeVisible({
     timeout: 45_000,
   });
-  await expect(page.getByText(/It was not filed on PM-KISAN or CPGRAMS/i)).toBeVisible();
+  await expect(page.getByText(/It was not filed with PM-KISAN, CPGRAMS/i)).toBeVisible();
 });

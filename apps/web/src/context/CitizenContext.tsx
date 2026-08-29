@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -84,11 +85,31 @@ export function CitizenProvider({ children }: { children: ReactNode }) {
   const [resourceStatus, setResourceStatus] = useState<"idle" | "loading" | "ready" | "error">(
     "idle",
   );
+  const bootstrapGenerationRef = useRef(0);
+  const bootstrapAbortRef = useRef<AbortController | undefined>(undefined);
+  const activeRunRef = useRef<string | undefined>(undefined);
+
+  const clearCitizenData = useCallback(() => {
+    setAccount(undefined);
+    setServiceRequests([]);
+    setKnowledge([]);
+    setGeography([]);
+    setContacts([]);
+    setResources([]);
+    setRouteResult(undefined);
+  }, []);
 
   const refreshCitizen = useCallback(async () => {
-    if (!authenticated) {
+    const runId = reviewer?.runId;
+    if (!authenticated || !runId) {
       return;
     }
+    bootstrapAbortRef.current?.abort();
+    const controller = new AbortController();
+    const generation = ++bootstrapGenerationRef.current;
+    bootstrapAbortRef.current = controller;
+    const isCurrent = () =>
+      generation === bootstrapGenerationRef.current && !controller.signal.aborted;
     setLoading(true);
     setError("");
     setResourceStatus("loading");
@@ -101,6 +122,9 @@ export function CitizenProvider({ children }: { children: ReactNode }) {
           citizenApi.contacts(),
           citizenApi.resources(),
         ]);
+      if (!isCurrent()) {
+        return;
+      }
       setAccount(bootstrap.account);
       setServiceRequests(bootstrap.serviceRequests);
       setKnowledge(articleResult.articles);
@@ -109,24 +133,45 @@ export function CitizenProvider({ children }: { children: ReactNode }) {
       setResources(resourceResult.resources);
       setResourceStatus("ready");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Synthetic citizen data is unavailable.");
-      setResourceStatus("error");
+      if (isCurrent()) {
+        setError(
+          caught instanceof Error ? caught.message : "Synthetic citizen data is unavailable.",
+        );
+        setResourceStatus("error");
+      }
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        bootstrapAbortRef.current = undefined;
+        setLoading(false);
+      }
     }
-  }, [authenticated]);
+  }, [authenticated, reviewer?.runId]);
 
   useEffect(() => {
-    if (!authenticated || !reviewer?.runId) {
-      setAccount(undefined);
-      setServiceRequests([]);
-      setRouteResult(undefined);
+    const runId = reviewer?.runId;
+    if (!authenticated || !runId) {
+      bootstrapAbortRef.current?.abort();
+      bootstrapAbortRef.current = undefined;
+      bootstrapGenerationRef.current += 1;
+      activeRunRef.current = undefined;
+      clearCitizenData();
+      setLoading(false);
       setError("");
       setResourceStatus("idle");
       return;
     }
+    if (activeRunRef.current !== runId) {
+      activeRunRef.current = runId;
+      clearCitizenData();
+      setResourceStatus("idle");
+    }
     void refreshCitizen();
-  }, [authenticated, refreshCitizen, reviewer?.runId]);
+    return () => {
+      bootstrapAbortRef.current?.abort();
+      bootstrapAbortRef.current = undefined;
+      bootstrapGenerationRef.current += 1;
+    };
+  }, [authenticated, clearCitizenData, refreshCitizen, reviewer?.runId]);
 
   const routeQuery = useCallback(
     async (query: string): Promise<CitizenRouteResult | undefined> => {
@@ -138,33 +183,23 @@ export function CitizenProvider({ children }: { children: ReactNode }) {
       setError("");
       try {
         const result = await citizenApi.route(trimmed, language);
+        if (
+          !result ||
+          result.source === "NO_MATCH" ||
+          (result.serviceId === "FAQ" && result.confidence <= 0)
+        ) {
+          const local = localRouteResult(trimmed);
+          const next = local ?? noMatchRouteResult(trimmed);
+          setRouteResult(next);
+          return next;
+        }
         const next = { ...result, query: trimmed };
         setRouteResult(next);
         return next;
       } catch {
-        const local = routeServiceLocally(trimmed);
-        if (!local) {
-          const noMatch = {
-            serviceId: "FAQ" as const,
-            path: "/help",
-            confidence: 0,
-            source: "FALLBACK",
-            label: "Help and service search",
-            query: trimmed,
-          };
-          setRouteResult(noMatch);
-          return noMatch;
-        }
-        const fallback = {
-          serviceId: local.id,
-          path: local.path,
-          confidence: 0.8,
-          source: "DETERMINISTIC_FALLBACK",
-          label: local.title.en,
-          query: trimmed,
-        };
-        setRouteResult(fallback);
-        return fallback;
+        const next = localRouteResult(trimmed) ?? noMatchRouteResult(trimmed);
+        setRouteResult(next);
+        return next;
       } finally {
         setLoading(false);
       }
@@ -289,4 +324,29 @@ export function useCitizen(): CitizenContextValue {
 
 export function serviceTitle(service?: PortalServiceDefinition): string {
   return service?.title.en ?? "PM-KISAN service";
+}
+
+function localRouteResult(query: string): CitizenRouteResult | undefined {
+  const local = routeServiceLocally(query);
+  return local
+    ? {
+        serviceId: local.id,
+        path: local.path,
+        confidence: 0.8,
+        source: "DETERMINISTIC_FALLBACK",
+        label: local.title.en,
+        query,
+      }
+    : undefined;
+}
+
+function noMatchRouteResult(query: string): CitizenRouteResult {
+  return {
+    serviceId: "FAQ",
+    path: "/help",
+    confidence: 0,
+    source: "FALLBACK",
+    label: "Help and service search",
+    query,
+  };
 }

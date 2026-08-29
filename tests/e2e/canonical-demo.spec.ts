@@ -27,8 +27,18 @@ test("TEST-DEMO canonical recovery keeps YES and CHECK separate", async ({ page 
   ).toBeVisible();
 
   await sendSms("DONE");
+  await expect(
+    page.getByRole("heading", {
+      name: /Confirm your self-report|Apne self-report ko confirm karein/i,
+    }),
+  ).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText(/YES confirm/i).last()).toBeVisible({ timeout: 90_000 });
   await sendSms("YES");
+  await expect(
+    page.getByRole("heading", {
+      name: /Self-report recorded; recheck separately|Self-report record hua; recheck alag se karein/i,
+    }),
+  ).toBeVisible({ timeout: 90_000 });
   await expect(
     page.getByText(/did not update PM-KISAN|PM-KISAN.*update nahi hua/i).last(),
   ).toBeVisible({
@@ -39,6 +49,13 @@ test("TEST-DEMO canonical recovery keeps YES and CHECK separate", async ({ page 
   ).toBeVisible();
 
   await sendSms("CHECK");
+  await expect(
+    page.getByRole("heading", {
+      name: /Continue the current recovery step|Current recovery step jaari rakhein/i,
+    }),
+  ).toBeVisible({
+    timeout: 90_000,
+  });
   await expect(
     page.getByText(/Synthetic recheck complete|synthetic recheck poora/i).last(),
   ).toBeVisible({

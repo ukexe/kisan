@@ -1,7 +1,9 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { lazy, type RefObject, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Brand, ErrorToast, LoadingOverlay } from "./components/Shared";
 import { useDemo } from "./context/DemoContext";
+import { type UiLanguage, useLanguage } from "./context/LanguageContext";
+import { matchRouteUi } from "./lib/uiManifest";
 import { PublicServiceHub } from "./pages/PublicServiceHub";
 
 const AppShell = lazy(() =>
@@ -86,19 +88,37 @@ const ReviewerPage = lazy(() =>
 );
 
 export default function App() {
+  const location = useLocation();
+  const routeBoundaryRef = useRef<HTMLDivElement>(null);
+  const routeStateRef = useRef({ pathname: location.pathname, sequence: 0 });
+  if (routeStateRef.current.pathname !== location.pathname) {
+    routeStateRef.current = {
+      pathname: location.pathname,
+      sequence: routeStateRef.current.sequence + 1,
+    };
+  }
+  const shouldFocusRoute = routeStateRef.current.sequence > 0;
+
   return (
     <>
-      <ScrollToHash />
-      <RouteFocus />
       <RouteMetadata />
-      <div id="route-content">
+      <div id="route-content" ref={routeBoundaryRef}>
         <Suspense
           fallback={
-            <div className="route-loading" role="status">
-              Loading Kisan Sahayak…
-            </div>
+            <main className="route-loading" aria-labelledby="route-loading-title" aria-busy="true">
+              <h1 id="route-loading-title">Loading Kisan Sahayak…</h1>
+              <p role="status" aria-live="polite">
+                Opening the requested service.
+              </p>
+            </main>
           }
         >
+          <RouteFocus
+            key={routeStateRef.current.sequence}
+            boundaryRef={routeBoundaryRef}
+            hash={location.hash}
+            shouldFocusRoute={shouldFocusRoute}
+          />
           <Routes>
             <Route path="/" element={<PublicServiceHub />} />
             <Route path="/about-safety" element={<AboutSafety />} />
@@ -154,10 +174,17 @@ function RequireReviewer() {
 }
 
 function NotFound() {
+  const { language } = useLanguage();
+  const copy = NOT_FOUND_COPY[language];
+
+  useEffect(() => {
+    document.title = copy.documentTitle;
+  }, [copy.documentTitle]);
+
   return (
-    <div className="not-found-page">
+    <div className="not-found-page" lang={language}>
       <a className="skip-link" href="#not-found-content">
-        Skip to main content
+        {copy.skip}
       </a>
       <header className="simple-header">
         <div className="container">
@@ -165,15 +192,17 @@ function NotFound() {
         </div>
       </header>
       <main id="not-found-content" className="not-found" tabIndex={-1}>
-        <span className="eyebrow">Page not found</span>
-        <h1>We could not find that service page.</h1>
-        <p>Choose a common task or return home and tell Kisan Sahayak what you need.</p>
+        <span className="eyebrow">{copy.eyebrow}</span>
+        <h1 data-route-focus tabIndex={-1}>
+          {copy.title}
+        </h1>
+        <p>{copy.description}</p>
         <div>
           <Link className="button button--primary" to="/">
-            Tell us what you need
+            {copy.primaryAction}
           </Link>
           <Link className="button button--secondary" to="/login">
-            Open synthetic demo
+            {copy.secondaryAction}
           </Link>
         </div>
       </main>
@@ -181,98 +210,94 @@ function NotFound() {
   );
 }
 
-function ScrollToHash() {
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (!hash) {
-      return;
-    }
-    const frame = window.requestAnimationFrame(() => {
-      const target = document.getElementById(hash.slice(1));
-      target?.scrollIntoView({ block: "start" });
-      if (target) {
-        target.tabIndex = -1;
-        target.focus({ preventScroll: true });
+function RouteFocus({
+  boundaryRef,
+  hash,
+  shouldFocusRoute,
+}: {
+  boundaryRef: RefObject<HTMLDivElement | null>;
+  hash: string;
+  shouldFocusRoute: boolean;
+}) {
+  useLayoutEffect(() => {
+    const boundary = boundaryRef.current;
+    if (!boundary) return;
+
+    let hashTarget: HTMLElement | null = null;
+    if (hash) {
+      try {
+        hashTarget = document.getElementById(decodeURIComponent(hash.slice(1)));
+      } catch {
+        hashTarget = document.getElementById(hash.slice(1));
       }
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [hash]);
+    }
+    const target = hash
+      ? hashTarget
+      : shouldFocusRoute
+        ? boundary.querySelector<HTMLElement>("[data-route-focus], main h1")
+        : null;
+    if (!target) return;
+
+    if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+    const scrollTarget =
+      target.closest<HTMLElement>(".ui-page-header, .service-page-header") ?? target;
+    target.focus({ preventScroll: true });
+    scrollTarget.scrollIntoView({ behavior: "instant", block: "start" });
+  }, [boundaryRef, hash, shouldFocusRoute]);
   return null;
 }
 
-function RouteFocus() {
-  const { pathname, hash } = useLocation();
-  const previousPath = useRef(pathname);
-  useEffect(() => {
-    if (previousPath.current === pathname || hash) {
-      previousPath.current = pathname;
-      return;
-    }
-    previousPath.current = pathname;
-    let frame = 0;
-    let attempts = 0;
-    const focusHeading = () => {
-      const heading = document.querySelector<HTMLElement>("main h1");
-      if (heading) {
-        heading.tabIndex = -1;
-        heading.focus({ preventScroll: true });
-        const visualIntroduction = heading.closest<HTMLElement>(".service-page-header");
-        (visualIntroduction ?? heading).scrollIntoView({ block: "start" });
-        return;
-      }
-      attempts += 1;
-      if (attempts < 90) {
-        frame = window.requestAnimationFrame(focusHeading);
-      }
-    };
-    frame = window.requestAnimationFrame(focusHeading);
-    return () => window.cancelAnimationFrame(frame);
-  }, [hash, pathname]);
-  return null;
-}
+const NOT_FOUND_COPY = {
+  en: {
+    documentTitle: "Page not found — Kisan Sahayak",
+    skip: "Skip to main content",
+    eyebrow: "Page not found",
+    title: "We could not find that service page.",
+    description: "Choose a common task or return home and tell Kisan Sahayak what you need.",
+    primaryAction: "Tell us what you need",
+    secondaryAction: "Open synthetic demo",
+  },
+  hi: {
+    documentTitle: "पेज नहीं मिला — किसान सहायक",
+    skip: "मुख्य सामग्री पर जाएँ",
+    eyebrow: "पेज नहीं मिला",
+    title: "वह सेवा पेज नहीं मिला।",
+    description: "कोई आम काम चुनें या होम पर लौटकर किसान सहायक को अपनी ज़रूरत बताएँ।",
+    primaryAction: "अपनी ज़रूरत बताएँ",
+    secondaryAction: "सिंथेटिक डेमो खोलें",
+  },
+  "hi-Latn": {
+    documentTitle: "Page nahi mila — Kisan Sahayak",
+    skip: "Main content par jaayein",
+    eyebrow: "Page nahi mila",
+    title: "Woh service page nahi mila.",
+    description: "Common task chunein ya home par lautkar Kisan Sahayak ko apni zaroorat batayein.",
+    primaryAction: "Apni zaroorat batayein",
+    secondaryAction: "Synthetic demo kholein",
+  },
+} as const satisfies Record<
+  UiLanguage,
+  Record<
+    | "documentTitle"
+    | "skip"
+    | "eyebrow"
+    | "title"
+    | "description"
+    | "primaryAction"
+    | "secondaryAction",
+    string
+  >
+>;
 
 function RouteMetadata() {
   const { pathname } = useLocation();
   useEffect(() => {
-    const publicRoute = pathname === "/" || pathname === "/about-safety";
-    const titles: Record<string, string> = {
-      "/app": "My PM-KISAN — Kisan Sahayak",
-      "/payments": "Payments — Kisan Sahayak",
-      "/services": "Services — Kisan Sahayak",
-      "/profile": "Profile and corrections — Kisan Sahayak",
-      "/grievances": "Grievance Centre — Kisan Sahayak",
-      "/registration": "Synthetic registration — Kisan Sahayak",
-      "/beneficiaries": "Beneficiary discovery — Kisan Sahayak",
-      "/ekyc": "eKYC Centre — Kisan Sahayak",
-      "/help": "Help and guidance — Kisan Sahayak",
-      "/resources": "Resources — Kisan Sahayak",
-      "/manage": "Manage benefits — Kisan Sahayak",
-      "/sms": "SMS access — Kisan Sahayak",
-      "/internal/reviewer": "Internal reviewer tools — Kisan Sahayak",
-    };
-    const matchedTitle =
-      titles[pathname] ??
-      (pathname.startsWith("/profile/")
-        ? "Fix your details — Kisan Sahayak"
-        : pathname.startsWith("/manage/")
-          ? "Manage benefits — Kisan Sahayak"
-          : pathname.startsWith("/case/")
-            ? "Payment recovery — Kisan Sahayak"
-            : undefined);
-    document.title =
-      pathname === "/about-safety"
-        ? "Safety and boundaries — Kisan Sahayak"
-        : pathname === "/login"
-          ? "Reviewer access — Kisan Sahayak"
-          : matchedTitle
-            ? matchedTitle
-            : publicRoute
-              ? "Kisan Sahayak — PM-KISAN redesigned around the citizen"
-              : "PM-KISAN service — Kisan Sahayak";
+    const routeUi = matchRouteUi(pathname);
+    document.title = routeUi.documentTitle;
     const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
     robots?.setAttribute(
       "content",
-      publicRoute
+      routeUi.indexable
         ? "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"
         : "noindex,nofollow",
     );

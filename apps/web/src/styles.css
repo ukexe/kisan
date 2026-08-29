@@ -122,13 +122,11 @@
 }
 
 html {
-  min-width: 320px;
   scroll-behavior: smooth;
   scroll-padding-top: 84px;
 }
 
 body {
-  min-width: 320px;
   min-height: 100vh;
   margin: 0;
   background: var(--color-bg);
@@ -219,18 +217,6 @@ h3 {
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
-}
-
-.sr-only {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  white-space: nowrap !important;
-  border: 0 !important;
 }
 
 .skip-link {
@@ -552,7 +538,6 @@ h3 {
 
 .public-site {
   min-height: 100vh;
-  overflow: clip;
   background: var(--color-bg);
 }
 
@@ -2266,7 +2251,7 @@ h3 {
 }
 
 .sms-quick-actions button,
-.language-toggle button,
+.sms-simulator__footer :where(fieldset, .sms-language-toggle) button,
 .text-button {
   min-height: 40px;
   padding: 7px 10px;
@@ -2280,7 +2265,7 @@ h3 {
 }
 
 .sms-quick-actions button:hover:not(:disabled),
-.language-toggle button:hover:not(:disabled) {
+.sms-simulator__footer :where(fieldset, .sms-language-toggle) button:hover:not(:disabled) {
   border-color: var(--color-brand);
   color: var(--color-text);
 }
@@ -2306,7 +2291,7 @@ h3 {
   font-weight: 780;
 }
 
-.language-toggle {
+.sms-simulator__footer :where(fieldset, .sms-language-toggle) {
   display: flex;
   gap: 2px;
   padding: 3px;
@@ -2314,12 +2299,12 @@ h3 {
   background: var(--color-bg-subtle);
 }
 
-.language-toggle button {
+.sms-simulator__footer :where(fieldset, .sms-language-toggle) button {
   border: 0;
   background: transparent;
 }
 
-.language-toggle button.is-active {
+.sms-simulator__footer :where(fieldset, .sms-language-toggle) button.is-active {
   background: var(--color-surface);
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
@@ -2446,13 +2431,20 @@ h3 {
   font-size: 0.65rem;
 }
 
-.experience-trace li > span {
+.experience-trace li > span:first-child {
   display: grid;
   width: 26px;
   height: 26px;
   place-items: center;
   border-radius: 8px;
   background: var(--color-bg-subtle);
+}
+
+.experience-trace li > span:nth-child(2) {
+  display: grid;
+  width: auto;
+  min-width: 0;
+  height: auto;
 }
 
 .experience-trace li.is-complete {
@@ -3784,20 +3776,5 @@ h3 {
 
   .public-interaction__result > article {
     min-height: 120px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
   }
 }

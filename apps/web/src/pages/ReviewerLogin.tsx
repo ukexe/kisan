@@ -1,8 +1,8 @@
-import { ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ServiceIllustration } from "../components/ServiceIllustration";
-import { Brand, DisclosureBanner, LabelChip } from "../components/Shared";
+import { ServiceGuideIllustration } from "../components/illustrations/ServiceGuideIllustration";
+import { Brand, LabelChip } from "../components/Shared";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { useDemo } from "../context/DemoContext";
 import { LanguageToggle, type UiLanguage, useLanguage } from "../context/LanguageContext";
@@ -10,7 +10,7 @@ import { LanguageToggle, type UiLanguage, useLanguage } from "../context/Languag
 export function ReviewerLogin() {
   const { login, loading, error, clearError } = useDemo();
   const { language } = useLanguage();
-  const copy = loginCopy(language);
+  const copy = LOGIN_COPY[language];
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState("");
@@ -23,7 +23,7 @@ export function ReviewerLogin() {
     }
   }, [error]);
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     clearError();
     try {
@@ -50,74 +50,94 @@ export function ReviewerLogin() {
             : undefined,
       });
     } catch {
-      // The shared error alert presents the safe message.
+      // DemoContext owns the safe authentication error shown below.
     }
   };
 
+  const describedBy = error ? "reviewer-login-note reviewer-login-error" : "reviewer-login-note";
+
   return (
-    <div className="reviewer-access">
+    <div className="reviewer-access" lang={language}>
       <a className="skip-link" href="#reviewer-login">
-        Skip to reviewer access
+        {copy.skip}
       </a>
       <header className="reviewer-access__header">
-        <Brand />
-        <div>
+        <Brand compact />
+        <div className="reviewer-access__header-tools">
           <Link to="/">
-            <ArrowLeft size={15} aria-hidden="true" /> Service hub
+            <ArrowLeft size={16} aria-hidden="true" />
+            {copy.back}
           </Link>
           <LanguageToggle compact />
           <ThemeToggle />
         </div>
       </header>
+
       <main id="reviewer-login" className="reviewer-access__main" tabIndex={-1}>
-        <section className="reviewer-access__intro">
-          <LabelChip tone="synthetic">SYNTHETIC REVIEWER ACCESS</LabelChip>
-          <h1>{copy.title}</h1>
+        <section className="reviewer-access__intro" aria-labelledby="reviewer-login-title">
+          <LabelChip tone="synthetic">{copy.eyebrow}</LabelChip>
+          <h1 id="reviewer-login-title">{copy.title}</h1>
           <p>{copy.description}</p>
-          <ServiceIllustration kind="welcome" title="A citizen using Kisan Sahayak on a phone" />
-          <DisclosureBanner />
+          <aside className="reviewer-access__boundary">
+            <ShieldCheck size={19} aria-hidden="true" />
+            <p>
+              <strong>{copy.boundaryTitle}</strong> {copy.boundaryBody}
+            </p>
+          </aside>
         </section>
+
         <form
           className="reviewer-access__form"
           onSubmit={(event) => void submit(event)}
           autoComplete="off"
+          aria-busy={loading}
         >
           <div className="reviewer-access__form-heading">
-            <LockKeyhole size={23} aria-hidden="true" />
+            <span aria-hidden="true">
+              <LockKeyhole size={22} />
+            </span>
             <div>
               <span className="eyebrow">{copy.account}</span>
               <h2>{copy.formTitle}</h2>
             </div>
           </div>
-          <label htmlFor="reviewer-username">{copy.username}</label>
-          <input
-            id="reviewer-username"
-            name="username"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            aria-invalid={Boolean(error)}
-            aria-describedby={error ? "reviewer-login-error" : undefined}
-            required
-          />
-          <label htmlFor="reviewer-password">{copy.password}</label>
-          <input
-            id="reviewer-password"
-            name="password"
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="off"
-            aria-invalid={Boolean(error)}
-            aria-describedby={error ? "reviewer-login-error" : undefined}
-            required
-          />
-          <p className="reviewer-access__note">
+
+          <div className="reviewer-access__field">
+            <label htmlFor="reviewer-username">{copy.username}</label>
+            <input
+              id="reviewer-username"
+              name="username"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={Boolean(error)}
+              aria-describedby={describedBy}
+              required
+            />
+          </div>
+
+          <div className="reviewer-access__field">
+            <label htmlFor="reviewer-password">{copy.password}</label>
+            <input
+              id="reviewer-password"
+              name="password"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="off"
+              aria-invalid={Boolean(error)}
+              aria-describedby={describedBy}
+              required
+            />
+          </div>
+
+          <p id="reviewer-login-note" className="reviewer-access__note">
             <ShieldCheck size={16} aria-hidden="true" />
             {copy.note}
           </p>
+
           {error && (
             <p
               ref={errorRef}
@@ -129,54 +149,106 @@ export function ReviewerLogin() {
               {error}
             </p>
           )}
+
           <button className="button button--primary button--full" type="submit" disabled={loading}>
             {loading ? copy.loading : copy.action}
             <ArrowRight size={17} aria-hidden="true" />
           </button>
         </form>
+
+        <aside className="reviewer-access__support" aria-labelledby="reviewer-support-title">
+          <div
+            className="reviewer-access__visual"
+            data-illustration-key="service-guide"
+            aria-hidden="true"
+          >
+            <ServiceGuideIllustration />
+          </div>
+          <div>
+            <h2 id="reviewer-support-title">{copy.expectTitle}</h2>
+            <ol>
+              {copy.expectations.map((expectation) => (
+                <li key={expectation}>
+                  <CheckCircle2 size={17} aria-hidden="true" />
+                  <span>{expectation}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </aside>
       </main>
     </div>
   );
 }
 
-function loginCopy(language: UiLanguage) {
-  const values = {
-    en: {
-      title: "Open the synthetic citizen demo",
-      description:
-        "Use the reviewer credentials provided with the submission. This creates one isolated synthetic run and never signs in to PM-KISAN.",
-      account: "Reviewer account",
-      formTitle: "Open the complete citizen demo",
-      username: "Username",
-      password: "Password",
-      note: "Independent prototype. Synthetic demo account — no government credentials.",
-      loading: "Opening your demo…",
-      action: "Open my synthetic demo",
-    },
-    hi: {
-      title: "सिंथेटिक नागरिक डेमो खोलें",
-      description:
-        "सबमिशन के साथ दिए reviewer credentials इस्तेमाल करें। इससे एक अलग सिंथेटिक रन बनता है; पीएम-किसान में लॉगिन नहीं होता।",
-      account: "रिव्यूअर अकाउंट",
-      formTitle: "पूरा नागरिक डेमो खोलें",
-      username: "यूज़रनेम",
-      password: "पासवर्ड",
-      note: "स्वतंत्र प्रोटोटाइप। सिंथेटिक डेमो अकाउंट — कोई सरकारी credentials नहीं।",
-      loading: "डेमो खोला जा रहा है…",
-      action: "मेरा सिंथेटिक डेमो खोलें",
-    },
-    "hi-Latn": {
-      title: "Synthetic citizen demo kholein",
-      description:
-        "Submission ke saath diye reviewer credentials use karein. Isse ek alag synthetic run banta hai; PM-KISAN login nahi hota.",
-      account: "Reviewer account",
-      formTitle: "Poora citizen demo kholein",
-      username: "Username",
-      password: "Password",
-      note: "Independent prototype. Synthetic demo account — government credentials nahi.",
-      loading: "Demo khol rahe hain…",
-      action: "Mera synthetic demo kholein",
-    },
-  } satisfies Record<UiLanguage, Record<string, string>>;
-  return values[language];
-}
+const LOGIN_COPY = {
+  en: {
+    skip: "Skip to reviewer access",
+    back: "Service hub",
+    eyebrow: "SYNTHETIC REVIEWER ACCESS",
+    title: "Open the synthetic citizen demo",
+    description:
+      "Use the supplied reviewer credentials. Sign-in opens one isolated synthetic run and returns to your selected task.",
+    boundaryTitle: "Not a PM-KISAN login.",
+    boundaryBody: "Never enter government credentials or real data.",
+    account: "Reviewer account",
+    formTitle: "Continue to your selected task",
+    username: "Username",
+    password: "Password",
+    note: "Fields start empty and are never prefilled. Use only the separate reviewer credentials.",
+    loading: "Opening your demo…",
+    action: "Open my synthetic demo",
+    expectTitle: "What opens next",
+    expectations: [
+      "A fresh isolated synthetic account",
+      "The service or recovery task you selected",
+      "No connection to government, identity, or bank systems",
+    ],
+  },
+  hi: {
+    skip: "रिव्यूअर प्रवेश पर जाएँ",
+    back: "सेवा हब",
+    eyebrow: "सिंथेटिक रिव्यूअर प्रवेश",
+    title: "सिंथेटिक नागरिक डेमो खोलें",
+    description:
+      "दिए रिव्यूअर credentials इस्तेमाल करें। Sign-in अलग सिंथेटिक run खोलकर चुने काम पर लौटाता है।",
+    boundaryTitle: "यह पीएम-किसान लॉगिन नहीं है।",
+    boundaryBody: "सरकारी credentials या असली डेटा कभी न डालें।",
+    account: "रिव्यूअर अकाउंट",
+    formTitle: "चुने हुए काम पर जाएँ",
+    username: "यूज़रनेम",
+    password: "पासवर्ड",
+    note: "फ़ील्ड खाली शुरू होते हैं और prefill नहीं होते। सिर्फ़ अलग रिव्यूअर credentials इस्तेमाल करें।",
+    loading: "डेमो खोला जा रहा है…",
+    action: "मेरा सिंथेटिक डेमो खोलें",
+    expectTitle: "आगे क्या खुलेगा",
+    expectations: [
+      "नया अलग सिंथेटिक अकाउंट",
+      "आपकी चुनी सेवा या रिकवरी काम",
+      "सरकार, पहचान या बैंक प्रणाली से कोई कनेक्शन नहीं",
+    ],
+  },
+  "hi-Latn": {
+    skip: "Reviewer access par jaayein",
+    back: "Service hub",
+    eyebrow: "SYNTHETIC REVIEWER ACCESS",
+    title: "Synthetic citizen demo kholein",
+    description:
+      "Diye reviewer credentials use karein. Sign-in isolated synthetic run kholkar selected task par lautaata hai.",
+    boundaryTitle: "Yeh PM-KISAN login nahi.",
+    boundaryBody: "Government credentials ya real data kabhi mat daalein.",
+    account: "Reviewer account",
+    formTitle: "Selected task par jaayein",
+    username: "Username",
+    password: "Password",
+    note: "Fields empty start hote hain aur prefill nahi hote. Sirf separate reviewer credentials use karein.",
+    loading: "Demo khol rahe hain…",
+    action: "Mera synthetic demo kholein",
+    expectTitle: "Aage kya khulega",
+    expectations: [
+      "Fresh isolated synthetic account",
+      "Aapki selected service ya recovery task",
+      "Government, identity ya bank systems se koi connection nahi",
+    ],
+  },
+} as const satisfies Record<UiLanguage, Record<string, string | readonly string[]>>;

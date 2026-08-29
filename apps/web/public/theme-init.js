@@ -1,7 +1,10 @@
 (() => {
-  let preference = null;
+  let preference = "system";
   try {
-    preference = localStorage.getItem("ks-theme-preference");
+    const storedTheme = localStorage.getItem("ks-theme-preference");
+    if (storedTheme === "light" || storedTheme === "dark") {
+      preference = storedTheme;
+    }
   } catch {
     // System preference still resolves when storage is unavailable.
   }
@@ -12,14 +15,25 @@
         ? "dark"
         : "light";
   document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.themePreference = preference;
   document.documentElement.style.colorScheme = theme;
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", theme === "dark" ? "#0E1714" : "#FFF8ED");
+
+  let language = "en";
   try {
-    const language = localStorage.getItem("ks-language-preference");
-    if (language === "hi" || language === "hi-Latn" || language === "en") {
-      document.documentElement.dataset.language = language;
+    const storedLanguage = localStorage.getItem("ks-language-preference");
+    if (
+      storedLanguage === "hi" ||
+      storedLanguage === "hi-Latn" ||
+      storedLanguage === "en"
+    ) {
+      language = storedLanguage;
     }
   } catch {
     // English remains the safe document-language default.
   }
-  document.documentElement.lang = "en";
+  document.documentElement.dataset.language = language;
+  document.documentElement.lang = language;
 })();

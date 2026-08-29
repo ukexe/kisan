@@ -1,0 +1,1222 @@
+/* Payments and recovery own presentation only; shared tokens remain the color authority. */
+
+@layer routes {
+  .payments-page,
+  .case-page,
+  .app-home--consumer {
+    container-type: inline-size;
+    container-name: page-region;
+  }
+
+  .payment-snapshot-card,
+  .payment-recovery-summary,
+  .recovery-plan,
+  .recovery-summary,
+  .recovery-evidence,
+  .recovery-timeline,
+  .recovery-continuation,
+  .recovery-packet,
+  .recovery-technical-proof {
+    min-inline-size: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .payment-snapshot-card {
+    display: grid;
+    gap: var(--space-4);
+    padding: clamp(1rem, 3vw, 1.75rem);
+    border-block-start: 5px solid var(--service-payments);
+    container-type: inline-size;
+    container-name: flow-region;
+  }
+
+  .payment-snapshot-card__header,
+  .payment-snapshot-card__status,
+  .payment-snapshot-card__decision,
+  .payment-snapshot-card__action,
+  .payment-recovery-summary__header,
+  .recovery-plan__header,
+  .recovery-preview__header,
+  .recovery-section-heading,
+  .recovery-packet__header,
+  .recovery-packet__document > header,
+  .recovery-task__header {
+    display: flex;
+    min-inline-size: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  .payment-snapshot-card__identity {
+    display: grid;
+    min-inline-size: 0;
+    gap: 0.35rem;
+  }
+
+  .payment-snapshot-card__identity small,
+  .payment-status-source,
+  .recovery-preview__header small,
+  .recovery-summary small,
+  .recovery-task__heading > small,
+  .recovery-packet__document > header small {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
+  }
+
+  .payment-snapshot-card__identity h2,
+  .payment-recovery-summary h2,
+  .recovery-plan h1,
+  .recovery-plan h2,
+  .recovery-plan h3,
+  .recovery-plan h4,
+  .recovery-packet h1,
+  .recovery-packet h2,
+  .recovery-packet h3,
+  .recovery-packet h4 {
+    overflow-wrap: anywhere;
+  }
+
+  .payment-snapshot-card__period {
+    font-size: clamp(1.3rem, 4vw, 2rem);
+    line-height: 1.12;
+  }
+
+  .payment-snapshot-card__amount {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    color: var(--color-text);
+  }
+
+  .payment-snapshot-card__amount strong {
+    font-size: clamp(1.45rem, 4vw, 2.25rem);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .payment-snapshot-card__amount small {
+    color: var(--color-text-muted);
+  }
+
+  .payment-snapshot-card__status {
+    align-items: center;
+    padding-block: var(--space-3);
+    border-block: 1px solid var(--color-border);
+  }
+
+  .payment-snapshot-card__status > div,
+  .payment-snapshot-card__decision > div,
+  .payment-recovery-summary__copy {
+    display: grid;
+    min-inline-size: 0;
+    gap: 0.35rem;
+  }
+
+  .payment-snapshot-card__status p,
+  .payment-snapshot-card__decision p,
+  .payment-recovery-summary p,
+  .recovery-plan p,
+  .recovery-packet p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .payment-snapshot-card__decision {
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+  }
+
+  .payment-snapshot-card__decision[data-decision="act"] {
+    border-color: var(--color-warning);
+    background: var(--color-warning-soft);
+  }
+
+  .payment-snapshot-card__decision[data-decision="wait"] {
+    border-color: var(--color-info);
+    background: var(--color-info-soft);
+  }
+
+  .payment-snapshot-card__decision[data-decision="outcome"] {
+    border-color: var(--color-success);
+    background: var(--color-success-soft);
+  }
+
+  .payment-snapshot-card__action {
+    align-items: center;
+  }
+
+  .payment-snapshot-card__action > :where(.button, a) {
+    inline-size: 100%;
+    min-block-size: var(--control-target-min, var(--control-min, 2.75rem));
+  }
+
+  .payment-recovery-summary {
+    display: grid;
+    gap: var(--space-4);
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border-block-start: 4px solid var(--color-info);
+    container-type: inline-size;
+    container-name: flow-region;
+  }
+
+  .payment-recovery-summary__actions,
+  .recovery-preview__footer,
+  .recovery-task__actions,
+  .recovery-task__confirmation-actions,
+  .recovery-packet__actions {
+    display: flex;
+    min-inline-size: 0;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  .payment-recovery-summary__actions > :where(.button, a),
+  .recovery-preview__footer > :where(.button, a),
+  .recovery-task__actions > :where(.button, a),
+  .recovery-task__confirmation-actions > :where(.button, a),
+  .recovery-packet__actions > :where(.button, a) {
+    inline-size: 100%;
+    min-block-size: var(--control-target-min, var(--control-min, 2.75rem));
+  }
+
+  .payment-recovery-summary__error,
+  .payment-stage-control__error,
+  .recovery-operation-error,
+  .recovery-task__error,
+  .recovery-packet__feedback--error {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-danger);
+    border-radius: var(--radius-sm);
+    background: var(--color-danger-soft);
+    color: var(--color-text);
+  }
+
+  .payment-journey {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    container-type: inline-size;
+    container-name: flow-region;
+  }
+
+  .payment-journey li {
+    display: grid;
+    min-inline-size: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .payment-journey__marker {
+    display: grid;
+    inline-size: 2rem;
+    block-size: 2rem;
+    place-items: center;
+    border: 2px solid var(--color-border-control, var(--color-border-strong));
+    border-radius: 50%;
+    background: var(--color-surface-muted);
+  }
+
+  .payment-journey li.is-complete .payment-journey__marker {
+    border-color: var(--color-success);
+    background: var(--color-success-soft);
+    color: var(--color-success);
+  }
+
+  .payment-journey li.is-current .payment-journey__marker {
+    border-color: var(--color-info);
+    background: var(--color-info-soft);
+    color: var(--color-info);
+  }
+
+  .payment-journey li.is-attention .payment-journey__marker {
+    border-color: var(--color-warning);
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+
+  .payment-journey li > div {
+    display: grid;
+    min-inline-size: 0;
+    gap: 0.2rem;
+  }
+
+  .payment-journey__state,
+  .payment-journey li small {
+    color: var(--color-text-muted);
+  }
+
+  .payment-ekyc-card,
+  .payment-stage-control {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .payment-ekyc-card > :where(a, .button),
+  .payment-stage-control > :where(a, .button) {
+    grid-column: 1 / -1;
+    inline-size: 100%;
+    min-block-size: var(--control-target-min, var(--control-min, 2.75rem));
+  }
+
+  .payment-ekyc-card__icon,
+  .payment-stage-control__icon {
+    display: grid;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    background: var(--color-info-soft);
+    color: var(--color-info);
+  }
+
+  .payment-ekyc-card[data-tone="success"] .payment-ekyc-card__icon {
+    background: var(--color-success-soft);
+    color: var(--color-success);
+  }
+
+  .payment-ekyc-card[data-tone="warning"] .payment-ekyc-card__icon {
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+
+  .payment-ekyc-card[data-tone="danger"] .payment-ekyc-card__icon {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
+
+  .payment-history-group {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .payment-history-group + .payment-history-group {
+    margin-block-start: var(--space-5);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .payment-history-list {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .payment-history-item {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-inline-start: 5px solid var(--color-border-control, var(--color-border-strong));
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .payment-history-item[data-tone="success"] {
+    border-inline-start-color: var(--color-success);
+  }
+
+  .payment-history-item[data-tone="warning"] {
+    border-inline-start-color: var(--color-warning);
+  }
+
+  .payment-history-item[data-tone="danger"] {
+    border-inline-start-color: var(--color-danger);
+  }
+
+  .payment-history-item[data-tone="info"] {
+    border-inline-start-color: var(--color-info);
+  }
+
+  .payment-history-item__summary {
+    display: grid;
+    min-inline-size: 0;
+    gap: 0.25rem;
+  }
+
+  .payment-history-item__summary strong {
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .payment-history-item details,
+  .payment-help details {
+    min-inline-size: 0;
+  }
+
+  .payment-history-item summary,
+  .payment-help summary {
+    min-block-size: var(--control-target-min, var(--control-min, 2.75rem));
+    align-content: center;
+    color: var(--service-payments);
+    cursor: pointer;
+    font-weight: 750;
+  }
+
+  .payment-history-item .detail-list {
+    overflow-wrap: anywhere;
+  }
+
+  .recovery-plan {
+    display: grid;
+    gap: var(--space-5);
+    padding: clamp(1rem, 3vw, 2rem);
+    container-type: inline-size;
+    container-name: flow-region;
+  }
+
+  .recovery-plan.case-workspace--embedded,
+  .recovery-plan.case-workspace--conversation-preview {
+    gap: var(--space-4);
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border-block-start: 4px solid var(--service-payments);
+  }
+
+  .recovery-plan__header h1,
+  .recovery-preview__header h2 {
+    margin-block: 0.5rem 0.3rem;
+  }
+
+  .recovery-plan__header > div,
+  .recovery-preview__header > div,
+  .recovery-packet__header > div,
+  .recovery-section-heading > div {
+    min-inline-size: 0;
+  }
+
+  .recovery-summary {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .recovery-summary__icon {
+    display: grid;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    place-items: center;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+  }
+
+  .recovery-summary--warning {
+    border-color: var(--color-warning);
+    background: var(--color-warning-soft);
+  }
+
+  .recovery-summary--danger {
+    border-color: var(--color-danger);
+    background: var(--color-danger-soft);
+  }
+
+  .recovery-summary--info {
+    border-color: var(--color-info);
+    background: var(--color-info-soft);
+  }
+
+  .recovery-summary--success {
+    border-color: var(--color-success);
+    background: var(--color-success-soft);
+  }
+
+  .recovery-plan__tasks,
+  .recovery-evidence,
+  .recovery-timeline,
+  .recovery-continuation,
+  .recovery-packet {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-4);
+    padding: clamp(1rem, 3vw, 1.5rem);
+  }
+
+  .recovery-task-queue,
+  .recovery-task-group,
+  .recovery-history__list,
+  .recovery-preview__tasks,
+  .recovery-evidence__list {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-4);
+  }
+
+  .recovery-task-group {
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .recovery-task {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-inline-start: 6px solid var(--color-warning);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-sm);
+    container-type: inline-size;
+    container-name: flow-region;
+  }
+
+  .recovery-task--current {
+    box-shadow:
+      0 0 0 2px var(--color-focus-gap, var(--color-surface)),
+      0 0 0 4px var(--service-payments);
+  }
+
+  .recovery-task--in-progress,
+  .recovery-task--marked-done-by-user,
+  .recovery-task--waiting-official-processing {
+    border-inline-start-color: var(--color-info);
+  }
+
+  .recovery-task--blocked {
+    border-inline-start-color: var(--color-danger);
+  }
+
+  .recovery-task--superseded {
+    border-inline-start-color: var(--color-border-control, var(--color-border-strong));
+  }
+
+  .recovery-task--closed {
+    border-inline-start-color: var(--color-success);
+  }
+
+  .recovery-task__header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .recovery-task__header > .status-badge {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .recovery-task__marker {
+    display: grid;
+    inline-size: 2.35rem;
+    block-size: 2.35rem;
+    place-items: center;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+    font-weight: 850;
+  }
+
+  .recovery-task--in-progress .recovery-task__marker,
+  .recovery-task--marked-done-by-user .recovery-task__marker,
+  .recovery-task--waiting-official-processing .recovery-task__marker {
+    background: var(--color-info-soft);
+    color: var(--color-info);
+  }
+
+  .recovery-task--blocked .recovery-task__marker {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
+
+  .recovery-task--superseded .recovery-task__marker {
+    background: var(--color-surface-muted);
+    color: var(--color-text-muted);
+  }
+
+  .recovery-task--closed .recovery-task__marker {
+    background: var(--color-success-soft);
+    color: var(--color-success);
+  }
+
+  .recovery-task__heading {
+    display: grid;
+    min-inline-size: 0;
+    gap: 0.25rem;
+  }
+
+  .recovery-task__heading h3,
+  .recovery-task__heading p {
+    margin: 0;
+  }
+
+  .recovery-task__heading p,
+  .recovery-task__meaning,
+  .recovery-task__state-copy {
+    color: var(--color-text-muted);
+  }
+
+  .recovery-task__why {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .recovery-task__toggle {
+    display: inline-flex;
+    inline-size: 100%;
+    min-block-size: var(--control-target-min, var(--control-min, 2.75rem));
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--color-border-control, var(--color-border-strong));
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--service-payments);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 750;
+    transition:
+      border-color 130ms var(--motion-ease),
+      background-color 130ms var(--motion-ease);
+  }
+
+  .recovery-task__toggle svg {
+    flex: 0 0 auto;
+    transition: transform 210ms var(--motion-ease);
+  }
+
+  .recovery-task__toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .recovery-task__toggle:hover {
+      border-color: var(--service-payments);
+      background: var(--service-payments-soft);
+    }
+  }
+
+  .recovery-task__guide {
+    min-inline-size: 0;
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .recovery-task__details,
+  .recovery-task__proof dl,
+  .recovery-evidence article dl,
+  .recovery-technical-proof dl {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-3);
+    margin: 0;
+  }
+
+  .recovery-task__details > div,
+  .recovery-task__proof dl > div,
+  .recovery-evidence article dl > div,
+  .recovery-technical-proof dl > div {
+    min-inline-size: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+  }
+
+  .recovery-task__details dt,
+  .recovery-task__proof dt,
+  .recovery-evidence dt,
+  .recovery-technical-proof dt {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block-end: 0.35rem;
+    color: var(--service-payments);
+    font-size: 0.78rem;
+    font-weight: 800;
+  }
+
+  .recovery-task__details dd,
+  .recovery-task__proof dd,
+  .recovery-evidence dd,
+  .recovery-technical-proof dd {
+    min-inline-size: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .recovery-task__details ul,
+  .recovery-packet__document ul {
+    margin-block: 0;
+    padding-inline-start: 1.25rem;
+  }
+
+  .recovery-task__detail--safety {
+    border-color: var(--color-warning);
+    background: var(--color-warning-soft);
+  }
+
+  .recovery-task__proof,
+  .recovery-history,
+  .recovery-technical-proof,
+  .recovery-evidence article details,
+  .recovery-timeline article details {
+    min-inline-size: 0;
+    margin-block-start: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  .recovery-task__proof summary,
+  .recovery-history summary,
+  .recovery-technical-proof summary,
+  .recovery-evidence article summary,
+  .recovery-timeline article summary {
+    min-block-size: var(--control-target-min, var(--control-min, 2.75rem));
+    padding: var(--space-3);
+    align-content: center;
+    color: var(--service-payments);
+    cursor: pointer;
+    font-weight: 750;
+  }
+
+  .recovery-task__proof > :not(summary),
+  .recovery-technical-proof > :not(summary),
+  .recovery-evidence article details > :not(summary),
+  .recovery-timeline article details > :not(summary) {
+    margin-inline: var(--space-3);
+  }
+
+  .recovery-task__compact-guide {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .recovery-task__compact-guide > div {
+    display: grid;
+    min-inline-size: 0;
+    gap: 0.3rem;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+  }
+
+  .recovery-task__actions {
+    align-items: stretch;
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .recovery-task__state-copy,
+  .recovery-task__receipt,
+  .recovery-task__wait,
+  .recovery-task__announcement {
+    inline-size: 100%;
+  }
+
+  .recovery-task__receipt,
+  .recovery-task__wait {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  .recovery-task__confirmation {
+    display: grid;
+    inline-size: 100%;
+    min-inline-size: 0;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-4);
+    border: 2px solid var(--color-warning);
+    border-radius: var(--radius-md);
+    background: var(--color-warning-soft);
+  }
+
+  .recovery-task__confirmation legend {
+    padding-inline: var(--space-2);
+    font-weight: 800;
+  }
+
+  .recovery-plan__no-task,
+  .recovery-plan__complete,
+  .recovery-preview__outcome,
+  .recovery-packet__readiness,
+  .recovery-packet__boundary {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .recovery-preview__header {
+    align-items: flex-start;
+  }
+
+  .recovery-preview__footer {
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .recovery-preview__footer > span {
+    inline-size: 100%;
+    color: var(--color-text-muted);
+  }
+
+  .recovery-evidence__list article,
+  .recovery-packet__document {
+    min-inline-size: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+  }
+
+  .recovery-evidence__list article > header {
+    display: flex;
+    gap: var(--space-2);
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .recovery-timeline__list,
+  .recovery-packet__timeline {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .recovery-timeline__list > li {
+    display: grid;
+    min-inline-size: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .recovery-timeline__marker {
+    inline-size: 0.85rem;
+    block-size: 0.85rem;
+    margin-block-start: 0.4rem;
+    border: 3px solid var(--color-info);
+    border-radius: 50%;
+    background: var(--color-surface);
+  }
+
+  .recovery-timeline__list article {
+    min-inline-size: 0;
+    padding-block-end: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .recovery-timeline__list article > header {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .recovery-continuation {
+    border-block-start: 4px solid var(--color-info);
+  }
+
+  .recovery-continuation > .button {
+    inline-size: 100%;
+    min-block-size: var(--control-target-min, var(--control-min, 2.75rem));
+  }
+
+  .recovery-packet {
+    border-block-start: 4px solid var(--service-payments);
+  }
+
+  .recovery-packet__readiness {
+    align-items: start;
+  }
+
+  .recovery-packet__readiness > .button {
+    grid-column: 1 / -1;
+    inline-size: 100%;
+  }
+
+  .recovery-packet__boundary {
+    border-color: var(--color-warning);
+    background: var(--color-warning-soft);
+  }
+
+  .recovery-packet__document {
+    display: grid;
+    gap: var(--space-5);
+    background: var(--color-surface);
+  }
+
+  .recovery-packet__document > section {
+    min-inline-size: 0;
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .recovery-packet__document > footer {
+    padding-block-start: var(--space-4);
+    border-block-start: 2px solid var(--color-border-control, var(--color-border-strong));
+  }
+
+  .recovery-packet__timeline li {
+    display: grid;
+    gap: 0.2rem;
+    padding-inline-start: var(--space-3);
+    border-inline-start: 3px solid var(--color-info);
+  }
+
+  .recovery-packet__review {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border-control, var(--color-border-strong));
+    border-radius: var(--radius-md);
+  }
+
+  .recovery-packet__review legend {
+    padding-inline: var(--space-2);
+    font-weight: 800;
+  }
+
+  .recovery-packet__review label {
+    display: grid;
+    min-block-size: var(--control-target-min, var(--control-min, 2.75rem));
+    align-items: start;
+    gap: var(--space-3);
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .recovery-packet__review input {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    margin-block-start: 0.15rem;
+  }
+
+  .recovery-packet__feedback {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-success);
+    border-radius: var(--radius-sm);
+    background: var(--color-success-soft);
+  }
+
+  .recovery-packet__feedback--error {
+    border-color: var(--color-danger);
+    background: var(--color-danger-soft);
+  }
+
+  .recovery-safe-token {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .case-page__layout {
+    display: grid;
+    min-inline-size: 0;
+    align-items: start;
+    gap: var(--space-5);
+  }
+
+  .case-page__sms {
+    min-inline-size: 0;
+    max-inline-size: none;
+  }
+
+  .case-page--sms,
+  .case-page--packet {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-5);
+  }
+
+  .case-page--sms .page-intro,
+  .case-route-state {
+    min-inline-size: 0;
+  }
+
+  .case-sms-summary {
+    min-inline-size: 0;
+  }
+
+  .recovery-conversation-layout {
+    display: grid;
+    min-inline-size: 0;
+    align-items: start;
+    gap: var(--space-5);
+    container-type: inline-size;
+    container-name: flow-region;
+  }
+
+  .recovery-conversation-output {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-4);
+  }
+
+  .recovery-conversation-guidance {
+    padding: var(--space-3);
+    border: 1px solid var(--color-info);
+    border-radius: var(--radius-sm);
+    background: var(--color-info-soft);
+  }
+
+  .experience-trace {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-2);
+    grid-template-columns: 1fr;
+  }
+
+  .experience-trace li {
+    display: grid;
+    min-inline-size: 0;
+    min-block-size: var(--control-target-min, var(--control-min, 2.75rem));
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .experience-trace li > .experience-trace__icon {
+    display: grid;
+    inline-size: 1.625rem;
+    block-size: 1.625rem;
+    place-items: center;
+    border-radius: var(--radius-sm);
+  }
+
+  .experience-trace li > .experience-trace__copy {
+    display: flex;
+    inline-size: auto;
+    block-size: auto;
+    min-inline-size: 0;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.15rem;
+    flex-direction: column;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .experience-trace__copy small {
+    color: var(--color-text-muted);
+  }
+
+  @container flow-region (min-width: 30rem) {
+    .payment-snapshot-card__action > :where(.button, a),
+    .payment-recovery-summary__actions > :where(.button, a),
+    .recovery-preview__footer > :where(.button, a),
+    .recovery-task__actions > :where(.button, a),
+    .recovery-task__confirmation-actions > :where(.button, a),
+    .recovery-packet__actions > :where(.button, a),
+    .recovery-continuation > .button,
+    .payment-ekyc-card > :where(a, .button),
+    .payment-stage-control > :where(a, .button) {
+      inline-size: auto;
+    }
+
+    .payment-ekyc-card,
+    .payment-stage-control {
+      align-items: center;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .payment-ekyc-card > :where(a, .button),
+    .payment-stage-control > :where(a, .button) {
+      grid-column: auto;
+    }
+
+    .payment-history-item {
+      align-items: start;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .payment-history-item details {
+      grid-column: 1 / -1;
+    }
+
+    .recovery-task__header {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .recovery-task__header > .status-badge {
+      grid-column: auto;
+      justify-self: end;
+    }
+
+    .recovery-task__details,
+    .recovery-task__compact-guide,
+    .recovery-evidence__list,
+    .recovery-technical-proof dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .recovery-task__detail--wide {
+      grid-column: 1 / -1;
+    }
+
+    .recovery-packet__readiness {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .recovery-packet__readiness > .button {
+      grid-column: auto;
+      inline-size: auto;
+    }
+  }
+
+  @container flow-region (min-width: 42rem) {
+    .payment-journey {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .recovery-preview__tasks {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .experience-trace {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+
+  @container page-region (min-width: 60rem) {
+    .case-page--plan .case-page__layout {
+      grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+    }
+
+    .case-page--plan .case-page__sms {
+      position: sticky;
+      inset-block-start: var(--space-4);
+    }
+
+    .recovery-conversation-layout--diagnosed {
+      grid-template-columns: minmax(0, 1.65fr) minmax(19rem, 0.85fr);
+    }
+
+    .recovery-conversation-layout--diagnosed .sms-simulator {
+      position: sticky;
+      inset-block-start: var(--space-4);
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .payment-snapshot-card,
+    .recovery-plan,
+    .recovery-packet {
+      padding: clamp(1.25rem, 3vw, 2rem);
+    }
+  }
+
+  @media (min-width: 64rem) and (min-height: 38rem) {
+    .case-page--plan .case-page__sms,
+    .recovery-conversation-layout--diagnosed .sms-simulator {
+      scroll-margin-block-start: var(--space-5);
+    }
+  }
+
+  @media (min-width: 80rem) {
+    .recovery-plan__header,
+    .payment-snapshot-card__header {
+      gap: var(--space-5);
+    }
+  }
+}
+
+@layer a11y {
+  @media (prefers-reduced-motion: reduce) {
+    .recovery-task__toggle,
+    .recovery-task__toggle svg {
+      transition-duration: 0.01ms;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    .payment-snapshot-card,
+    .payment-recovery-summary,
+    .recovery-plan,
+    .recovery-task,
+    .recovery-packet,
+    .recovery-evidence,
+    .recovery-timeline {
+      border-width: 2px;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .payment-snapshot-card,
+    .payment-recovery-summary,
+    .payment-journey li,
+    .payment-history-item,
+    .recovery-plan,
+    .recovery-summary,
+    .recovery-task,
+    .recovery-evidence,
+    .recovery-timeline,
+    .recovery-continuation,
+    .recovery-packet,
+    .recovery-packet__document,
+    .recovery-task__confirmation {
+      border-color: CanvasText;
+    }
+
+    .payment-journey__marker,
+    .recovery-task__marker,
+    .recovery-timeline__marker {
+      border-color: Highlight;
+    }
+
+    .recovery-task--current {
+      outline: 3px solid Highlight;
+      outline-offset: 3px;
+      box-shadow: none;
+    }
+  }
+
+  @media print {
+    .case-page__sms,
+    .recovery-preview__footer .button,
+    .recovery-task__actions .button,
+    .recovery-packet__actions,
+    .recovery-packet__review {
+      display: none;
+    }
+
+    .recovery-plan,
+    .recovery-packet,
+    .recovery-evidence,
+    .recovery-timeline,
+    .recovery-task {
+      break-inside: avoid;
+      box-shadow: none;
+    }
+  }
+}

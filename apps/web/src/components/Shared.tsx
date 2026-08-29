@@ -1,28 +1,22 @@
-import {
-  AlertTriangle,
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  CircleAlert,
-  ExternalLink,
-  Info,
-  Leaf,
-  LoaderCircle,
-  ShieldCheck,
-  X,
-} from "lucide-react";
-import {
-  type ButtonHTMLAttributes,
-  type CSSProperties,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { AlertTriangle, ArrowRight, Check, Leaf, ShieldCheck, X } from "lucide-react";
+import { type ButtonHTMLAttributes, type ReactNode, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useCitizen } from "../context/CitizenContext";
 import { useDemo } from "../context/DemoContext";
 import { ServiceIllustration } from "./ServiceIllustration";
+import {
+  Badge,
+  BusyOverlay,
+  Button,
+  ButtonLink,
+  Disclosure,
+  ExternalLink,
+  Notice,
+  AsyncState as UiAsyncState,
+  EmptyState as UiEmptyState,
+  SectionHeading as UiSectionHeading,
+  StatusBadge as UiStatusBadge,
+} from "./ui";
 
 export function Brand({
   inverse = false,
@@ -61,11 +55,12 @@ export function LabelChip({
   tone?: "neutral" | "synthetic" | "mocked" | "future" | "success" | "warning" | "danger";
   icon?: ReactNode;
 }) {
+  const badgeTone =
+    tone === "synthetic" || tone === "mocked" ? "prototype" : tone === "future" ? "info" : tone;
   return (
-    <span className={`label-chip label-chip--${tone}`}>
-      {icon}
+    <Badge tone={badgeTone} icon={icon} className={`label-chip label-chip--${tone}`}>
       {children}
-    </span>
+    </Badge>
   );
 }
 
@@ -76,19 +71,10 @@ export function StatusBadge({
   children: ReactNode;
   tone?: "neutral" | "success" | "warning" | "danger" | "info";
 }) {
-  const icon =
-    tone === "success" ? (
-      <CheckCircle2 size={14} aria-hidden="true" />
-    ) : tone === "warning" || tone === "danger" ? (
-      <CircleAlert size={14} aria-hidden="true" />
-    ) : (
-      <Info size={14} aria-hidden="true" />
-    );
   return (
-    <span className={`status-badge status-badge--${tone}`}>
-      {icon}
-      <span>{children}</span>
-    </span>
+    <UiStatusBadge tone={tone} className={`status-badge status-badge--${tone}`}>
+      {children}
+    </UiStatusBadge>
   );
 }
 
@@ -119,51 +105,26 @@ export function SectionHeading({
   align?: "left" | "center";
 }) {
   return (
-    <header className={`section-heading section-heading--${align}`}>
-      <span className="eyebrow">{eyebrow}</span>
-      <h2>{title}</h2>
-      {description && <p>{description}</p>}
-    </header>
+    <UiSectionHeading
+      eyebrow={eyebrow}
+      title={title}
+      description={description}
+      align={align}
+      className={`section-heading section-heading--${align}`}
+    />
   );
 }
 
 export function Reveal({
   children,
   className = "",
-  delay = 0,
+  delay: _delay = 0,
 }: {
   children: ReactNode;
   className?: string;
   delay?: number;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) {
-      return;
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "0px 0px -8% 0px", threshold: 0.12 },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <div
-      ref={ref}
-      className={`reveal ${visible ? "is-visible" : ""} ${className}`}
-      style={{ "--reveal-delay": `${delay}ms` } as CSSProperties}
-    >
-      {children}
-    </div>
-  );
+  return <div className={`reveal is-visible ${className}`}>{children}</div>;
 }
 
 export function PrimaryLink({
@@ -176,10 +137,9 @@ export function PrimaryLink({
   inverse?: boolean;
 }) {
   return (
-    <Link className={`button button--primary ${inverse ? "button--inverse" : ""}`} to={to}>
+    <ButtonLink to={to} variant={inverse ? "inverse" : "primary"} trailingIcon={<ArrowRight />}>
       {children}
-      <ArrowRight size={17} aria-hidden="true" />
-    </Link>
+    </ButtonLink>
   );
 }
 
@@ -191,9 +151,9 @@ export function ActionButton({
   variant?: "primary" | "secondary" | "ghost" | "danger";
 }) {
   return (
-    <button className={`button button--${variant}`} type="button" {...props}>
+    <Button variant={variant} {...props}>
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -209,22 +169,14 @@ export function EmptyState({
   headingLevel?: 1 | 2 | 3;
 }) {
   return (
-    <div className="empty-state">
-      <div className="empty-state__visual">
-        <ServiceIllustration kind="success" />
-      </div>
-      <div className="empty-state__copy">
-        {headingLevel === 1 ? (
-          <h1>{title}</h1>
-        ) : headingLevel === 2 ? (
-          <h2>{title}</h2>
-        ) : (
-          <h3>{title}</h3>
-        )}
-        <p>{description}</p>
-        {action}
-      </div>
-    </div>
+    <UiEmptyState
+      title={title}
+      description={description}
+      headingLevel={headingLevel}
+      primaryAction={action}
+      visual={<ServiceIllustration kind="success" />}
+      className="empty-state"
+    />
   );
 }
 
@@ -240,22 +192,13 @@ export function AsyncState({
   action?: ReactNode;
 }) {
   return (
-    <section className={`async-state async-state--${state}`} aria-live="polite">
-      <span aria-hidden="true">
-        {state === "loading" ? (
-          <LoaderCircle className="spin" size={22} />
-        ) : state === "error" ? (
-          <AlertTriangle size={22} />
-        ) : (
-          <Info size={22} />
-        )}
-      </span>
-      <div>
-        <h2>{title}</h2>
-        <p>{description}</p>
-        {action}
-      </div>
-    </section>
+    <UiAsyncState
+      state={state}
+      title={title}
+      description={description}
+      action={action}
+      className={`async-state async-state--${state}`}
+    />
   );
 }
 
@@ -269,44 +212,25 @@ export function NoticeCard({
   tone?: "info" | "success" | "warning" | "danger";
 }) {
   return (
-    <section className={`notice-card notice-card--${tone}`} aria-label={title}>
-      <span aria-hidden="true">
-        {tone === "success" ? (
-          <CheckCircle2 size={20} />
-        ) : tone === "warning" || tone === "danger" ? (
-          <CircleAlert size={20} />
-        ) : (
-          <Info size={20} />
-        )}
-      </span>
-      <div>
-        <strong>{title}</strong>
-        <div>{children}</div>
-      </div>
-    </section>
+    <Notice tone={tone} title={title} className={`notice-card notice-card--${tone}`}>
+      {children}
+    </Notice>
   );
 }
 
 export function ExternalResourceLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="external-resource-link">
+    <ExternalLink href={href} className="external-resource-link">
       {children}
-      <ExternalLink size={15} aria-hidden="true" />
-      <span className="sr-only">(opens in a new tab)</span>
-    </a>
+    </ExternalLink>
   );
 }
 
 export function ContextualAssist({ prompt, children }: { prompt: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div className={`contextual-assist ${open ? "is-open" : ""}`}>
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
-        <Info size={16} aria-hidden="true" />
-        {prompt}
-      </button>
-      {open && <div>{children}</div>}
-    </div>
+    <Disclosure summary={prompt} className="contextual-assist">
+      {children}
+    </Disclosure>
   );
 }
 
@@ -339,12 +263,7 @@ export function LoadingOverlay() {
     return null;
   }
   return (
-    <div className="loading-overlay" role="status" aria-live="polite">
-      <div className="loading-overlay__card">
-        <LoaderCircle className="spin" size={24} aria-hidden="true" />
-        <span>{action || "Updating synthetic demo"}</span>
-      </div>
-    </div>
+    <BusyOverlay open label={action || "Updating synthetic demo"} className="loading-overlay" />
   );
 }
 

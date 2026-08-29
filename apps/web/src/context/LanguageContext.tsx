@@ -1,15 +1,5 @@
-import { Check, ChevronDown, Languages } from "lucide-react";
-import {
-  createContext,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { LanguageSelector } from "../components/ui/Selectors";
 
 export type UiLanguage = "en" | "hi" | "hi-Latn";
 
@@ -230,14 +220,16 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<UiLanguage>(() => {
     try {
       const stored = window.localStorage.getItem(STORAGE_KEY);
-      return stored === "hi" || stored === "hi-Latn" || stored === "en" ? stored : "en";
+      if (stored === "hi" || stored === "hi-Latn" || stored === "en") return stored;
     } catch {
-      return "en";
+      // The pre-paint dataset remains available when storage is unavailable.
     }
+    const initial = document.documentElement.dataset.language;
+    return initial === "hi" || initial === "hi-Latn" || initial === "en" ? initial : "en";
   });
 
   useEffect(() => {
-    document.documentElement.lang = "en";
+    document.documentElement.lang = language;
     document.documentElement.dataset.language = language;
   }, [language]);
 
@@ -270,149 +262,5 @@ export function useLanguage(): LanguageContextValue {
 
 export function LanguageToggle({ compact = false }: { compact?: boolean }) {
   const { language, setLanguage } = useLanguage();
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(() =>
-    LANGUAGE_OPTIONS.findIndex((option) => option.value === language),
-  );
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const id = useId();
-  const selected =
-    LANGUAGE_OPTIONS.find((option) => option.value === language) ??
-    ({ value: "en", label: "English", shortLabel: "EN", lang: "en" } as const);
-
-  useEffect(() => {
-    if (!open) return;
-    const index = Math.max(
-      0,
-      LANGUAGE_OPTIONS.findIndex((option) => option.value === language),
-    );
-    setActive(index);
-    window.requestAnimationFrame(() => optionRefs.current[index]?.focus());
-    const outside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [language, open]);
-
-  const focusOption = (index: number) => {
-    const next = (index + LANGUAGE_OPTIONS.length) % LANGUAGE_OPTIONS.length;
-    setActive(next);
-    optionRefs.current[next]?.focus();
-  };
-
-  const choose = (value: UiLanguage) => {
-    setLanguage(value);
-    setOpen(false);
-    window.requestAnimationFrame(() => triggerRef.current?.focus());
-  };
-
-  const onOptionKey = (
-    event: ReactKeyboardEvent<HTMLButtonElement>,
-    index: number,
-    value: UiLanguage,
-  ) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
-      event.preventDefault();
-      focusOption(index + 1);
-    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      focusOption(index - 1);
-    } else if (event.key === "Home" || event.key === "End") {
-      event.preventDefault();
-      focusOption(event.key === "Home" ? 0 : LANGUAGE_OPTIONS.length - 1);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      setOpen(false);
-      triggerRef.current?.focus();
-    } else if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      choose(value);
-    }
-  };
-
-  return (
-    <div
-      ref={rootRef}
-      className={`language-toggle language-selector ${compact ? "language-selector--compact" : ""}`}
-    >
-      <span className="language-selector__label" id={`${id}-label`}>
-        Language
-      </span>
-      <div className="language-selector__control">
-        <button
-          ref={triggerRef}
-          className="language-selector__trigger"
-          type="button"
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          aria-controls={`${id}-listbox`}
-          aria-label={`Language, ${selected.label}`}
-          data-state={open ? "open" : "closed"}
-          onClick={() => setOpen((value) => !value)}
-          onKeyDown={(event) => {
-            if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-              event.preventDefault();
-              setOpen(true);
-            } else if (event.key === "Escape" && open) {
-              event.preventDefault();
-              setOpen(false);
-            }
-          }}
-        >
-          <Languages className="language-selector__icon" size={16} aria-hidden="true" />
-          <span className="language-selector__value" id={`${id}-value`} lang={selected.lang}>
-            {selected.label}
-          </span>
-          <span className="language-selector__short" lang={selected.lang} aria-hidden="true">
-            {selected.shortLabel}
-          </span>
-          <ChevronDown className="language-selector__chevron" size={15} aria-hidden="true" />
-        </button>
-        {open && (
-          <div
-            className="language-selector__listbox"
-            id={`${id}-listbox`}
-            role="listbox"
-            aria-labelledby={`${id}-label`}
-          >
-            {LANGUAGE_OPTIONS.map((option, index) => (
-              <button
-                ref={(node) => {
-                  optionRefs.current[index] = node;
-                }}
-                className={`language-selector__option ${active === index ? "is-active" : ""}`}
-                type="button"
-                role="option"
-                key={option.value}
-                lang={option.lang}
-                aria-selected={language === option.value}
-                tabIndex={active === index ? 0 : -1}
-                onFocus={() => setActive(index)}
-                onMouseMove={() => setActive(index)}
-                onClick={() => choose(option.value)}
-                onKeyDown={(event) => onOptionKey(event, index, option.value)}
-              >
-                <span>{option.label}</span>
-                {language === option.value && <Check size={16} aria-hidden="true" />}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+  return <LanguageSelector value={language} onChange={setLanguage} compact={compact} />;
 }
-
-const LANGUAGE_OPTIONS: ReadonlyArray<{
-  value: UiLanguage;
-  label: string;
-  shortLabel: string;
-  lang: "en" | "hi" | "hi-Latn";
-}> = [
-  { value: "en", label: "English", shortLabel: "EN", lang: "en" },
-  { value: "hi", label: "हिन्दी", shortLabel: "हि", lang: "hi" },
-  { value: "hi-Latn", label: "Hinglish", shortLabel: "Hi", lang: "hi-Latn" },
-];

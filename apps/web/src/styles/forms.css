@@ -1,0 +1,1729 @@
+/*
+ * Guided forms and form-led service routes.
+ * This module consumes semantic tokens only and stays static until a user action
+ * creates a stage or result transition.
+ */
+
+@layer components {
+  .synthetic-service-flow {
+    --form-border: var(--color-border-control, var(--color-border-strong));
+    --form-danger: var(--status-danger-fg, var(--color-error));
+    --form-danger-soft: var(--status-danger-soft, var(--color-error-soft));
+    --form-success: var(--status-success-fg, var(--color-success));
+    --form-success-soft: var(--status-success-soft, var(--color-success-soft));
+    --form-info: var(--status-info-fg, var(--color-info));
+    --form-info-soft: var(--status-info-soft, var(--color-info-soft));
+    inline-size: 100%;
+    max-inline-size: var(--content-form);
+    min-inline-size: 0;
+    container: flow-region / inline-size;
+  }
+
+  .synthetic-service-flow,
+  .synthetic-service-flow :where(form, section, div, header, dl, ol, ul, li) {
+    min-inline-size: 0;
+  }
+
+  .synthetic-service-flow > .portal-progress-steps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin-block: 0 var(--space-5);
+  }
+
+  .synthetic-service-flow > .portal-progress-steps li {
+    min-block-size: 0;
+    align-content: start;
+    justify-items: start;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    text-align: start;
+  }
+
+  .synthetic-service-flow > .portal-progress-steps li:is(.is-current, .is-attention) {
+    border-color: var(--service-accent, var(--color-primary-fg, var(--color-primary)));
+    background: var(--service-soft, var(--color-primary-soft));
+  }
+
+  .synthetic-service-flow > .portal-progress-steps li::after {
+    display: none;
+  }
+
+  .synthetic-service-flow > .portal-progress-steps li > div {
+    justify-items: start;
+    padding: 0;
+  }
+
+  .synthetic-service-flow
+    :where(
+      .flow-input-stage,
+      .flow-input-substate,
+      .flow-review,
+      .flow-verification,
+      .flow-confirmation
+    ) {
+    scroll-margin-block-start: var(--space-16);
+  }
+
+  :where(
+      .synthetic-service-flow,
+      .profile-page,
+      .correction-page,
+      .registration-page,
+      .registration-status-page,
+      .ekyc-page,
+      .manage-benefits-page,
+      .manage-benefit-flow-page,
+      .revocation-status-page,
+      .grievance-page
+    )
+    :where(a, button, input, select, textarea, summary) {
+    scroll-margin-block-start: calc(var(--app-topbar-block, 4.5rem) + var(--space-4));
+    scroll-margin-block-end: calc(
+      var(--bottom-nav-block, 4.75rem) +
+      env(safe-area-inset-bottom) +
+      var(--space-4)
+    );
+  }
+
+  .synthetic-flow-form,
+  .flow-review,
+  .flow-verification,
+  .flow-confirmation {
+    animation: none;
+  }
+
+  .synthetic-flow-form,
+  .flow-input-stage {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .flow-input-substate,
+  .flow-review,
+  .flow-verification,
+  .flow-confirmation {
+    padding: var(--space-5);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .flow-input-substate {
+    display: grid;
+    gap: var(--space-4);
+    border-inline-start: var(--border-accent, 4px) solid
+      var(--status-warning-fg, var(--color-warning));
+    background: var(--status-warning-soft, var(--color-warning-soft));
+  }
+
+  .flow-input-substate :where(h2, h3, p),
+  .flow-question-intro :where(h2, p),
+  .flow-consequence-grid :where(h3, ul) {
+    margin: 0;
+  }
+
+  .flow-input-substate__lead {
+    max-inline-size: var(--measure-reading, var(--content-reading));
+    font-size: var(--type-body);
+    line-height: 1.6;
+  }
+
+  .flow-consequence-grid {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .flow-consequence-grid > section {
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--form-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .flow-consequence-grid h3 {
+    font-size: var(--type-h3);
+  }
+
+  .flow-consequence-grid ul {
+    display: grid;
+    gap: var(--space-2);
+    padding-inline-start: var(--space-5);
+    margin-block-start: var(--space-3);
+  }
+
+  .flow-question-intro {
+    margin-block-end: var(--space-4);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--form-border);
+    border-inline-start: var(--border-accent, 4px) solid
+      var(--service-accent, var(--color-primary-fg, var(--color-primary)));
+    border-radius: var(--radius-md);
+    background: var(--service-soft, var(--color-primary-soft));
+  }
+
+  .flow-question-intro h2 {
+    margin-block: var(--space-1);
+    font-size: var(--type-h3);
+  }
+
+  .flow-question-intro p {
+    color: var(--color-text-muted);
+  }
+
+  .flow-question-intro--confirm {
+    border-inline-start-color: var(--status-warning-fg, var(--color-warning));
+    background: var(--status-warning-soft, var(--color-warning-soft));
+  }
+
+  .synthetic-flow-field {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--form-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: none;
+  }
+
+  .synthetic-flow-field:focus-within {
+    border-color: var(--service-accent, var(--color-primary-fg, var(--color-primary)));
+    box-shadow: 0 0 0 var(--border-2, 2px) var(--service-soft, var(--color-primary-soft));
+  }
+
+  .synthetic-flow-field.has-error {
+    border: var(--border-2, 2px) solid var(--form-danger);
+    border-inline-start-width: var(--border-accent, 4px);
+    background: var(--form-danger-soft);
+  }
+
+  .synthetic-flow-field > label,
+  .synthetic-checkbox strong {
+    color: var(--color-text);
+    font-size: var(--type-label, var(--type-small));
+    font-weight: var(--weight-semibold, 600);
+    line-height: 1.4;
+  }
+
+  .synthetic-flow-field > small,
+  .synthetic-checkbox small,
+  .field-character-count {
+    color: var(--color-text-muted);
+    font-size: var(--type-body-sm, var(--type-small));
+    line-height: 1.55;
+  }
+
+  .synthetic-flow-field :where(input:not([type="checkbox"], [type="hidden"]), select, textarea),
+  .grievance-evidence-field select,
+  .revocation-request-picker select {
+    inline-size: 100%;
+    min-block-size: var(--control-height, 3rem);
+    padding: var(--space-3);
+    border: var(--border-1, 1px) solid var(--form-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--type-input, var(--type-body));
+    line-height: 1.5;
+  }
+
+  .synthetic-flow-field select,
+  .grievance-evidence-field select,
+  .revocation-request-picker select {
+    appearance: auto;
+    background-image: none;
+  }
+
+  .synthetic-flow-field textarea {
+    min-block-size: 8rem;
+    resize: vertical;
+  }
+
+  .synthetic-checkbox {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    min-block-size: var(--control-target-min, var(--control-min));
+    cursor: pointer;
+  }
+
+  .synthetic-checkbox input,
+  .appropriateness-check input,
+  .grievance-category-picker input,
+  .grievance-subcategory-picker input {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    margin-block-start: var(--space-1);
+    accent-color: var(--color-primary-fill);
+  }
+
+  .synthetic-checkbox > span {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .field-character-count {
+    justify-self: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .field-error {
+    margin: 0;
+    color: var(--form-danger);
+    font-size: var(--type-body);
+    font-weight: var(--weight-semibold, 600);
+    line-height: 1.6;
+  }
+
+  .form-error-summary {
+    padding: var(--space-4);
+    border: var(--border-2, 2px) solid
+      var(--form-danger, var(--status-danger-fg, var(--color-error)));
+    border-inline-start-width: var(--border-accent, 4px);
+    border-radius: var(--radius-md);
+    background: var(--form-danger-soft, var(--status-danger-soft, var(--color-error-soft)));
+    color: var(--color-text);
+    scroll-margin-block: var(--space-16);
+  }
+
+  .form-error-summary :where(p, ul) {
+    margin-block: var(--space-2) 0;
+  }
+
+  .form-error-summary a {
+    color: var(--form-danger, var(--status-danger-fg, var(--color-error)));
+    font-weight: var(--weight-semibold, 600);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .flow-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    inline-size: 100%;
+  }
+
+  .flow-actions .button {
+    inline-size: 100%;
+    min-block-size: var(--control-target-min, var(--control-min));
+    white-space: normal;
+  }
+
+  .flow-review,
+  .flow-verification {
+    display: grid;
+    gap: var(--space-4);
+    background: var(--color-surface-muted);
+  }
+
+  .flow-confirmation {
+    display: grid;
+    gap: var(--space-4);
+    border-color: var(--form-success);
+    border-inline-start-width: var(--border-accent, 4px);
+    background: var(--form-success-soft);
+  }
+
+  .flow-success-icon {
+    display: grid;
+    inline-size: var(--control-target-min, var(--control-min));
+    block-size: var(--control-target-min, var(--control-min));
+    place-items: center;
+    border-radius: var(--radius-pill, 9999px);
+    background: var(--status-success-fill, var(--color-success-fill));
+    color: var(--status-success-on-fill, var(--color-text-inverse));
+  }
+
+  .flow-receipt {
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--form-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .flow-timeline {
+    border-block-start: var(--border-1, 1px) solid var(--color-border);
+  }
+
+  .flow-timeline summary,
+  .friendly-technical-value summary,
+  .profile-technical-details summary,
+  .registration-technical-details summary,
+  .reviewer-demo-control summary,
+  .ekyc-recheck-card summary {
+    min-block-size: var(--control-target-min, var(--control-min));
+    align-content: center;
+    color: var(--color-primary-fg, var(--color-primary));
+    font-weight: var(--weight-semibold, 600);
+    cursor: pointer;
+  }
+
+  .flow-review-block,
+  .correction-boundary-note,
+  .registration-review-boundary,
+  .ekyc-review-boundary,
+  .manage-confirmation-actions,
+  .grievance-confirmation-actions {
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--form-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .technical-reference,
+  .friendly-technical-value dd,
+  .profile-technical-details dd,
+  .registration-technical-details dd {
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono, ui-monospace);
+    font-size: var(--type-code, var(--type-small));
+    font-variant-numeric: tabular-nums;
+    unicode-bidi: isolate;
+  }
+
+  /* Profile and corrections */
+
+  .profile-page .service-page-layout__main,
+  .correction-page .service-page-layout__main,
+  .registration-page .service-page-layout__main,
+  .registration-status-page .service-page-layout__main,
+  .ekyc-page .service-page-layout__main,
+  .manage-benefits-page .service-page-layout__main,
+  .manage-benefit-flow-page .service-page-layout__main,
+  .revocation-status-page .service-page-layout__main,
+  .grievance-page .service-page-layout__main {
+    min-inline-size: 0;
+    container: page-region / inline-size;
+  }
+
+  .profile-identity-summary,
+  .profile-attention-summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border: var(--border-1, 1px) solid var(--service-profile-fg, var(--service-profile));
+    border-inline-start-width: var(--border-accent, 4px);
+    border-radius: var(--radius-lg);
+    background: var(--service-profile-soft);
+  }
+
+  .profile-identity-summary > .label-chip {
+    grid-column: 1 / -1;
+  }
+
+  .profile-identity-summary__icon,
+  .profile-field-row__icon {
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--service-profile-fg, var(--service-profile));
+  }
+
+  .profile-identity-summary__icon {
+    inline-size: var(--control-target-min, var(--control-min));
+    block-size: var(--control-target-min, var(--control-min));
+  }
+
+  .profile-identity-summary :where(h2, p),
+  .profile-attention-summary :where(h2, p) {
+    margin: 0;
+  }
+
+  .profile-attention-summary {
+    border-color: var(--status-danger-fg, var(--color-error));
+    background: var(--status-danger-soft, var(--color-error-soft));
+  }
+
+  .profile-attention-summary > svg {
+    color: var(--status-danger-fg, var(--color-error));
+  }
+
+  .profile-attention-summary a,
+  .profile-field-row__action a,
+  .profile-request-row__action {
+    display: inline-flex;
+    min-block-size: var(--control-target-min, var(--control-min));
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-primary-fg, var(--color-primary));
+    font-weight: var(--weight-semibold, 600);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .profile-field-groups {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .profile-field-group {
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-block-start: var(--border-accent, 4px) solid
+      var(--service-profile-fg, var(--service-profile));
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .profile-field-group > header :where(h3, p),
+  .profile-field-list {
+    margin: 0;
+  }
+
+  .profile-field-group > header p,
+  .profile-field-row p {
+    color: var(--color-text-muted);
+  }
+
+  .profile-field-list {
+    display: grid;
+    margin-block-start: var(--space-3);
+  }
+
+  .profile-field-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    padding-block: var(--space-4);
+    border-block-start: var(--border-1, 1px) solid var(--color-border);
+  }
+
+  .profile-field-row:first-child {
+    border-block-start: 0;
+  }
+
+  .profile-field-row__icon {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
+
+  .profile-field-row dt {
+    color: var(--color-text-muted);
+    font-size: var(--type-label, var(--type-small));
+    font-weight: var(--weight-semibold, 600);
+  }
+
+  .profile-field-row dd {
+    margin: 0;
+    color: var(--color-text);
+    font-size: var(--type-body);
+    font-weight: var(--weight-bold, 700);
+  }
+
+  .profile-field-row p {
+    margin-block: var(--space-1) 0;
+  }
+
+  .profile-field-row__action {
+    grid-column: 2;
+  }
+
+  .profile-technical-details,
+  .registration-technical-details {
+    margin-block-start: var(--space-4);
+    padding-block-start: var(--space-2);
+    border-block-start: var(--border-1, 1px) solid var(--color-border);
+  }
+
+  .profile-request-history,
+  .manage-request-history,
+  .grievance-history {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .profile-request-row,
+  .manage-history-row,
+  .grievance-history-item {
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .profile-request-row > summary,
+  .manage-history-row > summary,
+  .grievance-history-item > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    min-block-size: var(--control-target-min, var(--control-min));
+    padding: var(--space-4);
+    cursor: pointer;
+  }
+
+  .profile-request-row > summary > .label-chip,
+  .manage-history-row > summary > .label-chip,
+  .grievance-history-item > summary > .label-chip {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .profile-request-row__status {
+    display: grid;
+    inline-size: 2rem;
+    block-size: 2rem;
+    place-items: center;
+    border-radius: var(--radius-pill, 9999px);
+    background: var(--color-surface-muted);
+    color: var(--color-text-muted);
+  }
+
+  .profile-request-row__status.is-complete {
+    background: var(--status-success-soft, var(--color-success-soft));
+    color: var(--status-success-fg, var(--color-success));
+  }
+
+  .profile-request-row__status.is-attention {
+    background: var(--status-danger-soft, var(--color-error-soft));
+    color: var(--status-danger-fg, var(--color-error));
+  }
+
+  .profile-request-row__summary,
+  .manage-history-row > summary > span,
+  .grievance-history-item > summary > span {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .profile-request-row__summary small,
+  .manage-history-row small,
+  .grievance-history-item small {
+    color: var(--color-text-muted);
+  }
+
+  .profile-request-row__detail,
+  .manage-history-row > div,
+  .grievance-history-item__detail {
+    display: grid;
+    gap: var(--space-4);
+    padding: 0 var(--space-4) var(--space-4);
+  }
+
+  .profile-request-timeline ol,
+  .friendly-technical-value ol {
+    display: grid;
+    gap: var(--space-3);
+    padding-inline-start: var(--space-5);
+  }
+
+  .profile-request-timeline li,
+  .friendly-technical-value li {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .correction-valid-routes,
+  .manage-invalid-options {
+    display: grid;
+    gap: var(--space-3);
+    inline-size: min(100% - (2 * var(--space-4)), var(--content-form));
+    margin-inline: auto;
+    padding-block: var(--space-5);
+  }
+
+  .correction-valid-routes a,
+  .manage-invalid-options a {
+    min-block-size: var(--control-target-min, var(--control-min));
+    align-content: center;
+    color: var(--color-primary-fg, var(--color-primary));
+    text-decoration: underline;
+  }
+
+  .correction-comparison {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--service-profile-fg, var(--service-profile));
+    border-radius: var(--radius-md);
+    background: var(--service-profile-soft);
+  }
+
+  .correction-comparison__value {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  .correction-comparison__value > span,
+  .correction-comparison__value > small {
+    color: var(--color-text-muted);
+    font-size: var(--type-label, var(--type-small));
+  }
+
+  .correction-comparison__relationship {
+    justify-self: center;
+    color: var(--service-profile-fg, var(--service-profile));
+    transform: rotate(90deg);
+  }
+
+  .correction-comparison__status {
+    margin: 0;
+    color: var(--color-text-muted);
+    grid-column: 1 / -1;
+  }
+
+  .correction-comparison__status.is-unchanged {
+    color: var(--status-warning-fg, var(--color-warning));
+    font-weight: var(--weight-semibold, 600);
+  }
+
+  .correction-comparison > .friendly-technical-value {
+    grid-column: 1 / -1;
+  }
+
+  /* Registration */
+
+  .registration-entry-choice {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border: var(--border-1, 1px) solid var(--service-registration-fg, var(--service-registration));
+    border-inline-start-width: var(--border-accent, 4px);
+    border-radius: var(--radius-lg);
+    background: var(--service-registration-soft);
+  }
+
+  .registration-entry-choice :where(h2, p) {
+    margin: 0;
+  }
+
+  .registration-entry-choice__options {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .registration-entry-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: var(--control-target-min, var(--control-min));
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .registration-entry-option > span {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .registration-entry-option small,
+  .registration-roadmap small {
+    color: var(--color-text-muted);
+  }
+
+  .registration-roadmap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .registration-roadmap li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    min-block-size: 0;
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-inline-start: var(--border-accent, 4px) solid
+      var(--service-registration-fg, var(--service-registration));
+    border-radius: var(--radius-md);
+    background: var(--service-registration-soft);
+  }
+
+  .registration-roadmap li > span {
+    display: grid;
+    inline-size: 2rem;
+    block-size: 2rem;
+    place-items: center;
+    border-radius: var(--radius-pill, 9999px);
+    background: var(--service-registration-fill, var(--color-primary-fill));
+    color: var(--service-registration-on-fill, var(--color-text-inverse));
+    font-weight: var(--weight-bold, 700);
+  }
+
+  .registration-roadmap li > div {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .registration-status-split {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .registration-status-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .registration-status-card > span {
+    display: grid;
+    inline-size: var(--control-target-min, var(--control-min));
+    block-size: var(--control-target-min, var(--control-min));
+    place-items: center;
+    border-radius: var(--radius-sm);
+  }
+
+  .registration-status-card > span.is-complete {
+    background: var(--status-success-soft, var(--color-success-soft));
+    color: var(--status-success-fg, var(--color-success));
+  }
+
+  .registration-status-card > span.is-attention {
+    background: var(--status-danger-soft, var(--color-error-soft));
+    color: var(--status-danger-fg, var(--color-error));
+  }
+
+  .registration-status-card > span.is-review {
+    background: var(--status-info-soft, var(--color-info-soft));
+    color: var(--status-info-fg, var(--color-info));
+  }
+
+  .registration-status-card :where(h3, p) {
+    margin: 0;
+  }
+
+  .registration-status-card small {
+    color: var(--color-text-muted);
+    font-weight: var(--weight-semibold, 600);
+  }
+
+  /* eKYC */
+
+  .ekyc-status-overview {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-inline-start-width: var(--border-accent, 4px);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
+
+  .ekyc-status-overview > header {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .ekyc-status-overview > header :where(h2, p) {
+    margin: 0;
+  }
+
+  .ekyc-status-overview > header > .label-chip {
+    justify-self: start;
+  }
+
+  .ekyc-status-overview__grid,
+  .ekyc-channel-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .ekyc-status-overview__grid article {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+  }
+
+  .ekyc-status-overview__grid article > span {
+    display: grid;
+    inline-size: var(--control-target-min, var(--control-min));
+    block-size: var(--control-target-min, var(--control-min));
+    place-items: center;
+    border-radius: var(--radius-sm);
+  }
+
+  .ekyc-status-overview__grid .is-complete {
+    background: var(--status-success-soft, var(--color-success-soft));
+    color: var(--status-success-fg, var(--color-success));
+  }
+
+  .ekyc-status-overview__grid .is-attention {
+    background: var(--status-warning-soft, var(--color-warning-soft));
+    color: var(--status-warning-fg, var(--color-warning));
+  }
+
+  .ekyc-status-overview__grid .is-review {
+    background: var(--status-info-soft, var(--color-info-soft));
+    color: var(--status-info-fg, var(--color-info));
+  }
+
+  .ekyc-status-overview__grid :where(h3, p),
+  .ekyc-channel-grid :where(h3, p) {
+    margin: 0;
+  }
+
+  .ekyc-channel-grid article {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    min-block-size: 0;
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-block-start: var(--border-accent, 4px) solid
+      var(--service-profile-fg, var(--service-profile));
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .ekyc-channel-grid__icon {
+    display: grid;
+    inline-size: var(--control-target-min, var(--control-min));
+    block-size: var(--control-target-min, var(--control-min));
+    place-items: center;
+    border-radius: var(--radius-sm);
+    background: var(--service-profile-soft);
+    color: var(--service-profile-fg, var(--service-profile));
+  }
+
+  .ekyc-channel-grid small {
+    color: var(--color-text-muted);
+    font-size: var(--type-body-sm, var(--type-small));
+    line-height: 1.55;
+  }
+
+  .ekyc-recheck-card {
+    align-items: start;
+  }
+
+  .ekyc-recheck-card > .button {
+    inline-size: 100%;
+  }
+
+  /* Manage Benefits */
+
+  .manage-safety-match {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-inline-start-width: var(--border-accent, 4px);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
+
+  .manage-safety-match :where(h2, p, dl) {
+    margin: 0;
+  }
+
+  .manage-safety-match dl {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .manage-safety-match dl > div {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+  }
+
+  .manage-safety-match dt {
+    color: var(--color-text-muted);
+    font-size: var(--type-label, var(--type-small));
+    font-weight: var(--weight-semibold, 600);
+  }
+
+  .manage-safety-match dd {
+    margin: 0;
+    font-weight: var(--weight-bold, 700);
+  }
+
+  .manage-risk-groups {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .manage-risk-group {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-inline-start: var(--border-accent, 4px) solid var(--status-info-fg, var(--color-info));
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
+
+  .manage-risk-group[data-risk="medium"] {
+    border-inline-start-color: var(--status-warning-fg, var(--color-warning));
+  }
+
+  .manage-risk-group[data-risk="high"],
+  .manage-risk-group[data-risk="highest"] {
+    border-inline-start-color: var(--status-danger-fg, var(--color-error));
+  }
+
+  .manage-risk-group[data-risk="highest"] {
+    background: var(--status-warning-soft, var(--color-warning-soft));
+  }
+
+  .manage-risk-group > header :where(h2, p) {
+    margin: 0;
+  }
+
+  .manage-risk-group__label {
+    color: var(--color-text-muted);
+    font-size: var(--type-label, var(--type-small));
+    font-weight: var(--weight-semibold, 600);
+  }
+
+  .manage-service-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .manage-service-grid > a {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    min-block-size: 0;
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: none;
+  }
+
+  .manage-service-grid__icon {
+    display: grid;
+    inline-size: var(--control-target-min, var(--control-min));
+    block-size: var(--control-target-min, var(--control-min));
+    place-items: center;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+    color: var(--color-primary-fg, var(--color-primary));
+  }
+
+  .manage-service-grid h3,
+  .manage-service-grid p {
+    margin: 0;
+  }
+
+  .manage-service-grid small {
+    display: block;
+    margin-block-start: var(--space-2);
+    color: var(--status-warning-fg, var(--color-warning));
+    font-size: var(--type-body-sm, var(--type-small));
+    font-weight: var(--weight-semibold, 600);
+  }
+
+  .manage-service-grid__action {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-target-min, var(--control-min));
+    margin-block-start: var(--space-3);
+    color: var(--color-primary-fg, var(--color-primary));
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .manage-duplicate-state {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border: var(--border-2, 2px) solid var(--status-warning-fg, var(--color-warning));
+    border-radius: var(--radius-lg);
+    background: var(--status-warning-soft, var(--color-warning-soft));
+  }
+
+  .manage-duplicate-state :where(h2, p) {
+    margin: 0;
+  }
+
+  .manage-review-boundary,
+  .grievance-final-review {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .manage-review-boundary > section,
+  .grievance-final-review > section {
+    padding: var(--space-3);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  .manage-review-boundary :where(h3, p),
+  .grievance-final-review :where(h3, p) {
+    margin: 0;
+  }
+
+  .revocation-request-picker,
+  .grievance-evidence-field {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .revocation-request-picker label,
+  .grievance-evidence-field label {
+    font-size: var(--type-label, var(--type-small));
+    font-weight: var(--weight-semibold, 600);
+  }
+
+  .revocation-request-picker small,
+  .grievance-evidence-field small {
+    color: var(--color-text-muted);
+  }
+
+  .revocation-status-message {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-inline-start: var(--border-accent, 4px) solid var(--status-info-fg, var(--color-info));
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+  }
+
+  .revocation-status-message[data-status="action_needed"] {
+    border-inline-start-color: var(--status-danger-fg, var(--color-error));
+  }
+
+  .revocation-status-message[data-status="completed_synthetic"] {
+    border-inline-start-color: var(--status-success-fg, var(--color-success));
+  }
+
+  .revocation-status-message :where(p) {
+    margin: 0;
+  }
+
+  .reviewer-demo-control {
+    margin-block-start: var(--space-4);
+    padding-block-start: var(--space-2);
+    border-block-start: var(--border-1, 1px) solid var(--color-border);
+  }
+
+  /* Grievance */
+
+  .appropriateness-check {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .appropriateness-check fieldset,
+  .grievance-category-picker,
+  .grievance-subcategory-picker {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-radius: var(--radius-md);
+  }
+
+  .appropriateness-check legend,
+  .grievance-category-picker legend,
+  .grievance-subcategory-picker legend {
+    max-inline-size: var(--measure-label, 38ch);
+    padding-inline: var(--space-2);
+    color: var(--color-text);
+    font-size: var(--type-body);
+    font-weight: var(--weight-bold, 700);
+  }
+
+  .grievance-subcategory-picker label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    min-block-size: var(--control-target-min, var(--control-min));
+    padding: var(--space-3);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .grievance-subcategory-picker label > span {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .grievance-subcategory-picker label small {
+    color: var(--color-text-muted);
+  }
+
+  .grievance-subcategory-picker label:has(input:checked) {
+    border: var(--border-2, 2px) solid var(--service-grievance-fg, var(--service-grievance));
+    background: var(--service-grievance-soft);
+  }
+
+  .appropriateness-check fieldset > p {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .appropriateness-check label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    min-block-size: var(--control-target-min, var(--control-min));
+    padding: var(--space-3);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .appropriateness-check label > span {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .appropriateness-check label small {
+    color: var(--color-text-muted);
+  }
+
+  .appropriateness-check label:has(input:checked) {
+    border: var(--border-2, 2px) solid var(--service-grievance-fg, var(--service-grievance));
+    background: var(--service-grievance-soft);
+    box-shadow: none;
+  }
+
+  .grievance-decision-result {
+    display: grid;
+    gap: var(--space-5);
+    scroll-margin-block-start: var(--space-16);
+  }
+
+  .grievance-category-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .grievance-category-grid > label {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    min-block-size: var(--control-target-min, var(--control-min));
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-block-start: var(--border-accent, 4px) solid
+      var(--service-grievance-fg, var(--service-grievance));
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .grievance-category-grid > label.is-selected {
+    border-color: var(--service-grievance-fg, var(--service-grievance));
+    background: var(--service-grievance-soft);
+  }
+
+  .grievance-category-grid__icon {
+    display: grid;
+    inline-size: var(--control-target-min, var(--control-min));
+    block-size: var(--control-target-min, var(--control-min));
+    place-items: center;
+    border-radius: var(--radius-sm);
+    background: var(--service-grievance-soft);
+    color: var(--service-grievance-fg, var(--service-grievance));
+  }
+
+  .grievance-category-grid__copy {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .grievance-category-grid__copy small {
+    color: var(--color-text-muted);
+  }
+
+  .grievance-category-grid__selected {
+    color: var(--service-grievance-fg, var(--service-grievance));
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: center;
+  }
+
+  .grievance-not-ready {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--status-info-fg, var(--color-info));
+    border-inline-start-width: var(--border-accent, 4px);
+    border-radius: var(--radius-md);
+    background: var(--status-info-soft, var(--color-info-soft));
+  }
+
+  .grievance-not-ready :where(p) {
+    margin: 0;
+  }
+
+  .grievance-not-ready > .button {
+    grid-column: 1 / -1;
+    inline-size: 100%;
+  }
+
+  .grievance-support-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .grievance-support-links a {
+    display: inline-flex;
+    min-block-size: var(--control-target-min, var(--control-min));
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-primary-fg, var(--color-primary));
+    text-decoration: underline;
+  }
+
+  .grievance-decision-checklist,
+  .grievance-facts-grid ul {
+    display: grid;
+    gap: var(--space-2);
+    padding-inline-start: var(--space-5);
+  }
+
+  .grievance-facts-grid {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .grievance-facts-grid > section {
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+  }
+
+  .grievance-facts-grid :where(h3, ul) {
+    margin-block: 0;
+  }
+
+  .grievance-evidence-disclosure {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-inline-start: var(--border-accent, 4px) solid
+      var(--status-warning-fg, var(--color-warning));
+    background: var(--status-warning-soft, var(--color-warning-soft));
+  }
+
+  .grievance-evidence-disclosure p {
+    margin: 0;
+  }
+
+  .grievance-draft-helper {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--service-profile-fg, var(--service-profile));
+    border-radius: var(--radius-md);
+    background: var(--service-profile-soft);
+  }
+
+  .grievance-draft-helper p {
+    margin: 0;
+  }
+
+  .grievance-draft-helper > .button {
+    grid-column: 1 / -1;
+    inline-size: 100%;
+  }
+
+  .grievance-draft-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block-start: var(--space-3);
+  }
+
+  .grievance-draft-facts > span {
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-radius: var(--radius-pill, 9999px);
+    background: var(--color-surface-muted);
+  }
+
+  .generated-draft-preview {
+    margin-block-start: var(--space-3);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--service-profile-fg, var(--service-profile));
+    border-radius: var(--radius-md);
+    background: var(--service-profile-soft);
+  }
+
+  .generated-draft-preview p {
+    margin-block: var(--space-2);
+  }
+
+  .grievance-duplicate-review {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    color: var(--color-text);
+  }
+
+  .grievance-duplicate-review :where(h3, p) {
+    margin: 0;
+  }
+
+  .grievance-duplicate-comparison {
+    display: grid;
+    gap: var(--space-3);
+    margin-block: var(--space-3);
+  }
+
+  .grievance-duplicate-comparison > section {
+    padding: var(--space-3);
+    border: var(--border-1, 1px) solid
+      var(--form-border, var(--color-border-control, var(--color-border-strong)));
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  .grievance-duplicate-comparison dl > div {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-2);
+  }
+
+  .grievance-duplicate-comparison dt {
+    color: var(--color-text-muted);
+    font-weight: var(--weight-semibold, 600);
+  }
+
+  .grievance-duplicate-comparison dd {
+    margin: 0;
+  }
+
+  .grievance-empty-history {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: var(--border-1, 1px) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+  }
+
+  .grievance-empty-history p {
+    margin: 0;
+  }
+
+  .grievance-history-item__recovery,
+  .manage-history-row__action {
+    display: inline-flex;
+    min-block-size: var(--control-target-min, var(--control-min));
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-primary-fg, var(--color-primary));
+    font-weight: var(--weight-semibold, 600);
+    text-decoration: underline;
+  }
+
+  /* Component-fit enhancements: the source order never changes. */
+
+  @container flow-region (min-width: 30rem) {
+    .flow-actions {
+      flex-direction: row;
+      align-items: center;
+    }
+
+    .flow-actions .button {
+      inline-size: auto;
+    }
+  }
+
+  @container flow-region (min-width: 42rem) {
+    .flow-consequence-grid,
+    .grievance-duplicate-comparison {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .correction-comparison {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .correction-comparison__relationship {
+      transform: none;
+    }
+  }
+
+  @container page-region (min-width: 30rem) {
+    .profile-request-row > summary,
+    .manage-history-row > summary,
+    .grievance-history-item > summary {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .profile-request-row > summary > .label-chip,
+    .manage-history-row > summary > .label-chip,
+    .grievance-history-item > summary > .label-chip {
+      grid-column: 3;
+    }
+
+    .registration-entry-choice__options,
+    .registration-status-split,
+    .ekyc-status-overview__grid,
+    .manage-safety-match dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .grievance-not-ready {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .grievance-not-ready > .button {
+      grid-column: 3;
+      inline-size: auto;
+    }
+
+    .grievance-draft-helper {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .grievance-draft-helper > .button {
+      grid-column: 3;
+      inline-size: auto;
+    }
+  }
+
+  @container page-region (min-width: 42rem) {
+    .profile-field-groups,
+    .ekyc-channel-grid,
+    .grievance-facts-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .registration-roadmap {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    }
+
+    .manage-service-grid,
+    .grievance-category-grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    }
+  }
+
+  /* Exact causal motion only: these attributes are mounted after user action/result. */
+
+  [data-enter="result"] {
+    animation: form-result-enter var(--motion-base, 210ms) var(--motion-ease-out);
+  }
+
+  [data-enter="stage"] {
+    animation: form-stage-enter var(--motion-slow, 360ms) var(--motion-ease-out);
+  }
+
+  @keyframes form-result-enter {
+    from {
+      opacity: 0;
+      transform: translateY(var(--space-2));
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes form-stage-enter {
+    from {
+      opacity: 0;
+      transform: translateY(var(--space-2));
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .registration-entry-option,
+    .manage-service-grid > a,
+    .appropriateness-check label,
+    .grievance-category-grid > label {
+      transition:
+        border-color var(--motion-fast, 130ms) var(--motion-ease),
+        background-color var(--motion-fast, 130ms) var(--motion-ease),
+        color var(--motion-fast, 130ms) var(--motion-ease);
+    }
+
+    .registration-entry-option:hover,
+    .manage-service-grid > a:hover {
+      border-color: var(--color-primary-fg, var(--color-primary));
+      background: var(--color-primary-soft);
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-enter="result"],
+    [data-enter="stage"] {
+      animation: none;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    :where(
+        .synthetic-flow-field,
+        .flow-input-substate,
+        .flow-review,
+        .flow-verification,
+        .flow-confirmation,
+        .profile-field-group,
+        .profile-request-row,
+        .registration-entry-option,
+        .registration-status-card,
+        .ekyc-status-overview,
+        .ekyc-channel-grid article,
+        .manage-risk-group,
+        .manage-service-grid > a,
+        .manage-history-row,
+        .grievance-category-grid > label,
+        .grievance-history-item
+      ) {
+      border-color: var(--color-border-control, var(--color-border-strong));
+    }
+  }
+
+  @media (forced-colors: active) {
+    :where(
+        .synthetic-flow-field,
+        .flow-input-substate,
+        .flow-review,
+        .flow-verification,
+        .flow-confirmation,
+        .profile-identity-summary,
+        .profile-attention-summary,
+        .profile-field-group,
+        .profile-request-row,
+        .registration-entry-choice,
+        .registration-entry-option,
+        .registration-roadmap li,
+        .registration-status-card,
+        .ekyc-status-overview,
+        .ekyc-channel-grid article,
+        .manage-safety-match,
+        .manage-risk-group,
+        .manage-service-grid > a,
+        .manage-history-row,
+        .manage-duplicate-state,
+        .revocation-status-message,
+        .appropriateness-check label,
+        .grievance-category-grid > label,
+        .grievance-not-ready,
+        .grievance-history-item
+      ) {
+      border: var(--border-1, 1px) solid CanvasText;
+      background: Canvas;
+      color: CanvasText;
+      box-shadow: none;
+    }
+
+    :where(
+        .appropriateness-check label:has(input:checked),
+        .grievance-category-grid > label.is-selected,
+        .grievance-subcategory-picker label:has(input:checked)
+      ) {
+      border: var(--border-2, 2px) solid Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    :where(
+        .synthetic-service-flow,
+        .profile-page,
+        .correction-page,
+        .registration-page,
+        .registration-status-page,
+        .ekyc-page,
+        .manage-benefits-page,
+        .manage-benefit-flow-page,
+        .revocation-status-page,
+        .grievance-page
+      )
+      :where(input, select, textarea, button, summary) {
+      border-color: ButtonText;
+    }
+
+    :where(
+        .synthetic-service-flow,
+        .profile-page,
+        .correction-page,
+        .registration-page,
+        .registration-status-page,
+        .ekyc-page,
+        .manage-benefits-page,
+        .manage-benefit-flow-page,
+        .revocation-status-page,
+        .grievance-page
+      )
+      a {
+      color: LinkText;
+      text-decoration: underline;
+    }
+  }
+}

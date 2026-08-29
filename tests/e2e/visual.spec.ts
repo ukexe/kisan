@@ -15,7 +15,9 @@ test("TEST-VISUAL public hub, login, mobile, and dark mode", async ({ page }) =>
   await page.goto("/");
   await page.getByRole("button", { name: "Light theme" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Simulator-first SMS access" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "The same service context, through a simple message" }),
+  ).toBeVisible();
   await expect(page).toHaveScreenshot("public-hub-light.png", {
     animations: "disabled",
     fullPage: true,
@@ -84,9 +86,10 @@ test("TEST-VISUAL services, payment, grievance, and beneficiary discovery", asyn
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
   await expect(
-    page.getByRole("heading", { level: 1, name: "Find a village without learning the hierarchy" }),
+    page.getByRole("heading", { level: 1, name: "Explore synthetic beneficiary coverage" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Map" }).click();
+  await expect(page.getByRole("button", { name: /^Map$/i })).toHaveCount(0);
+  await expect(page.locator(".map-country-silhouette")).toHaveCount(0);
   await expect(page).toHaveScreenshot("beneficiary-map-light.png", {
     animations: "disabled",
     fullPage: true,
@@ -100,7 +103,7 @@ test("TEST-VISUAL canonical recovery cards", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginReviewer(page);
   await page.getByLabel("How can we help?").fill("PM Kisan ka paisa nahi aaya");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Find my service" }).click();
   await expect(page.getByRole("heading", { name: "2 clear actions" })).toBeVisible({
     timeout: 90_000,
   });

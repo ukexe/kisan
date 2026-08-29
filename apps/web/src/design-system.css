@@ -223,7 +223,6 @@
 }
 
 html {
-  min-width: 320px;
   max-width: 100%;
   scroll-padding-top: 5.5rem;
 }
@@ -232,7 +231,6 @@ html,
 body,
 #root {
   max-width: 100%;
-  overflow-x: clip;
 }
 
 body {
@@ -3917,8 +3915,8 @@ html[data-language="hi"] :where(h1, h2, h3) {
   height: 2rem;
   place-items: center;
   border-radius: 50%;
-  background: var(--service-registration);
-  color: var(--color-text-inverse);
+  background: var(--service-registration-fill);
+  color: var(--service-registration-on-fill);
   font-weight: 820;
 }
 
@@ -3983,8 +3981,8 @@ html[data-language="hi"] :where(h1, h2, h3) {
 }
 
 .grievance-category-grid button.is-selected > span {
-  background: var(--service-grievance);
-  color: var(--color-text-inverse);
+  background: var(--service-grievance-fill);
+  color: var(--service-grievance-on-fill);
 }
 
 .grievance-category-grid button > small {
@@ -4342,29 +4340,19 @@ html[data-language="hi"] :where(h1, h2, h3) {
 .resource-grid article,
 .resource-grid__scheme-card {
   position: relative;
-  min-height: 21rem;
-  overflow: hidden;
+  min-height: 0;
+  overflow: visible;
   border-top: 4px solid var(--service-help);
 }
 
 .resource-grid article::before,
 .resource-grid__scheme-card::before {
-  display: block;
-  height: 5.5rem;
-  margin: calc(var(--space-5) * -1) calc(var(--space-5) * -1) var(--space-4);
-  background:
-    linear-gradient(
-      135deg,
-      transparent 43%,
-      color-mix(in srgb, var(--service-help) 18%, transparent) 44% 56%,
-      transparent 57%
-    ),
-    var(--service-help-soft);
-  content: "";
+  display: none;
+  content: none;
 }
 
 .resource-grid article > header {
-  margin-top: -4.7rem;
+  margin-top: 0;
 }
 
 .resource-grid article > header > span,
@@ -4489,82 +4477,85 @@ html[data-language="hi"] :where(h1, h2, h3) {
 .phone-shell {
   width: min(100%, 25rem);
   margin-inline: auto;
-  overflow: hidden;
-  border: 6px solid #1b302a;
+  overflow: visible;
+  border: 6px solid var(--sms-device-frame);
   border-radius: 1.8rem;
-  background: #f6f8f6;
+  background: var(--sms-thread);
   box-shadow: var(--shadow-md);
 }
 
 .phone-status,
 .phone-contact {
-  color: #17342c;
+  color: var(--sms-text);
 }
 
 .phone-contact {
-  border-bottom-color: #d4dfd9;
-  background: #edf3f0;
+  border-bottom-color: var(--sms-control-border);
+  background: var(--sms-contact);
 }
 
 .phone-contact small {
-  color: #4d645b;
+  color: var(--sms-meta);
 }
 
 .phone-contact__avatar {
-  background: #0d604f;
-  color: #ffffff;
+  background: var(--color-primary-fill);
+  color: var(--color-on-primary-fill);
 }
 
 .message-log {
-  min-height: 17rem;
-  height: min(22rem, 48vh);
+  min-height: 10rem;
+  height: clamp(12rem, 40dvh, 22rem);
   padding: var(--space-3);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: radial-gradient(circle at 90% 10%, #e7f0fd, transparent 9rem), #eef3f0;
+  background: var(--sms-thread);
   scroll-behavior: smooth;
 }
 
 .message-bubble {
-  max-width: 86%;
+  max-width: min(86%, 36ch);
+  overflow-wrap: anywhere;
   border-radius: 1rem;
-  box-shadow: 0 2px 7px rgb(22 52 44 / 8%);
+  box-shadow: var(--shadow-1);
 }
 
 .message-bubble--inbound {
-  background: #d9eee6;
-  color: #14352c;
+  border-color: var(--sms-bubble-citizen-border);
+  background: var(--sms-bubble-citizen);
+  color: var(--sms-text);
 }
 
 .message-bubble--inbound footer {
-  color: #3f5d53;
+  color: var(--sms-meta-on-citizen-fill);
 }
 
 .message-bubble--outbound {
-  background: #ffffff;
-  color: #17342c;
+  border-color: var(--sms-bubble-service-border);
+  background: var(--sms-bubble-service);
+  color: var(--sms-text);
 }
 
 .sms-composer {
-  border-top-color: #d4dfd9;
-  background: #ffffff;
+  border-top-color: var(--sms-control-border);
+  background: var(--sms-composer);
 }
 
 .sms-composer input {
   min-width: 0;
   min-height: 2.9rem;
-  color: #17342c;
+  color: var(--sms-text);
 }
 
 .sms-composer input::placeholder {
-  color: #62766e;
+  color: var(--color-text-subtle);
 }
 
 .sms-composer button {
   min-width: 2.9rem;
   min-height: 2.9rem;
-  background: #0d604f;
-  color: #ffffff;
+  background: var(--color-primary-fill);
+  color: var(--color-on-primary-fill);
 }
 
 .sms-quick-actions {
@@ -4606,7 +4597,7 @@ html[data-language="hi"] :where(h1, h2, h3) {
   background: var(--color-surface-muted);
 }
 
-.sms-simulator__footer .language-toggle {
+.sms-simulator__footer :where(fieldset, .sms-language-toggle) {
   display: flex;
   flex-wrap: wrap;
   max-width: 100%;
@@ -4616,11 +4607,11 @@ html[data-language="hi"] :where(h1, h2, h3) {
   background: var(--color-surface);
 }
 
-.sms-simulator__footer .language-toggle button {
+.sms-simulator__footer :where(fieldset, .sms-language-toggle) button {
   border-radius: calc(var(--radius-sm) - 0.2rem);
 }
 
-.sms-simulator__footer .language-toggle button.is-active {
+.sms-simulator__footer :where(fieldset, .sms-language-toggle) button.is-active {
   border-color: var(--service-help);
   background: var(--service-help-soft);
   color: var(--service-help);
@@ -4651,11 +4642,31 @@ html[data-language="hi"] :where(h1, h2, h3) {
 }
 
 .live-conversation article.is-citizen {
-  background: var(--color-primary-soft);
+  border-color: var(--sms-bubble-citizen-border);
+  background: var(--sms-bubble-citizen);
+  color: var(--sms-text);
+}
+
+.live-conversation article.is-citizen :where(p, span, time) {
+  color: var(--sms-text);
+}
+
+.live-conversation article.is-citizen small {
+  color: var(--sms-meta-on-citizen-fill);
 }
 
 .live-conversation article.is-service {
-  background: var(--service-help-soft);
+  border-color: var(--sms-bubble-service-border);
+  background: var(--sms-bubble-service);
+  color: var(--sms-text);
+}
+
+.live-conversation article.is-service :where(p, span, time) {
+  color: var(--sms-text);
+}
+
+.live-conversation article.is-service small {
+  color: var(--sms-meta);
 }
 
 .sms-wow-explanation {
@@ -5087,7 +5098,7 @@ html[data-language="hi"] :where(h1, h2, h3) {
     position: static;
     max-width: none;
     width: 100%;
-    margin-top: -0.5rem;
+    margin-top: 0;
   }
 
   .portal-service-grid {
@@ -5642,11 +5653,6 @@ html[data-language="hi"] :where(h1, h2, h3) {
   .mobile-bottom-nav,
   .grievance-category-grid button {
     border: 1px solid CanvasText;
-  }
-
-  .portal-progress-steps li > span,
-  .recovery-card__number {
-    forced-color-adjust: none;
   }
 }
 

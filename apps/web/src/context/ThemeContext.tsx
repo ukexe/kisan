@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 
-type ThemePreference = "system" | "light" | "dark";
-type ResolvedTheme = "light" | "dark";
+export type ThemePreference = "system" | "light" | "dark";
+export type ResolvedTheme = "light" | "dark";
 
 interface ThemeContextValue {
   preference: ThemePreference;
@@ -19,7 +19,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const stored = window.localStorage.getItem(STORAGE_KEY);
       return stored === "light" || stored === "dark" ? stored : "system";
     } catch {
-      return "system";
+      const initial = document.documentElement.dataset.themePreference;
+      return initial === "light" || initial === "dark" ? initial : "system";
     }
   });
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
@@ -37,11 +38,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
+    document.documentElement.dataset.themePreference = preference;
     document.documentElement.style.colorScheme = resolvedTheme;
     document
       .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-      ?.setAttribute("content", resolvedTheme === "dark" ? "#0d1915" : "#fff9ef");
-  }, [resolvedTheme]);
+      ?.setAttribute("content", resolvedTheme === "dark" ? "#0E1714" : "#FFF8ED");
+  }, [preference, resolvedTheme]);
 
   const setPreference = (next: ThemePreference) => {
     setPreferenceState(next);

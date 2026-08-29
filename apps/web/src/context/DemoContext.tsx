@@ -1,5 +1,13 @@
 import type { LanguageCode, SmsSession } from "@ks/domain";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useLocation } from "react-router-dom";
 import {
   ApiClientError,
@@ -79,6 +87,30 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [action, setAction] = useState("Loading synthetic demo");
   const [error, setError] = useState("");
+  const activeCaseRef = useRef<CaseDetail | undefined>(undefined);
+  const sessionRef = useRef<SmsSession | undefined>(undefined);
+  const caseGenerationRef = useRef(0);
+  const reviewerGenerationRef = useRef(0);
+
+  const commitCaseContext = useCallback(
+    (nextCase: CaseDetail | undefined, nextSession: SmsSession | undefined) => {
+      if (nextCase && nextSession && nextCase.caseId !== nextSession.caseId) {
+        throw new Error("The synthetic case and SMS session did not match.");
+      }
+      activeCaseRef.current = nextCase;
+      sessionRef.current = nextSession;
+      setActiveCase(nextCase);
+      setSession(nextSession);
+    },
+    [],
+  );
+
+  const beginCaseSelection = useCallback(() => {
+    const generation = ++caseGenerationRef.current;
+    commitCaseContext(undefined, undefined);
+    setInterpretation(undefined);
+    return generation;
+  }, [commitCaseContext]);
 
   const handleError = useCallback((caught: unknown) => {
     const message =
@@ -91,21 +123,31 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
+    const generation = caseGenerationRef.current;
+    const targetCase = activeCaseRef.current;
+    const targetSession = sessionRef.current;
     setLoading(true);
     try {
-      if (activeCase) {
-        setActiveCase(await ksApi.case(activeCase.caseId));
+      const nextCase = targetCase ? await ksApi.case(targetCase.caseId) : undefined;
+      const nextSession = targetSession
+        ? await ksApi.smsSessionForCase(targetSession.caseId)
+        : undefined;
+      if (generation !== caseGenerationRef.current) {
+        return;
       }
-      if (session) {
-        setSession(await ksApi.smsSessionForCase(session.caseId));
-      }
+      assertCaseContextMatches(nextCase, nextSession, targetCase?.caseId);
+      commitCaseContext(nextCase, nextSession);
     } catch (caught) {
-      handleError(caught);
+      if (generation === caseGenerationRef.current) {
+        handleError(caught);
+      }
     } finally {
-      setLoading(false);
-      setAction("");
+      if (generation === caseGenerationRef.current) {
+        setLoading(false);
+        setAction("");
+      }
     }
-  }, [activeCase, handleError, session]);
+  }, [commitCaseContext, handleError]);
 
   useEffect(() => {
     if (publicRoute || !reviewer) {
@@ -143,6 +185,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       languageCode: LanguageCode = "hi-Latn",
       runIdOverride?: string,
     ) => {
+      const generation = beginCaseSelection();
       setLoading(true);
       setAction("Preparing synthetic case and SMS simulator");
       setError("");
@@ -152,50 +195,67 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         }
         const runId = runIdOverride ?? reviewer.runId;
         const nextCase = await ksApi.createCase(fixtureId, languageCode, runId);
+        assertCurrentCaseGeneration(generation, caseGenerationRef);
         const nextSession = await ksApi.createSmsSession(
           nextCase.caseId,
           phoneHashFor(runId, fixtureId),
           languageCode,
         );
+        assertCurrentCaseGeneration(generation, caseGenerationRef);
         const detailed = await ksApi.case(nextCase.caseId);
-        setActiveCase(detailed);
-        setSession(nextSession);
+        assertCurrentCaseGeneration(generation, caseGenerationRef);
+        assertCaseContextMatches(detailed, nextSession, nextCase.caseId);
+        commitCaseContext(detailed, nextSession);
         setInterpretation(undefined);
         return detailed;
       } catch (caught) {
-        setActiveCase(undefined);
-        setSession(undefined);
-        handleError(caught);
+        if (generation === caseGenerationRef.current) {
+          commitCaseContext(undefined, undefined);
+          handleError(caught);
+        }
         throw caught;
       } finally {
-        setLoading(false);
-        setAction("");
+        if (generation === caseGenerationRef.current) {
+          setLoading(false);
+          setAction("");
+        }
       }
     },
-    [handleError, reviewer],
+    [beginCaseSelection, commitCaseContext, handleError, reviewer],
   );
 
   const selectCase = useCallback(
     async (caseIdOrAlias: string) => {
+      const requestedIdentifier = caseIdOrAlias.trim();
+      const generation = beginCaseSelection();
       setLoading(true);
       setAction("Loading synthetic case");
       setError("");
       try {
-        const detailed = await ksApi.case(caseIdOrAlias);
-        setActiveCase(detailed);
-        setSession(await ksApi.smsSessionForCase(detailed.caseId));
+        const detailed = await ksApi.case(requestedIdentifier);
+        assertCurrentCaseGeneration(generation, caseGenerationRef);
+        if (!caseMatchesIdentifier(detailed, requestedIdentifier)) {
+          throw new CaseSelectionMismatchError();
+        }
+        const nextSession = await ksApi.smsSessionForCase(detailed.caseId);
+        assertCurrentCaseGeneration(generation, caseGenerationRef);
+        assertCaseContextMatches(detailed, nextSession, detailed.caseId);
+        commitCaseContext(detailed, nextSession);
         return detailed;
       } catch (caught) {
-        setActiveCase(undefined);
-        setSession(undefined);
-        handleError(caught);
+        if (generation === caseGenerationRef.current) {
+          commitCaseContext(undefined, undefined);
+          handleError(caught);
+        }
         throw caught;
       } finally {
-        setLoading(false);
-        setAction("");
+        if (generation === caseGenerationRef.current) {
+          setLoading(false);
+          setAction("");
+        }
       }
     },
-    [handleError],
+    [beginCaseSelection, commitCaseContext, handleError],
   );
 
   const sendMessage = useCallback(
@@ -203,22 +263,35 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       setAction("Understanding message and evaluating dependencies");
       setError("");
+      let generation = caseGenerationRef.current;
       try {
-        let currentCase = activeCase;
-        let currentSession = session;
+        let currentCase = activeCaseRef.current;
+        let currentSession = sessionRef.current;
         if (!currentCase || !currentSession) {
           currentCase = await initializeDemo();
-          currentSession = await ksApi.smsSessionForCase(currentCase.caseId);
+          currentSession = sessionRef.current;
+          generation = caseGenerationRef.current;
         }
+        if (!currentSession) {
+          throw new Error("The synthetic SMS session is not ready.");
+        }
+        assertCaseContextMatches(currentCase, currentSession, currentCase.caseId);
+        const targetCaseId = currentCase.caseId;
         const response = await ksApi.sendSms(
           body,
-          currentCase?.fixtureId ?? "SYNTH-PMK-001",
-          currentSession?.phoneHash ??
-            phoneHashFor(reviewer?.runId ?? "", currentCase?.fixtureId ?? "SYNTH-PMK-001"),
-          currentSession?.languageCode ?? "hi-Latn",
+          currentCase.fixtureId,
+          currentSession.phoneHash ?? phoneHashFor(reviewer?.runId ?? "", currentCase.fixtureId),
+          currentSession.languageCode,
         );
-        setSession(response.session);
-        setActiveCase(await ksApi.case(response.caseState.caseId));
+        assertCurrentCaseTarget(generation, targetCaseId, caseGenerationRef, activeCaseRef);
+        if (response.caseState.caseId !== targetCaseId) {
+          throw new CaseSelectionMismatchError();
+        }
+        assertCaseContextMatches(undefined, response.session, targetCaseId);
+        const detailed = await ksApi.case(response.caseState.caseId);
+        assertCurrentCaseTarget(generation, targetCaseId, caseGenerationRef, activeCaseRef);
+        assertCaseContextMatches(detailed, response.session, targetCaseId);
+        commitCaseContext(detailed, response.session);
         setInterpretation({
           originalText:
             response.inbound.safetyResult === "BLOCKED"
@@ -233,64 +306,84 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           receivedAt: response.inbound.createdAt,
         });
       } catch (caught) {
-        handleError(caught);
+        if (generation === caseGenerationRef.current && !isSupersededCaseOperation(caught)) {
+          handleError(caught);
+        }
         throw caught;
       } finally {
-        setLoading(false);
-        setAction("");
+        if (generation === caseGenerationRef.current) {
+          setLoading(false);
+          setAction("");
+        }
       }
     },
-    [activeCase, handleError, initializeDemo, reviewer?.runId, session],
+    [commitCaseContext, handleError, initializeDemo, reviewer?.runId],
   );
 
   const applyCaseMutation = useCallback(
-    async (label: string, mutation: (caseId: string) => Promise<unknown>) => {
-      if (!activeCase) {
+    async (
+      label: string,
+      mutation: (caseId: string, caseDetail: CaseDetail) => Promise<unknown>,
+    ) => {
+      const targetCase = activeCaseRef.current;
+      if (!targetCase) {
         return;
       }
+      const generation = caseGenerationRef.current;
+      const targetCaseId = targetCase.caseId;
       setLoading(true);
       setAction(label);
       setError("");
       try {
-        await mutation(activeCase.caseId);
-        setActiveCase(await ksApi.case(activeCase.caseId));
-        setSession(await ksApi.smsSessionForCase(activeCase.caseId));
+        await mutation(targetCaseId, targetCase);
+        assertCurrentCaseTarget(generation, targetCaseId, caseGenerationRef, activeCaseRef);
+        const nextCase = await ksApi.case(targetCaseId);
+        assertCurrentCaseTarget(generation, targetCaseId, caseGenerationRef, activeCaseRef);
+        const nextSession = await ksApi.smsSessionForCase(targetCaseId);
+        assertCurrentCaseTarget(generation, targetCaseId, caseGenerationRef, activeCaseRef);
+        assertCaseContextMatches(nextCase, nextSession, targetCaseId);
+        commitCaseContext(nextCase, nextSession);
       } catch (caught) {
-        handleError(caught);
+        if (
+          generation === caseGenerationRef.current &&
+          activeCaseRef.current?.caseId === targetCaseId &&
+          !isSupersededCaseOperation(caught)
+        ) {
+          handleError(caught);
+        }
       } finally {
-        setLoading(false);
-        setAction("");
+        if (
+          generation === caseGenerationRef.current &&
+          activeCaseRef.current?.caseId === targetCaseId
+        ) {
+          setLoading(false);
+          setAction("");
+        }
       }
     },
-    [activeCase, handleError],
+    [commitCaseContext, handleError],
   );
 
   const markTaskDone = useCallback(
     async (taskId: string) => {
-      if (!activeCase) {
-        return;
-      }
-      setLoading(true);
-      setAction("Recording user self-report");
-      setError("");
-      try {
+      await applyCaseMutation("Recording user self-report", async (_caseId, targetCase) => {
+        if (!targetCase.tasks.some((task) => task.taskId === taskId)) {
+          throw new Error("That recovery task does not belong to the active synthetic case.");
+        }
         await ksApi.markTaskDone(taskId);
-        setActiveCase(await ksApi.case(activeCase.caseId));
-      } catch (caught) {
-        handleError(caught);
-      } finally {
-        setLoading(false);
-        setAction("");
-      }
+      });
     },
-    [activeCase, handleError],
+    [applyCaseMutation],
   );
 
   const applyMockTask = useCallback(
     async (taskId: string, adapterId: string) => {
-      await applyCaseMutation("Running separate mocked status recheck", (caseId) =>
-        ksApi.applyMockTask(caseId, taskId, adapterId),
-      );
+      await applyCaseMutation("Running separate mocked status recheck", (caseId, targetCase) => {
+        if (!targetCase.tasks.some((task) => task.taskId === taskId)) {
+          throw new Error("That recovery task does not belong to the active synthetic case.");
+        }
+        return ksApi.applyMockTask(caseId, taskId, adapterId);
+      });
     },
     [applyCaseMutation],
   );
@@ -327,99 +420,155 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   );
 
   const restartConversation = useCallback(async () => {
-    if (!session) {
+    const targetCase = activeCaseRef.current;
+    const targetSession = sessionRef.current;
+    if (!targetCase || !targetSession) {
       return;
     }
+    const generation = caseGenerationRef.current;
+    const targetCaseId = targetCase.caseId;
+    assertCaseContextMatches(targetCase, targetSession, targetCaseId);
     setLoading(true);
     setAction("Restarting synthetic conversation");
     try {
-      setSession(await ksApi.restartSession(session.smsSessionId));
-      if (activeCase) {
-        setActiveCase(await ksApi.case(activeCase.caseId));
-      }
+      const nextSession = await ksApi.restartSession(targetSession.smsSessionId);
+      assertCurrentCaseTarget(generation, targetCaseId, caseGenerationRef, activeCaseRef);
+      const nextCase = await ksApi.case(targetCaseId);
+      assertCurrentCaseTarget(generation, targetCaseId, caseGenerationRef, activeCaseRef);
+      assertCaseContextMatches(nextCase, nextSession, targetCaseId);
+      commitCaseContext(nextCase, nextSession);
     } catch (caught) {
-      handleError(caught);
-    } finally {
-      setLoading(false);
-      setAction("");
-    }
-  }, [activeCase, handleError, session]);
-
-  const switchLanguage = useCallback(
-    async (languageCode: LanguageCode) => {
-      if (!session) {
-        return;
-      }
-      setLoading(true);
-      setAction("Switching SMS template language");
-      try {
-        setSession(await ksApi.switchLanguage(session.smsSessionId, languageCode));
-        if (activeCase) {
-          setActiveCase(await ksApi.case(activeCase.caseId));
-        }
-      } catch (caught) {
+      if (
+        generation === caseGenerationRef.current &&
+        activeCaseRef.current?.caseId === targetCaseId &&
+        !isSupersededCaseOperation(caught)
+      ) {
         handleError(caught);
-      } finally {
+      }
+    } finally {
+      if (
+        generation === caseGenerationRef.current &&
+        activeCaseRef.current?.caseId === targetCaseId
+      ) {
         setLoading(false);
         setAction("");
       }
+    }
+  }, [commitCaseContext, handleError]);
+
+  const switchLanguage = useCallback(
+    async (languageCode: LanguageCode) => {
+      const targetCase = activeCaseRef.current;
+      const targetSession = sessionRef.current;
+      if (!targetCase || !targetSession) {
+        return;
+      }
+      const generation = caseGenerationRef.current;
+      const targetCaseId = targetCase.caseId;
+      assertCaseContextMatches(targetCase, targetSession, targetCaseId);
+      setLoading(true);
+      setAction("Switching SMS template language");
+      try {
+        const nextSession = await ksApi.switchLanguage(targetSession.smsSessionId, languageCode);
+        assertCurrentCaseTarget(generation, targetCaseId, caseGenerationRef, activeCaseRef);
+        const nextCase = await ksApi.case(targetCaseId);
+        assertCurrentCaseTarget(generation, targetCaseId, caseGenerationRef, activeCaseRef);
+        assertCaseContextMatches(nextCase, nextSession, targetCaseId);
+        commitCaseContext(nextCase, nextSession);
+      } catch (caught) {
+        if (
+          generation === caseGenerationRef.current &&
+          activeCaseRef.current?.caseId === targetCaseId &&
+          !isSupersededCaseOperation(caught)
+        ) {
+          handleError(caught);
+        }
+      } finally {
+        if (
+          generation === caseGenerationRef.current &&
+          activeCaseRef.current?.caseId === targetCaseId
+        ) {
+          setLoading(false);
+          setAction("");
+        }
+      }
     },
-    [activeCase, handleError, session],
+    [commitCaseContext, handleError],
   );
 
   const resetDemo = useCallback(async () => {
+    const reviewerGeneration = ++reviewerGenerationRef.current;
+    ++caseGenerationRef.current;
+    commitCaseContext(undefined, undefined);
+    setInterpretation(undefined);
     setLoading(true);
     setAction("Starting a fresh isolated synthetic run");
     setError("");
     try {
       const nextReviewer = await ksApi.resetReviewerRun();
+      if (reviewerGeneration !== reviewerGenerationRef.current) {
+        throw new SupersededCaseOperationError();
+      }
       storeReviewerAccess(nextReviewer);
       setReviewer(nextReviewer);
-      setActiveCase(undefined);
-      setSession(undefined);
-      setInterpretation(undefined);
       return nextReviewer;
     } catch (caught) {
-      handleError(caught);
+      if (reviewerGeneration === reviewerGenerationRef.current) {
+        handleError(caught);
+      }
     } finally {
-      setLoading(false);
-      setAction("");
+      if (reviewerGeneration === reviewerGenerationRef.current) {
+        setLoading(false);
+        setAction("");
+      }
     }
     throw new Error("The synthetic reviewer run could not be reset.");
-  }, [handleError]);
+  }, [commitCaseContext, handleError]);
 
   const login = useCallback(
     async (username: string, password: string) => {
+      const reviewerGeneration = ++reviewerGenerationRef.current;
+      ++caseGenerationRef.current;
+      commitCaseContext(undefined, undefined);
+      setInterpretation(undefined);
       setLoading(true);
       setAction("Opening a fresh synthetic reviewer session");
       setError("");
       try {
         const nextReviewer = await ksApi.login(username, password);
+        if (reviewerGeneration !== reviewerGenerationRef.current) {
+          throw new SupersededCaseOperationError();
+        }
         storeReviewerAccess(nextReviewer);
         setReviewer(nextReviewer);
-        setActiveCase(undefined);
-        setSession(undefined);
-        setInterpretation(undefined);
       } catch (caught) {
-        storeReviewerAccess(undefined);
-        setReviewer(undefined);
-        handleError(caught);
+        if (reviewerGeneration === reviewerGenerationRef.current) {
+          storeReviewerAccess(undefined);
+          setReviewer(undefined);
+          handleError(caught);
+        }
         throw caught;
       } finally {
-        setLoading(false);
-        setAction("");
+        if (reviewerGeneration === reviewerGenerationRef.current) {
+          setLoading(false);
+          setAction("");
+        }
       }
     },
-    [handleError],
+    [commitCaseContext, handleError],
   );
 
   const logout = useCallback(() => {
+    ++reviewerGenerationRef.current;
+    ++caseGenerationRef.current;
     storeReviewerAccess(undefined);
     setReviewer(undefined);
-    setActiveCase(undefined);
-    setSession(undefined);
+    commitCaseContext(undefined, undefined);
     setInterpretation(undefined);
-  }, []);
+    setLoading(false);
+    setAction("");
+    setError("");
+  }, [commitCaseContext]);
 
   const value: DemoContextValue = {
     fixtures,
@@ -495,4 +644,61 @@ function languageLabel(languageCode: LanguageCode): string {
     return "Hindi";
   }
   return languageCode === "hi-Latn" ? "Hinglish / Roman Hindi" : "English";
+}
+
+class SupersededCaseOperationError extends Error {
+  constructor() {
+    super("A newer synthetic case operation replaced this request.");
+    this.name = "SupersededCaseOperationError";
+  }
+}
+
+class CaseSelectionMismatchError extends Error {
+  constructor() {
+    super("The returned synthetic case did not match the requested case.");
+    this.name = "CaseSelectionMismatchError";
+  }
+}
+
+function isSupersededCaseOperation(caught: unknown): boolean {
+  return caught instanceof Error && caught.name === "SupersededCaseOperationError";
+}
+
+function assertCurrentCaseGeneration(
+  generation: number,
+  generationRef: { readonly current: number },
+): void {
+  if (generation !== generationRef.current) {
+    throw new SupersededCaseOperationError();
+  }
+}
+
+function assertCurrentCaseTarget(
+  generation: number,
+  caseId: string,
+  generationRef: { readonly current: number },
+  activeCaseRef: { readonly current: CaseDetail | undefined },
+): void {
+  assertCurrentCaseGeneration(generation, generationRef);
+  if (activeCaseRef.current?.caseId !== caseId) {
+    throw new SupersededCaseOperationError();
+  }
+}
+
+function assertCaseContextMatches(
+  caseDetail: CaseDetail | undefined,
+  smsSession: SmsSession | undefined,
+  expectedCaseId?: string,
+): void {
+  if (
+    (expectedCaseId && caseDetail && caseDetail.caseId !== expectedCaseId) ||
+    (expectedCaseId && smsSession && smsSession.caseId !== expectedCaseId) ||
+    (caseDetail && smsSession && caseDetail.caseId !== smsSession.caseId)
+  ) {
+    throw new CaseSelectionMismatchError();
+  }
+}
+
+function caseMatchesIdentifier(caseDetail: CaseDetail, identifier: string): boolean {
+  return caseDetail.caseId === identifier || caseDetail.caseAlias === identifier;
 }

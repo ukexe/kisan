@@ -35,16 +35,16 @@ export function LiveSmsRouteBridge() {
   }
 
   return createPortal(
-    <aside className="context-route-banner" aria-label="Recovery plan available from live SMS">
+    <aside className="context-route-banner" aria-label="Related service available from demo SMS">
       <Radio size={20} aria-hidden="true" />
       <div>
         <div role="status" aria-live="polite" aria-atomic="true">
-          <small>{unavailable ? "LAST RECEIVED LIVE SMS" : "LIVE SMS UNDERSTOOD"}</small>
+          <small>{unavailable ? "RECENT REDACTED SMS" : "SMS SERVICE FOUND"}</small>
           <strong>{serviceRoute.label}</strong>
           <p>
             {stale
-              ? "The live feed is temporarily unavailable. This link uses the last successfully received redacted SMS."
-              : "A redacted, allowlisted SMS found a relevant recovery route. Open it when you are ready."}
+              ? "Live updates are temporarily unavailable. This link uses the last successfully received redacted demo message."
+              : "A redacted demo message found a relevant service. Nothing opens until you choose the link."}
           </p>
         </div>
         <Link
@@ -58,9 +58,9 @@ export function LiveSmsRouteBridge() {
               source: "LIVE_SMS_REDACTED_FEED",
             },
           }}
-          aria-label={`Open recovery plan for ${serviceRoute.label}`}
+          aria-label={`Open related service for ${serviceRoute.label}`}
         >
-          Open recovery plan
+          Open related service
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>

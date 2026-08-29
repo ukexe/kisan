@@ -1,0 +1,27 @@
+@layer legacy,
+  reset,
+  tokens,
+  base,
+  primitives,
+  components,
+  patterns,
+  routes,
+  states,
+  utilities,
+  a11y;
+
+@import "../styles.css" layer(legacy);
+@import "../portal.css" layer(legacy);
+@import "../design-system.css" layer(legacy);
+
+@import "./tokens.css";
+@import "./base.css";
+@import "./layout.css";
+@import "./primitives.css";
+@import "./shell.css";
+@import "./public.css";
+@import "./services.css";
+@import "./recovery.css";
+@import "./forms.css";
+@import "./support.css";
+@import "./utilities.css";
