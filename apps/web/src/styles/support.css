@@ -1313,12 +1313,7 @@
   }
 
   .sms-access-simulator
-    :where(
-      .phone-shell,
-      .sms-quick-actions,
-      .sms-simulator__footer,
-      .simulator-case-note
-    ) {
+    :where(.phone-shell, .sms-quick-actions, .sms-simulator__footer, .simulator-case-note) {
     grid-row: auto;
     grid-column: auto;
   }
@@ -1974,14 +1969,12 @@
     color: var(--color-text);
   }
 
-  :root[data-theme="dark"]
-    :where(
-      .sms-conversation .message-bubble--inbound .message-bubble__sender,
-      .sms-conversation .message-bubble--inbound footer,
-      .sms-conversation .message-bubble--inbound .sms-delivery-label,
-      .live-conversation article.is-citizen small,
-      .live-conversation article.is-citizen .sms-delivery-label
-    ) {
+  :root[data-theme="dark"] .sms-conversation .message-bubble--inbound .message-bubble__sender,
+  :root[data-theme="dark"] .sms-conversation .message-bubble--inbound footer,
+  :root[data-theme="dark"] .sms-conversation .message-bubble--inbound time,
+  :root[data-theme="dark"] .sms-conversation .message-bubble--inbound .sms-delivery-label,
+  :root[data-theme="dark"] .live-conversation article.is-citizen small,
+  :root[data-theme="dark"] .live-conversation article.is-citizen .sms-delivery-label {
     color: var(--color-on-primary-fill);
   }
 
@@ -1997,14 +1990,12 @@
       color: var(--color-text);
     }
 
-    :root:not([data-theme])
-      :where(
-        .sms-conversation .message-bubble--inbound .message-bubble__sender,
-        .sms-conversation .message-bubble--inbound footer,
-        .sms-conversation .message-bubble--inbound .sms-delivery-label,
-        .live-conversation article.is-citizen small,
-        .live-conversation article.is-citizen .sms-delivery-label
-      ) {
+    :root:not([data-theme]) .sms-conversation .message-bubble--inbound .message-bubble__sender,
+    :root:not([data-theme]) .sms-conversation .message-bubble--inbound footer,
+    :root:not([data-theme]) .sms-conversation .message-bubble--inbound time,
+    :root:not([data-theme]) .sms-conversation .message-bubble--inbound .sms-delivery-label,
+    :root:not([data-theme]) .live-conversation article.is-citizen small,
+    :root:not([data-theme]) .live-conversation article.is-citizen .sms-delivery-label {
       color: var(--color-on-primary-fill);
     }
   }

@@ -366,11 +366,25 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
   const markTaskDone = useCallback(
     async (taskId: string) => {
-      await applyCaseMutation("Recording user self-report", async (_caseId, targetCase) => {
-        if (!targetCase.tasks.some((task) => task.taskId === taskId)) {
+      await applyCaseMutation("Recording user self-report", async (caseId, targetCase) => {
+        const requestedTask = targetCase.tasks.find((task) => task.taskId === taskId);
+        if (!requestedTask) {
           throw new Error("That recovery task does not belong to the active synthetic case.");
         }
-        await ksApi.markTaskDone(taskId);
+        const latestCase = await ksApi.case(caseId);
+        const latestTask =
+          latestCase.tasks.find((task) => task.taskId === taskId) ??
+          latestCase.tasks.find((task) => task.failureId === requestedTask.failureId);
+        if (!latestTask) {
+          throw new Error("That recovery task is no longer available in the current case.");
+        }
+        if (latestTask.status === "MARKED_DONE_BY_USER" || latestTask.status === "CLOSED") {
+          return;
+        }
+        if (latestTask.status !== "OPEN" && latestTask.status !== "IN_PROGRESS") {
+          return;
+        }
+        await ksApi.markTaskDone(latestTask.taskId);
       });
     },
     [applyCaseMutation],
@@ -378,12 +392,29 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
   const applyMockTask = useCallback(
     async (taskId: string, adapterId: string) => {
-      await applyCaseMutation("Running separate mocked status recheck", (caseId, targetCase) => {
-        if (!targetCase.tasks.some((task) => task.taskId === taskId)) {
-          throw new Error("That recovery task does not belong to the active synthetic case.");
-        }
-        return ksApi.applyMockTask(caseId, taskId, adapterId);
-      });
+      await applyCaseMutation(
+        "Running separate mocked status recheck",
+        async (caseId, targetCase) => {
+          const requestedTask = targetCase.tasks.find((task) => task.taskId === taskId);
+          if (!requestedTask) {
+            throw new Error("That recovery task does not belong to the active synthetic case.");
+          }
+          const latestCase = await ksApi.case(caseId);
+          const latestTask =
+            latestCase.tasks.find((task) => task.taskId === taskId) ??
+            latestCase.tasks.find((task) => task.failureId === requestedTask.failureId);
+          if (!latestTask) {
+            throw new Error("That recovery task is no longer available in the current case.");
+          }
+          if (latestTask.status === "CLOSED" && latestTask.adapterAppliedAt) {
+            return;
+          }
+          if (latestTask.status !== "MARKED_DONE_BY_USER" && latestTask.status !== "CLOSED") {
+            return;
+          }
+          await ksApi.applyMockTask(caseId, latestTask.taskId, adapterId);
+        },
+      );
     },
     [applyCaseMutation],
   );
