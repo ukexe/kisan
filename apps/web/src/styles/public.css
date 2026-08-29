@@ -1187,6 +1187,98 @@
     color: var(--color-text-muted);
   }
 
+  .public-author {
+    padding-block: var(--space-10);
+    background: var(--color-surface-muted);
+  }
+
+  .public-author__card {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-5);
+    padding: var(--space-6);
+    border: var(--border-1) solid var(--color-border-control);
+    border-block-start: var(--border-accent) solid var(--color-secondary-fg);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .public-author__mark {
+    display: grid;
+    inline-size: 4rem;
+    block-size: 4rem;
+    place-items: center;
+    border-radius: var(--radius-pill);
+    background: var(--color-secondary-soft);
+    color: var(--color-secondary-fg);
+  }
+
+  .public-author__copy {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-2);
+  }
+
+  .public-author__copy :where(h2, p) {
+    margin: 0;
+  }
+
+  .public-author__copy > p {
+    max-inline-size: var(--measure-lead);
+    color: var(--color-text-muted);
+  }
+
+  .public-author__copy > strong {
+    color: var(--color-text);
+    font-size: var(--type-h3);
+  }
+
+  .public-author__facts {
+    display: grid;
+    gap: var(--space-3);
+    padding: 0;
+    list-style: none;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  }
+
+  .public-author__facts li {
+    display: grid;
+    min-inline-size: 0;
+    align-items: start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .public-author__facts svg {
+    color: var(--color-secondary-fg);
+  }
+
+  .public-author__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    grid-column: 1 / -1;
+  }
+
+  .public-author__links a {
+    display: inline-flex;
+    min-block-size: var(--control-target-min);
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border: var(--border-1) solid var(--color-border-control);
+    border-radius: var(--radius-pill);
+    color: var(--color-secondary-fg);
+    font-weight: var(--weight-bold);
+    text-decoration: none;
+  }
+
   .public-final-cta {
     padding-block: var(--space-2);
     background: var(--color-surface-strong);

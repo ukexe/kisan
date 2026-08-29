@@ -747,9 +747,15 @@ function RecoveryEvidence({ caseDetail }: { caseDetail: CaseDetail }) {
 function RecoveryTimeline({ events }: { events: readonly WorkflowEvent[] }) {
   const orderedEvents = useMemo(
     () =>
-      [...events].sort(
-        (left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime(),
-      ),
+      [...events]
+        .filter(
+          (event) =>
+            !["KS_SMS", "SMS_DELIVERY", "AI", "SAFETY"].includes(event.stateMachine),
+        )
+        .sort(
+          (left, right) =>
+            new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime(),
+        ),
     [events],
   );
   return (
@@ -782,27 +788,6 @@ function RecoveryTimeline({ events }: { events: readonly WorkflowEvent[] }) {
                       ? "A protected case event was recorded."
                       : event.summary}
                   </p>
-                  <details>
-                    <summary>Technical event state</summary>
-                    <dl>
-                      <div>
-                        <dt>Event</dt>
-                        <dd>{friendlyEnum(event.eventType)}</dd>
-                      </div>
-                      <div>
-                        <dt>State machine</dt>
-                        <dd>{friendlyEnum(event.stateMachine)}</dd>
-                      </div>
-                      {(event.fromState || event.toState) && (
-                        <div>
-                          <dt>State change</dt>
-                          <dd className="recovery-safe-token">
-                            {event.fromState ?? "start"} → {event.toState ?? "unchanged"}
-                          </dd>
-                        </div>
-                      )}
-                    </dl>
-                  </details>
                 </article>
               </li>
             );

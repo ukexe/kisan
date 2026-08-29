@@ -725,16 +725,21 @@ export function createKisanSahayakApp(options: AppFactoryOptions = {}) {
 
   app.post("/v1/tasks/:taskId/mark-done", async (context) => {
     const reviewer = await requireReviewer(context);
-    assertRunResource(context.req.param("taskId"), reviewer);
+    const taskId = context.req.param("taskId");
+    const caseId = caseIdForTaskResource(taskId);
+    assertRunResource(caseId, reviewer);
     const payload = MarkTaskDoneRequestSchema.parse(await parseJsonBody(context.req.raw));
     const service = serviceFor(context.env);
+    const caseState = await service.getCase(caseId);
+    if (!caseState.tasks.some((task) => task.taskId === taskId)) {
+      throw new ServiceError("KS_ERR_TASK_NOT_FOUND", `Task ${taskId} was not found.`);
+    }
     const key = requireIdempotencyKey(context.req.header("Idempotency-Key"));
-    const taskId = context.req.param("taskId");
     const execution = await service.executeIdempotent(
       key,
       payload,
       `tasks.mark-done:${taskId}`,
-      () => service.markTaskDone(taskId, payload.sourceChannel, key),
+      () => service.markTaskDone(taskId, payload.sourceChannel, key, caseState),
     );
     return context.json(
       successEnvelope(context.get("requestId"), {
@@ -1872,6 +1877,15 @@ function assertRunResource(resourceId: string, reviewer: ReviewerSession): void 
       "That synthetic resource belongs to a different reviewer run.",
     );
   }
+}
+
+function caseIdForTaskResource(taskId: string): string {
+  const match =
+    /^SYNTH-TASK-(\d{3}(?:-RUN-[A-Z0-9]{12,16})?)-[A-Z0-9]{3}$/i.exec(taskId);
+  if (!match?.[1]) {
+    throw new ServiceError("KS_ERR_TASK_NOT_FOUND", `Task ${taskId} was not found.`);
+  }
+  return `SYNTH-CASE-${match[1].toUpperCase()}`;
 }
 
 function requireIdempotencyKey(value: string | undefined): string {

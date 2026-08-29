@@ -2,16 +2,20 @@ import { parseSmsCommand } from "@ks/sms";
 import {
   AlertCircle,
   ArrowRight,
+  Briefcase,
   CheckCircle2,
   ClipboardList,
   Clock3,
   FilePenLine,
+  GraduationCap,
   HelpCircle,
   Landmark,
   ListTree,
+  Mail,
   type LucideIcon,
   Menu,
   MessageSquareText,
+  MapPin,
   Search,
   ShieldCheck,
   Sparkles,
@@ -79,9 +83,65 @@ const SERVICE_ICONS: Partial<Record<PortalServiceId, LucideIcon>> = {
 type TrialPhase = "IDLE" | "READY" | "NO_MATCH" | "ERROR";
 type PublicCopy = (typeof PUBLIC_COPY)[UiLanguage];
 
+const AUTHOR_COPY: Record<
+  UiLanguage,
+  {
+    eyebrow: string;
+    title: string;
+    introduction: string;
+    role: string;
+    education: string;
+    location: string;
+    focus: string;
+    email: string;
+    linkedin: string;
+  }
+> = {
+  en: {
+    eyebrow: "Built by",
+    title: "Meet the builder",
+    introduction:
+      "Kisan Sahayak was designed and built by Udhaya Kumar A as an independent public-service prototype.",
+    role: "AI & Machine Learning Engineer at HCLTech",
+    education: "B.E. Computer Science student at Anna University",
+    location: "Chennai, Tamil Nadu, India",
+    focus:
+      "Builds production-oriented machine-learning systems across applied AI, MLOps, financial technology, and quantum computing.",
+    email: "Email Udhaya",
+    linkedin: "View LinkedIn profile",
+  },
+  hi: {
+    eyebrow: "निर्माता",
+    title: "बिल्डर से मिलें",
+    introduction:
+      "किसान सहायक को उधया कुमार ए ने एक स्वतंत्र जन-सेवा प्रोटोटाइप के रूप में डिज़ाइन और बनाया है।",
+    role: "HCLTech में AI एवं मशीन लर्निंग इंजीनियर",
+    education: "अन्ना विश्वविद्यालय में B.E. कंप्यूटर साइंस छात्र",
+    location: "चेन्नई, तमिलनाडु, भारत",
+    focus:
+      "Applied AI, MLOps, financial technology और quantum computing के लिए production-oriented machine-learning systems बनाते हैं।",
+    email: "उधया को ईमेल करें",
+    linkedin: "LinkedIn प्रोफ़ाइल देखें",
+  },
+  "hi-Latn": {
+    eyebrow: "Built by",
+    title: "Builder se miliye",
+    introduction:
+      "Kisan Sahayak ko Udhaya Kumar A ne ek independent public-service prototype ke roop mein design aur build kiya hai.",
+    role: "AI & Machine Learning Engineer at HCLTech",
+    education: "Anna University mein B.E. Computer Science student",
+    location: "Chennai, Tamil Nadu, India",
+    focus:
+      "Applied AI, MLOps, financial technology aur quantum computing ke liye production-oriented machine-learning systems banate hain.",
+    email: "Udhaya ko email karein",
+    linkedin: "LinkedIn profile dekhein",
+  },
+};
+
 export function PublicServiceHub() {
   const { language } = useLanguage();
   const copy = PUBLIC_COPY[language];
+  const authorCopy = AUTHOR_COPY[language];
   const [query, setQuery] = useState("PM Kisan ka paisa nahi aaya");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -785,6 +845,52 @@ export function PublicServiceHub() {
                 {copy.trust.cta}
                 <ArrowRight size={17} aria-hidden="true" />
               </Link>
+            </div>
+          </section>
+
+          <section className="public-author section" id="author" aria-labelledby="author-title">
+            <div className="container">
+              <article className="public-author__card">
+                <span className="public-author__mark" aria-hidden="true">
+                  <UserPlus size={26} />
+                </span>
+                <div className="public-author__copy">
+                  <span className="eyebrow">{authorCopy.eyebrow}</span>
+                  <h2 id="author-title">{authorCopy.title}</h2>
+                  <p>{authorCopy.introduction}</p>
+                  <strong>Udhaya Kumar A</strong>
+                  <p>{authorCopy.focus}</p>
+                </div>
+                <ul className="public-author__facts">
+                  <li>
+                    <Briefcase size={18} aria-hidden="true" />
+                    <span>{authorCopy.role}</span>
+                  </li>
+                  <li>
+                    <GraduationCap size={18} aria-hidden="true" />
+                    <span>{authorCopy.education}</span>
+                  </li>
+                  <li>
+                    <MapPin size={18} aria-hidden="true" />
+                    <span>{authorCopy.location}</span>
+                  </li>
+                </ul>
+                <div className="public-author__links">
+                  <a href="mailto:ukexe06@gmail.com">
+                    <Mail size={17} aria-hidden="true" />
+                    {authorCopy.email}
+                  </a>
+                  <a
+                    href="https://www.linkedin.com/in/udhaya-kumar-a-exe/"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {authorCopy.linkedin}
+                    <ArrowRight size={17} aria-hidden="true" />
+                    <span className="sr-only">({copy.opensNewTab})</span>
+                  </a>
+                </div>
+              </article>
             </div>
           </section>
 
