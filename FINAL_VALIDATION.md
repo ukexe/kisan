@@ -188,7 +188,7 @@ rotation on 2026-08-23. This remains the primary external security blocker.
 ## Reviewer credentials
 
 - Username: `reviewer@kisansahayak.demo`
-- Password: `KISAN-DEMO-2026`
+- Password: `<set-locally>`
 - Instructions: [REVIEWER_ACCESS.md](REVIEWER_ACCESS.md)
 
 The login form is intentionally empty and does not store or auto-insert these

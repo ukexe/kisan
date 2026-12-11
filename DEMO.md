@@ -6,7 +6,7 @@ Hosted project: <https://kisan-sahayak.ukexe06.workers.dev/>
 
 - URL: <https://kisan-sahayak.ukexe06.workers.dev/login>
 - Username: `reviewer@kisansahayak.demo`
-- Password: `KISAN-DEMO-2026`
+- Password: `<set-locally>`
 - Canonical synthetic case: `KS-42`
 - Canonical message: `PM Kisan ka paisa nahi aaya`
 

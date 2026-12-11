@@ -76,7 +76,7 @@ needed during the demo.
 ### Synthetic reviewer access
 
 - Username: `reviewer@kisansahayak.demo`
-- Password: `KISAN-DEMO-2026`
+- Password: `<set-locally>`
 - These credentials create an isolated synthetic run and have no government,
   bank or production identity authority.
 

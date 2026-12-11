@@ -4,7 +4,7 @@
 
 - URL: <https://kisan-sahayak.ukexe06.workers.dev/login>
 - Username: `reviewer@kisansahayak.demo`
-- Password: `KISAN-DEMO-2026`
+- Password: `<set-locally>`
 
 The login form deliberately starts empty:
 

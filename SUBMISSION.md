@@ -24,7 +24,7 @@ Its primary interface is natural language:
 ## Reviewer access
 
 - Username: `reviewer@kisansahayak.demo`
-- Password: `KISAN-DEMO-2026`
+- Password: `<set-locally>`
 - Canonical case: `KS-42`
 - Canonical message: `PM Kisan ka paisa nahi aaya`
 - Fallback case: `KS-93`, available at `/internal/reviewer`
